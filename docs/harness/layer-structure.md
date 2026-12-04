@@ -1,0 +1,75 @@
+# Source code layer structure
+
+The common target structure of every backend service, in any language. Each service's `ARCHITECTURE.md` shows its own layers and file names and links here; its skill, if it has one, is the "usual steps" checklist for it. Frontend apps are not covered. When this file and a service document disagree, fix the service document or change this standard first (spec first).
+
+## Dependency direction
+
+Dependencies point inward. Outer layers know inner ones, never the reverse.
+
+```text
+handler        ->  usecase (interfaces)  ->  domain/model
+service        ->  usecase, usecase/helper, domain/gateway, domain/model
+infrastructure ->  domain/gateway, domain/model
+composition root builds infrastructure, services and handlers and injects them
+```
+
+A request runs `handler -> usecase (interface) -> service -> gateway (interface) -> infrastructure -> dependency` (database, queue, third-party API, another service). The handler never sees a service or an adapter; it sees only the usecase interface that the composition root injected.
+
+## Layers
+
+Folder names below are relative to the service's source root. File names and casing follow the language's own style.
+
+| Layer | Responsibility | Typical content |
+| --- | --- | --- |
+| `domain/model` | Business data: entities, value types, domain errors. Data only, standard library only. | One file per concept |
+| `domain/gateway` | What the business asks of the outside, as interfaces named for the collaborator, with business-named methods (not RPC or SQL names). | One interface per collaborator |
+| `usecase` | The operations the service offers, as interfaces with signatures only. Shared rule interfaces (not operations) live in `usecase/helper`. | Operation interfaces, their input and output types, `helper/` |
+| `service` | Implements the usecases; all business logic (validate, authorize, orchestrate, order writes). | One file per operation, `helper/` |
+| `infrastructure` | Adapts one technology and implements gateways. The only place an SDK, a driver or a wire format appears. | One folder per technology |
+| `handler` | Delivery: decode the request, call ONE usecase, encode the response, map errors. No business rules. | One folder per transport (HTTP, RPC, queue, CLI), `mapper/` |
+| composition root | The only code that names concrete types and builds the graph. No layer imports it. | The wiring and entry point |
+
+Fixtures and tooling that are not a layer (seed data, scripts, command entry points) are not imported by the business layer.
+
+## Rules (every service)
+
+1. **Business layer independence.** `domain`, `usecase` and `service` import only the standard library and each other. No transport or storage SDK, no web framework, no third-party package, and never `infrastructure/`, `handler/` or the composition root. Needing one means a gateway interface in `domain/gateway` implemented in `infrastructure/`.
+2. **Dependency injection.** Constructors take interfaces. Services hold no concrete types. Only the composition root builds the graph.
+3. **One operation, one usecase, one service file.** A new operation is a usecase interface, a service file with the same name, and wiring. Operations are named for the business (`OrderCreator`, `ReportBuilder`), not the mechanism.
+4. **Each domain is separate in every layer** (its own models, gateways, repositories, usecases, services, handlers and routes). Do not merge domains behind a shared `Kind`-style abstraction or a generic service or handler; shared code is only cross-domain rules in `service/helper` and plumbing inside `infrastructure/`.
+5. **Handlers are thin.** Decode, call one usecase method, encode, map errors. DTOs (request and response shapes, protocol messages) are converted only in `mapper/`, one mapper per domain, both directions.
+6. **Wire shapes stay out of the business layer.** A technology's own row or wire shape is an `entity` inside `infrastructure/`; `model` is the business data (the word `entity` is reserved for the technology's shape).
+7. **Business content is business behavior.** Rules, defaults, scoring, templates and prompts live in `service/`; `infrastructure/` only adapts the technology and its tuning.
+8. **Folder names are singular** (`model`, `entity`, `mapper`, `gateway`, `helper`). No catch-all modules (`utils`, `common`, a growing index file).
+9. **Common code stays in the layer that uses it:** handler helpers under `handler/`, shared business rules as an interface in `usecase/helper` implemented in `service/helper`, infrastructure helpers inside `infrastructure/`, none in `domain/`.
+
+## Operation signatures
+
+- A usecase method takes the request context first (cancellation, request id), then one input value that carries everything the caller supplies (actor, ids, body fields).
+- It returns an output value, an error, or both, as the language does it. The output has its own fields and is not a `domain/model` type, so a handler never sees a model through a usecase.
+- A long run reports progress through a callback that is passed explicitly. No hidden global state.
+- A gateway method has a business name. When it needs more than three parameters besides the context, group them into one type.
+
+## Where things go
+
+| Need | Put it in |
+| --- | --- |
+| A new outside dependency (a database, a third-party API, another service) | An interface in `domain/gateway`, named for what the domain asks of it; the adapter in `infrastructure/<technology>/` |
+| A concept the services pass around | `domain/model` |
+| A business operation | A usecase interface, a service file of the same name, wiring in the composition root |
+| A rule shared by several operations | An interface in `usecase/helper` implemented in `service/helper` |
+| A new endpoint, RPC or consumer | A method of the domain's handler (decode, one usecase, encode through `mapper/`), plus its registration |
+| Converting a DTO | `mapper/` in the handler, or in the infrastructure client for a response it reads |
+| A technology's wire shape | `entity` inside that technology's folder in `infrastructure/` |
+
+## When the steps don't fit (edge cases)
+
+A service's "usual steps" cover the common new operation. For anything else (changing existing code, streaming, a helper shared by operations, a gateway that spans domains, a cross-service change) decide in this order, and write the decision in the task contract:
+
+1. Name the business concept first. Which `domain/model` type or `domain/gateway` owns it? If none does, that is the first thing to add.
+2. Pick the layer by responsibility (the "Layers" table), not by the nearest similar file.
+3. Check the dependency direction (rule 1). If the code needs an SDK or another layer's concrete type, add a gateway or helper interface instead.
+4. Keep domains separate (rule 4). Shared logic goes only in `service/helper` or `usecase/helper`, never in a generic service or a shared abstraction.
+5. Still unsure: choose the smaller change, say what you assumed, and ask at the contract gate.
+
+Touching existing code: change only what the task needs; do not move or rename files outside the task's scope.
