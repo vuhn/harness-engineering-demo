@@ -1,0 +1,9 @@
+# raw feature asks (scratch)
+prds/
+
+# local agent settings and worktrees
+.claude/settings.local.json
+.claude/worktrees/
+
+__pycache__/
+.DS_Store
