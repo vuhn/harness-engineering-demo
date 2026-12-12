@@ -1,0 +1,123 @@
+// Package api_test enforces the import rules of docs/harness/layer-structure.md.
+package api_test
+
+import (
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const (
+	modulePath = "github.com/vuhn/harness-engineering-demo/api"
+	stubPath   = "github.com/vuhn/harness-engineering-demo/proto/go"
+)
+
+// allowed lists, per layer folder, the module folders it may import. Anything
+// outside the module must be the standard library, except where thirdParty is true.
+var rules = []struct {
+	layer      string
+	allowed    []string
+	thirdParty bool
+	stubs      bool
+}{
+	{layer: "domain", allowed: []string{"domain"}},
+	{layer: "usecase", allowed: []string{"domain", "usecase"}},
+	{layer: "service", allowed: []string{"domain", "usecase", "service"}},
+	{layer: "infrastructure", allowed: []string{"domain", "infrastructure"}, thirdParty: true},
+	{layer: "handler", allowed: []string{"domain/model", "usecase", "handler"}, thirdParty: true, stubs: true},
+	{layer: "cmd", allowed: []string{"domain", "usecase", "service", "infrastructure", "handler", "cmd"}, thirdParty: true, stubs: true},
+}
+
+func layerOf(rel string) string { return strings.SplitN(filepath.ToSlash(rel), "/", 2)[0] }
+
+func TestLayerImports(t *testing.T) {
+	seen := map[string]bool{}
+	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == "mocks" {
+			return fs.SkipDir // generated gomock test doubles, only imported by tests
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		layer := layerOf(path)
+		for _, r := range rules {
+			if r.layer != layer {
+				continue
+			}
+			seen[layer] = true
+			f, perr := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+			if perr != nil {
+				return perr
+			}
+			for _, imp := range f.Imports {
+				p := strings.Trim(imp.Path.Value, `"`)
+				if msg := check(r.allowed, r.thirdParty, r.stubs, p); msg != "" {
+					t.Errorf("%s imports %s: %s", path, p, msg)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rules {
+		if !seen[r.layer] {
+			t.Errorf("layer %q has no source files: the check would pass vacuously", r.layer)
+		}
+	}
+}
+
+func check(allowed []string, thirdParty, stubs bool, p string) string {
+	switch {
+	case strings.HasPrefix(p, stubPath):
+		if !stubs {
+			return "generated stubs only in handler and the composition root"
+		}
+	case strings.HasPrefix(p, modulePath+"/"):
+		rel := strings.TrimPrefix(p, modulePath+"/")
+		for _, a := range allowed {
+			if rel == a || strings.HasPrefix(rel, a+"/") {
+				return ""
+			}
+		}
+		return "layer dependency points the wrong way"
+	case !strings.Contains(strings.SplitN(p, "/", 2)[0], "."):
+		// standard library
+	case !thirdParty:
+		return "third-party package in the business layer"
+	}
+	return ""
+}
+
+func TestCheckRejectsViolations(t *testing.T) {
+	type violationCase struct {
+		allowed    []string
+		thirdParty bool
+		stubs      bool
+		importPath string
+	}
+
+	handlerAllowed := []string{"domain/model", "usecase", "handler"}
+	tests := map[string]violationCase{
+		"business layer imports infrastructure": {allowed: []string{"domain"}, importPath: modulePath + "/infrastructure/mock"},
+		"business layer imports third party":    {allowed: []string{"domain"}, importPath: "google.golang.org/grpc"},
+		"business layer imports stubs":          {allowed: []string{"domain"}, importPath: stubPath + "/core/v1"},
+		"handler imports service":               {allowed: handlerAllowed, thirdParty: true, stubs: true, importPath: modulePath + "/service"},
+		"handler imports gateway":               {allowed: handlerAllowed, thirdParty: true, stubs: true, importPath: modulePath + "/domain/gateway"},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := check(tc.allowed, tc.thirdParty, tc.stubs, tc.importPath); got == "" {
+				t.Errorf("planted violation %s was not caught", tc.importPath)
+			}
+		})
+	}
+}

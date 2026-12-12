@@ -7,3 +7,9 @@ prds/
 
 __pycache__/
 .DS_Store
+
+# the Go workspace file is tracked (a global ignore may hide it)
+!go.work
+
+# uv virtualenv of the proto generator
+.venv/

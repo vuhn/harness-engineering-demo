@@ -12,9 +12,9 @@ Read `docs/harness/layer-structure.md` first. Skip a step that does not apply. F
 1. Spec first: update the API contract and the docs the change touches, including who may call it. For a shared schema (protobuf and the like) change the schema first, then run the project's generate command; import the generated code from the shared place and never copy it into the service (layer-structure.md rule 11).
 2. `domain/model` types and errors; a `domain/gateway` Protocol if there is new outside access.
 3. `usecase/`: the operation as a Protocol, with its input and output types (layer-structure.md "Operation signatures").
-4. `service/`: implement the use case: validate -> authorize -> orchestrate through gateways. Dependencies come in through the constructor.
+4. `service/`: implement the use case: authorize -> orchestrate through gateways; input shape is validated in the handler (layer-structure.md rule 5), only rules that need stored data are checked here. Dependencies come in through the constructor.
 5. `infrastructure/<technology>/`: implement the gateway.
-6. `handler/`: decode, convert through `mapper/`, call ONE use case, encode, map errors; register the endpoint.
+6. `handler/`: decode, convert through `mapper/`, validate the input with the injected validator, call ONE use case, encode, map errors; register the endpoint.
 7. Composition root: wire it. Nothing else builds the graph.
 8. Tests: service tests with fakes (no real outside calls), handler tests, mapper tests. Bug fixes: failing test first.
 

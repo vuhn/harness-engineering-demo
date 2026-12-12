@@ -2,6 +2,22 @@
 
 Why the repo is shaped this way. One entry per decision; add new ones at the top.
 
+## Go module path of the api service is `github.com/vuhn/harness-engineering-demo/api`
+- **Reason:** shorter imports; the service is a binary that nothing else imports, and `go.work` plus a `replace` resolve it by folder, not by module path.
+- **Rejected:** `.../src/services/go/api` (matches the folder, so `go get` and `go install` from outside work, but every import is long); moving the service to `services/go/api`.
+- **Accepted cost:** the path does not match the folder (`src/services/go/api`), so `go install` of `cmd/api` by module path from outside the workspace does not work, and `proto/go` is the only module whose path matches its folder. Revert if the module is ever published or installed that way.
+- **Where:** `src/services/go/api/go.mod`, the `modulePath` constant in `architecture_test.go`, `ARCHITECTURE.md`.
+
+## Go unit tests use gomock mocks, generated into a `mocks/` folder beside each interface
+- **Reason:** one mocking style across services; call expectations make "denied callers never reach the gateway" and argument checks explicit; generated mocks cannot drift from the interfaces because the check regenerates them.
+- **Rejected:** hand-written fakes (drift, each test file redefines them); `mockery` (not pinned by the repo); one central `mock/` package and a generate script (the user chose a Makefile in the service and mocks beside their interfaces). Cost accepted: `mocks/` folders sit inside the business layers, so `layer-structure.md` rules 1 and 8 get an explicit exception (rule 13) and the layer test skips them.
+- **Where:** `src/services/go/api/Makefile` (`mock`, `mock-check`), `mockgen` as a `tool` in `go.mod`, `*_mock.go` in `.agents/generated-paths`, `go-api` skill "Unit tests", `layer-checklist.md` G3, `layer-structure.md` rule 13.
+
+## Proto file `proto/core/v1/core.proto` declares package `vuhn.demo.api.v1`
+- **Reason:** the user chose a short directory name (`core`) and a package named after the owning service (`api`).
+- **Rejected:** `proto/vuhn/demo/api/v1/`, the layout `proto-conventions.md` rule 1 prescribes. It would keep buf's `PACKAGE_DIRECTORY_MATCH` and make the import path say whose schema it is. Accepted risk: a second schema also under `proto/core/v1` would collide, and the path does not show the package owner.
+- **Where:** `proto/buf.yaml` (the one lint exception, with its reason), `docs/service-contracts.md`.
+
 ## <Decision title>
 - **Reason:** why this was chosen.
 - **Rejected:** the alternatives and why they lost.

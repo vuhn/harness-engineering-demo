@@ -24,9 +24,9 @@ Folder names below are relative to the service's source root. File names and cas
 | `domain/model` | Business data: entities, value types, domain errors. Data only, standard library only. | One file per concept |
 | `domain/gateway` | What the business asks of the outside, as interfaces named for the collaborator, with business-named methods (not RPC or SQL names). | One interface per collaborator |
 | `usecase` | The operations the service offers, as interfaces with signatures only. Shared rule interfaces (not operations) live in `usecase/helper`. | Operation interfaces, their input and output types, `helper/` |
-| `service` | Implements the usecases; all business logic (validate, authorize, orchestrate, order writes). | One file per operation, `helper/` |
+| `service` | Implements the usecases; all business logic (authorize, orchestrate, order writes, rules that need stored data). It receives input the handler already validated. | One file per operation, `helper/` |
 | `infrastructure` | Adapts one technology and implements gateways. The only place an SDK, a driver or a wire format appears. | One folder per technology |
-| `handler` | Delivery: decode the request, call ONE usecase, encode the response, map errors. No business rules. | One folder per transport (HTTP, RPC, queue, CLI), `mapper/` |
+| `handler` | Delivery: decode the request, validate its shape, call ONE usecase, encode the response, map errors. No business rules. | One folder per transport (HTTP, RPC, queue, CLI), `mapper/` |
 | composition root | The only code that names concrete types and builds the graph. No layer imports it. | The wiring and entry point |
 
 Fixtures and tooling that are not a layer (seed data, scripts, command entry points) are not imported by the business layer.
@@ -37,14 +37,15 @@ Fixtures and tooling that are not a layer (seed data, scripts, command entry poi
 2. **Dependency injection.** Constructors take interfaces. Services hold no concrete types. Only the composition root builds the graph.
 3. **One operation, one usecase, one service file.** A new operation is a usecase interface, a service file with the same name, and wiring. Operations are named for the business (`OrderCreator`, `ReportBuilder`), not the mechanism.
 4. **Each domain is separate in every layer** (its own models, gateways, repositories, usecases, services, handlers and routes). Do not merge domains behind a shared `Kind`-style abstraction or a generic service or handler; shared code is only cross-domain rules in `service/helper` and plumbing inside `infrastructure/`.
-5. **Handlers are thin.** Decode, call one usecase method, encode, map errors. DTOs (request and response shapes, protocol messages) are converted only in `mapper/`, one mapper per domain, both directions.
+5. **Handlers are thin.** Decode, validate the input, call one usecase method, encode, map errors. Validation is the check of the input's shape (required, length, range, format) and is done in the handler, through a validator that the composition root builds and injects as an interface (rule 2); the handler calls it before the usecase and a failure is an invalid-input error mapped to the transport's status. The rules are declared on the usecase input type, and the validator is never reached from `domain`, `usecase` or `service` code. DTOs (request and response shapes, protocol messages) are converted only in `mapper/`, one mapper per domain, both directions.
 6. **Wire shapes stay out of the business layer.** A technology's own row or wire shape is an `entity` inside `infrastructure/`; `model` is the business data (the word `entity` is reserved for the technology's shape).
 7. **Business content is business behavior.** Rules, defaults, scoring, templates and prompts live in `service/`; `infrastructure/` only adapts the technology and its tuning.
-8. **Folder names are singular** (`model`, `entity`, `mapper`, `gateway`, `helper`). No catch-all modules (`utils`, `common`, a growing index file).
+8. **Folder names are singular** (`model`, `entity`, `mapper`, `gateway`, `helper`). No catch-all modules (`utils`, `common`, a growing index file). One exception: `mocks/`, the generated test doubles of the interfaces beside it (rule 13).
 9. **Common code stays in the layer that uses it:** handler helpers under `handler/<transport>/helper/<kind>_helper` (one file per kind, for example streaming or error mapping), shared business rules as an interface in `usecase/helper` implemented in `service/helper`, infrastructure helpers inside `infrastructure/`, none in `domain/`.
 10. **Explicit dependencies.** Everything an operation needs arrives as a constructor argument or a call argument: the request context (cancellation, request id) first, a progress callback when the run reports progress. No ambient or global state (context variables, singletons, package-level mutable values). Only the composition root reads configuration and environment.
 11. **Generated code and shared schemas.** A schema that several services share (protobuf, OpenAPI, event schemas) is the contract, so it is changed first (spec first) and the code is generated from it. Generated code lives in one shared place that the project names in `CLAUDE.md`, never per service. Services import it and never generate it into their own tree or copy it. Nobody edits generated code by hand: change the schema and generate again. Generated message types are wire shapes, so rule 5 applies: they are converted only in `mapper/`. Layout, naming, compatibility and generation of protobuf contracts: `proto-conventions.md` and the `proto-contract` skill.
-12. **A service reads as business logic**, in this order: validate the input, authorize through the shared authorizer helper (fail closed), read and write through gateways, order writes that must succeed together through a shared write helper. Technology formatting (query text, permission tuples, wire payloads) stays in `infrastructure/`, behind the gateway.
+12. **A service reads as business logic**, in this order: authorize through the shared authorizer helper (fail closed), read and write through gateways, order writes that must succeed together through a shared write helper. Technology formatting (query text, permission tuples, wire payloads) stays in `infrastructure/`, behind the gateway.
+13. **Test doubles are generated and sit beside their interface.** A mock of an interface lives in a `mocks/` folder next to it (`usecase/mocks`, `domain/gateway/mocks`), generated by the service's build tool (Go: gomock, `make mock`), never edited by hand and never imported by non-test code. Rule 1 does not apply to `mocks/` folders: they are test tooling and may import the mocking library. The layer test skips them.
 
 ## Operation signatures
 
@@ -64,6 +65,7 @@ Fixtures and tooling that are not a layer (seed data, scripts, command entry poi
 | A concept the services pass around | `domain/model` |
 | A business operation | A usecase interface, a service file of the same name, wiring in the composition root |
 | A rule shared by several operations | An interface in `usecase/helper` implemented in `service/helper` |
+| Input validation (required, length, range, format) | Rules on the usecase input type; checked in the handler by the injected validator (`handler/<transport>/helper/validator_helper`). A rule that needs stored data (uniqueness, a state) is a service rule. |
 | A new endpoint, RPC or consumer | A method of the domain's handler (decode, one usecase, encode through `mapper/`), plus its registration |
 | Converting a DTO | `mapper/` in the handler, or in the infrastructure client for a response it reads |
 | A technology's wire shape | `entity` inside that technology's folder in `infrastructure/` |

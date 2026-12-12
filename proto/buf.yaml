@@ -1,0 +1,16 @@
+version: v2
+modules:
+  - path: .
+    excludes:
+      - go
+      - python
+lint:
+  use:
+    - STANDARD
+  except:
+    # Decision (docs/harness/decisions.md): the file lives in proto/core/v1 but declares
+    # package vuhn.demo.api.v1, so the directory does not match the package.
+    - PACKAGE_DIRECTORY_MATCH
+breaking:
+  use:
+    - FILE
