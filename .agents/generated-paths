@@ -1,0 +1,7 @@
+# Generated code that nobody edits by hand (read by .agents/hooks/hook-generated.sh).
+# One path per line, relative to the repo root. A folder ends with "/"; anything else is a glob.
+# Examples (replace with the project's own):
+#   proto/go/
+#   proto/python/
+#   **/*.pb.go
+# Empty by default: the hook allows everything until you list a path.

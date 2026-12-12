@@ -19,7 +19,7 @@ Review only these six things. Skip everything else.
 
    Check this even when the contract says nothing about permissions. A missing or wrong check is a Block. The only exception is an entry point that both the permission source and the approved contract declare public. If there is no permission source, or you cannot see where the check is, report a Revise; do not assume it is safe.
 
-3. **Layer structure.** The new code follows `docs/harness/layer-structure.md`: dependencies point inward, each part is in the right layer, handlers stay thin.
+3. **Layer structure.** The new code follows `docs/harness/layer-structure.md`: dependencies point inward, each part is in the right layer, handlers stay thin. Walk `docs/harness/layer-checklist.md` for the diff's language, and run the project check for what a script can verify. Generated code edited by hand or copied into a service is a Block.
 
 4. **Non-breaking merge and impact.** Merging only this change breaks nothing: existing behavior, API contracts, data and callers keep working, and old and new builds work together. Search for callers the contract missed. The rollback in the contract works.
 
