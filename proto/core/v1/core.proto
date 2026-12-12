@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package vuhn.demo.api.v1;
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1";
+
+// GreetingService greets callers. It is owned by the api service.
+service GreetingService {
+  // SayHello returns a greeting message. The caller must be allowed by the
+  // api service's authorizer; a denied caller gets PERMISSION_DENIED.
+  rpc SayHello(SayHelloRequest) returns (SayHelloResponse);
+}
+
+// SayHelloRequest is the input of SayHello.
+message SayHelloRequest {
+  // Name of the person to greet. Optional; at most 100 characters.
+  string name = 1;
+}
+
+// SayHelloResponse is the output of SayHello.
+message SayHelloResponse {
+  // The greeting text.
+  string message = 1;
+}

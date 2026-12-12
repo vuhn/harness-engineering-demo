@@ -1,0 +1,20 @@
+[project]
+name = "harness-engineering-demo-proto"
+version = "0.0.0"
+description = "Generated Python stubs of the shared protobuf contracts (do not edit core/)"
+requires-python = ">=3.11"
+dependencies = [
+  "grpcio>=1.76,<2",
+  "protobuf>=6.31,<7",
+]
+
+[dependency-groups]
+# Generator, pinned exactly; the lockfile pins its dependencies.
+generate = ["grpcio-tools==1.76.0"]
+
+[tool.setuptools.packages.find]
+include = ["core*"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# The project check: contract check, lint, tests, migrations check.
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+export PATH="$PATH:$(go env GOPATH)/bin"
+base="${BASE_BRANCH:-main}"
+
+echo "== proto contract"
+(cd proto && buf lint)
+if git cat-file -e "$base:proto/buf.yaml" 2>/dev/null; then
+  (cd proto && buf breaking --against "../.git#branch=$base,subdir=proto")
+else
+  echo "buf breaking SKIPPED: $base has no proto/ yet"
+fi
+scripts/generate-proto.sh --check
+make -C src/services/go/api mock-check
+
+echo "== go"
+for m in proto/go src/services/go/api; do
+  (cd "$m" && test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./...)
+done
+
+echo "== migrations"
+bash .agents/scripts/check-migrations.sh
+echo "check passed"
