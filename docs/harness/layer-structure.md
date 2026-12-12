@@ -41,14 +41,20 @@ Fixtures and tooling that are not a layer (seed data, scripts, command entry poi
 6. **Wire shapes stay out of the business layer.** A technology's own row or wire shape is an `entity` inside `infrastructure/`; `model` is the business data (the word `entity` is reserved for the technology's shape).
 7. **Business content is business behavior.** Rules, defaults, scoring, templates and prompts live in `service/`; `infrastructure/` only adapts the technology and its tuning.
 8. **Folder names are singular** (`model`, `entity`, `mapper`, `gateway`, `helper`). No catch-all modules (`utils`, `common`, a growing index file).
-9. **Common code stays in the layer that uses it:** handler helpers under `handler/`, shared business rules as an interface in `usecase/helper` implemented in `service/helper`, infrastructure helpers inside `infrastructure/`, none in `domain/`.
+9. **Common code stays in the layer that uses it:** handler helpers under `handler/<transport>/helper/<kind>_helper` (one file per kind, for example streaming or error mapping), shared business rules as an interface in `usecase/helper` implemented in `service/helper`, infrastructure helpers inside `infrastructure/`, none in `domain/`.
+10. **Explicit dependencies.** Everything an operation needs arrives as a constructor argument or a call argument: the request context (cancellation, request id) first, a progress callback when the run reports progress. No ambient or global state (context variables, singletons, package-level mutable values). Only the composition root reads configuration and environment.
+11. **Generated code and shared schemas.** A schema that several services share (protobuf, OpenAPI, event schemas) is the contract, so it is changed first (spec first) and the code is generated from it. Generated code lives in one shared place that the project names in `CLAUDE.md`, never per service. Services import it and never generate it into their own tree or copy it. Nobody edits generated code by hand: change the schema and generate again. Generated message types are wire shapes, so rule 5 applies: they are converted only in `mapper/`. Layout, naming, compatibility and generation of protobuf contracts: `proto-conventions.md` and the `proto-contract` skill.
+12. **A service reads as business logic**, in this order: validate the input, authorize through the shared authorizer helper (fail closed), read and write through gateways, order writes that must succeed together through a shared write helper. Technology formatting (query text, permission tuples, wire payloads) stays in `infrastructure/`, behind the gateway.
 
 ## Operation signatures
 
-- A usecase method takes the request context first (cancellation, request id), then one input value that carries everything the caller supplies (actor, ids, body fields).
-- It returns an output value, an error, or both, as the language does it. The output has its own fields and is not a `domain/model` type, so a handler never sees a model through a usecase.
-- A long run reports progress through a callback that is passed explicitly. No hidden global state.
-- A gateway method has a business name. When it needs more than three parameters besides the context, group them into one type.
+- A usecase method takes the request context first (cancellation, request id), then one input value that carries everything the caller supplies (actor, tenant, ids, body fields). The context is the only parameter outside the input. A streaming or progress callback is the one allowed trailing parameter.
+- It returns an output value, an error, or both, as the language does it. The output has its own fields, copied from the model, and is not a `domain/model` type, so a handler never sees a model through a usecase.
+- Input and output types are grouped per domain (one file or package section per domain), named after the operation. Operations of one domain may share a field set (a "detail" type); each operation's output embeds it.
+- Mapping direction: the service maps model to output, and the handler's mapper maps output to the response view and the request body to input.
+- Shared rule interfaces in `usecase/helper` (authorizer, write guard, share policy) are rules, not operations, and are exempt from this shape.
+- A long run reports progress through a callback that is passed explicitly (rule 10).
+- A gateway method has a business name. When it needs more than three parameters besides the context, group them into one type named `<Action><Model>Params`.
 
 ## Where things go
 
@@ -61,6 +67,8 @@ Fixtures and tooling that are not a layer (seed data, scripts, command entry poi
 | A new endpoint, RPC or consumer | A method of the domain's handler (decode, one usecase, encode through `mapper/`), plus its registration |
 | Converting a DTO | `mapper/` in the handler, or in the infrastructure client for a response it reads |
 | A technology's wire shape | `entity` inside that technology's folder in `infrastructure/` |
+| A shared schema (protobuf, OpenAPI, events) | The schema folder named in `CLAUDE.md`; generated code goes to the shared generated folder, never into a service (rule 11) |
+| A helper shared by the handlers of one transport (streaming, error mapping) | `handler/<transport>/helper/<kind>_helper` |
 
 ## When the steps don't fit (edge cases)
 

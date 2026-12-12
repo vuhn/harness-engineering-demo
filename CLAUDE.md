@@ -20,11 +20,13 @@
 <project check>        # one command: lint, tests, build, .agents/scripts/check-migrations.sh
 <live tests>           # tests against a running system (say if they reset data)
 <run command>          # start the system locally
+<generate command>     # generate code from the shared schemas (protobuf, OpenAPI); delete this line if there are none
 ```
 
 ## Architecture rules
 
-- Follow `docs/harness/layer-structure.md`.
+- Follow `docs/harness/layer-structure.md`; reviewers walk `docs/harness/layer-checklist.md`.
+- Shared schemas: `<schema folder, e.g. proto/>`, laid out per `docs/harness/proto-conventions.md`; contract rules in `<contract document, e.g. docs/service-contracts.md>`. Generated code: `<generated folders, e.g. proto/go and proto/python>`, shared by all services and never copied into one. List the generated folders in `.agents/generated-paths` so `hook-generated.sh` blocks hand edits.
 - <project rules that are not in that file>
 
 ## Authorization rules (do not break)
@@ -45,7 +47,7 @@
 ## Session protocol
 
 - Clock-in: pull the latest base branch, check the branch and `git status`, read the README of the feature you continue (or its task contract), run the project check.
-- Before the first edit in a service, load its skill (`go-api`, `python-service`, `db-design`).
+- Before the first edit in a service, load its skill (`go-api`, `python-service`, `db-design`, `proto-contract`).
 - One task at a time. It is done only when the project check passes (and live tests for authorization changes).
 - Reviews: a task with a contract gets `task-reviewer`; a change to authorization also gets `authz-reviewer` (see `docs/harness/review-rules.md`).
 - Clock-out: walk `docs/harness/clean-state-checklist.md`.
