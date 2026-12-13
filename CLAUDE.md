@@ -6,7 +6,7 @@ Harness engineering demo: a harness for building software with coding agents, pl
 
 ## Source of truth
 
-- Architecture overview: `ARCHITECTURE.md` (system; read first) and each service's `ARCHITECTURE.md`.
+- Architecture overview: `docs/ARCHITECTURE.md` (system; read first) and each service's `ARCHITECTURE.md`.
 - Reference docs: `docs/<...>` (API, database schema, permissions, testing, operations).
 - Layer structure: `docs/harness/layer-structure.md` is the common source code structure of every backend service. Change the standard first.
 - Feature specs: `specs/<feature>/` (see `specs/README.md`).
