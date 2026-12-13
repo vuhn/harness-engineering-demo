@@ -4,8 +4,9 @@
 Only real `git commit` and `git push` invocations are judged: the same words inside a quoted string,
 a comment or a heredoc that writes a file are ignored. This is a guard against mistakes, not a sandbox.
 
-usage: git-guard.py <command>    prints the reason and exits 1 when the command must be blocked
+usage: git-guard.py <command> | --text <text>...    prints the reason and exits 1 when the command must be blocked
 """
+import glob
 import os
 import re
 import shlex
@@ -14,8 +15,13 @@ import sys
 
 PROTECTED = ("main", "master")
 TEMP = re.compile(r"(wt-|worktree-agent-|working-tree-)")
-ATTRIBUTION = re.compile(r"co-authored-by|generated with \[?(claude|antigravity|codex|cursor)|noreply@anthropic", re.I)
+ATTRIBUTION = re.compile(r"co-authored-by|generated with \[?(claude|antigravity|codex|cursor)|noreply@anthropic|claude-session|claude\.ai/code/session", re.I)
+IDENTITY = re.compile(r"(?:^|\s)(?:--author\b|GIT_(?:AUTHOR|COMMITTER)_(?:NAME|EMAIL)=|user\.(?:name|email)=)")
+NO_ATTRIBUTION = "the user is the only author: remove the Co-Authored-By / agent attribution"
 SHELLS = ("bash", "sh", "zsh")
+TYPES = "feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
+SUBJECT = re.compile(r"(?:%s)(?:\(([^()]*)\))?!?: \S" % TYPES)
+SERVICES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "services")
 WRAPPERS = ("sudo", "env", "time", "nohup", "command", "exec", "then", "do", "else", "if", "!", "{")
 SEPARATORS = set(";&|()\n")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_]\w*)\1")
@@ -97,7 +103,44 @@ def current_branch(directory):
     return r.stdout.strip()
 
 
+def subject(cmd, args):
+    """First line of the message given by -m/--message; None when the command does not show it."""
+    for i, arg in enumerate(args):
+        flag = re.match(r"(?:--message(?:=|$)|-[aensvq]*m)(.*)", arg, re.S)
+        if not flag:
+            continue
+        message = flag.group(1) or "".join(args[i + 1:i + 2])
+        if message.startswith("$("):
+            body = re.search(r"\bcommit\b[^\n]*?<<-?\s*['\"]?\w+['\"]?[^\n]*\n\s*([^\n]*)", cmd)
+            return body.group(1) if body else None
+        if message.startswith("$"):
+            return None
+        return message.strip().split("\n")[0]
+    return None
+
+
+def bad_message(line):
+    match = SUBJECT.match(line)
+    if not match:
+        return "commit message must follow Conventional Commits: <type>(<service>): <description>"
+    services = {os.path.basename(p) for p in glob.glob(os.path.join(SERVICES, "*", "*"))}
+    if match.group(1) is not None and match.group(1) not in services:
+        return f"commit scope must be a service name ({', '.join(sorted(services))}) or left out"
+    return None
+
+
+def writes_pr(cmd):
+    """True when cmd runs `gh pr create|edit|merge`."""
+    for words in segments(cmd):
+        for i, word in enumerate(words):
+            if os.path.basename(word) == "gh" and words[i + 1:i + 2] == ["pr"] and words[i + 2:i + 3] in (["create"], ["edit"], ["merge"]):
+                return True
+    return False
+
+
 def judge(cmd):
+    if writes_pr(cmd) and ATTRIBUTION.search(cmd):
+        return NO_ATTRIBUTION
     for directory, sub, args in git_calls(cmd):
         if sub not in ("commit", "push"):
             continue
@@ -106,7 +149,12 @@ def judge(cmd):
             if branch in PROTECTED:
                 return f"do not commit on {branch}; create a branch and open a PR"
             if ATTRIBUTION.search(cmd):
-                return "commits are authored by the user only: remove the Co-Authored-By / attribution line"
+                return NO_ATTRIBUTION
+            if IDENTITY.search(strip_heredocs(cmd)):
+                return "commit with the configured git identity: no author or committer override"
+            line = subject(cmd, args)
+            if line is not None and bad_message(line):
+                return bad_message(line)
             continue
         if branch in PROTECTED:
             return f"never push from {branch}"
@@ -123,6 +171,11 @@ def judge(cmd):
 
 
 def main(argv):
+    if argv[1:2] == ["--text"]:  # PR or commit text sent through a GitHub tool
+        if ATTRIBUTION.search("\n".join(argv[2:])):
+            print(NO_ATTRIBUTION)
+            return 1
+        return 0
     cmd = argv[1] if len(argv) > 1 else ""
     try:
         reason = judge(cmd)

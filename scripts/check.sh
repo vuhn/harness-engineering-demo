@@ -21,6 +21,9 @@ for m in proto/go src/services/go/api; do
   (cd "$m" && test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./...)
 done
 
+echo "== permissions"
+bash .agents/scripts/check-permissions.sh
+
 echo "== migrations"
 bash .agents/scripts/check-migrations.sh
 echo "check passed"

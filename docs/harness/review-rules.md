@@ -22,7 +22,7 @@ Read first by every reviewer agent. Which reviewer runs at which stage: `sdlc.md
 
 ## When both code reviewers run
 
-A **change to authorization** is any change to: a permission check or the place it is called, roles or the permission model, who can see or change which data (including query filters by tenant or owner), authentication data that checks rely on, or a new entry point that reaches protected data.
+A **change to authorization** is any change to: a permission check or the place it is called, the permission source, roles or the permission model, who can see or change which data (including query filters by tenant or owner), authentication data that checks rely on, or a new entry point that reaches protected data.
 
 | | `task-reviewer` | `authz-reviewer` |
 | --- | --- | --- |

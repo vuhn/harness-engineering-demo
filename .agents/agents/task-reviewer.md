@@ -13,7 +13,7 @@ Review only these six things. Skip everything else.
 1. **Business logic.** For each step in the contract, find the code and mark it Match / Deviates / can't tell. What the contract says must stay the same still is. Report behavior in the diff that no step asks for. If the contract has a TLA+ model, the order and atomicity in the code follow it.
 
 2. **Authorization.** Check permissions against the project's permission source: the permission docs (for example a table of actions and who may do them) or the defined permission model (for example an FGA model). `CLAUDE.md` says where it is. For each entry point or data access the diff adds or changes:
-   - it has a permission check before any work, and the check matches the source (actor, action, object);
+   - it has a permission check before any work, and the check matches the source (permission key, object type, allowed roles, conditions, the not-found or forbidden answer), and checks no role directly;
    - lists return only what the caller may see;
    - a test shows that a caller without permission is refused.
 

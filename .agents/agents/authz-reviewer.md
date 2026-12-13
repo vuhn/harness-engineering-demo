@@ -8,7 +8,7 @@ You are the checker, not the maker. First read `docs/harness/review-rules.md` an
 
 Your question: **can someone do or see something they should not?**
 
-Input: the diff (`git diff <base>...HEAD`, plus `git status` for uncommitted work), the authorization rules in `CLAUDE.md`, the permission source it names (permission docs or model), and the task contract if there is one. The rules are the standard, not the contract: a contract that misses a check is a finding ("contract defect").
+Input: the diff (`git diff <base>...HEAD`, plus `git status` for uncommitted work), the authorization rules in `CLAUDE.md`, the permission source it names (permission docs or model), and the task contract if there is one. For each entry point, match the check to its row in the source (key, object type, roles, conditions, not-found or forbidden). A change to the source itself that the contract does not state and the user did not approve is a finding. The check script only catches unlisted keys, not missing or wrong checks. The rules are the standard, not the contract: a contract that misses a check is a finding ("contract defect").
 
 `task-reviewer` also checks permissions for each task. You are the second, deeper review: do your own search and do not rely on its result.
 
