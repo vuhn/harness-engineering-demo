@@ -66,7 +66,7 @@ scripts/generate-proto.sh        # generate stubs into proto/go and proto/python
   - Commit messages, PR titles and PR descriptions never name an agent: no `Co-Authored-By`, "Generated with ..." or session link.
 - Commit messages follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): `<type>(<scope>): <description>`, for example `feat(api): add tenant creation`.
   - Type: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` or `revert`.
-  - Scope: the service's folder name under `src/services/<language>/` (today: `api`). Leave it out when the change is not in one service (harness, shared `proto/`, repo docs).
+  - Scope: the service's folder name under `src/services/<language>/` (today: `api`), or `terraform` for infrastructure changes under `infra/`. Leave it out otherwise (harness, shared `proto/`, repo docs).
   - A breaking change has `!` before the colon, or a `BREAKING CHANGE: <what>` footer.
 - Never commit or push to `main` or `master`. Work on a branch and open a PR.
 - Temp branches (`wt-*`, `worktree-agent-*`, `working-tree-*`) are local only: push work as `git push origin HEAD:<task-branch>`.
