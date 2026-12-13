@@ -57,6 +57,7 @@ Typical uses: `requirements` to align with the PO before anyone designs; `design
 | Small Go change (a route, a field, a fix) with no spec | `/go-api` |
 | Small Python change (a use case, an endpoint) with no spec | `/python-service` |
 | Re-run one stage after changing an earlier artifact | that stage's skill, e.g. `/system-design` |
+| Infrastructure (a module, a resource, an env) with no spec | `/terraform` |
 | Production errors | `/monitor-triage` |
 | Just need release docs for finished work | `/release-docs` |
 

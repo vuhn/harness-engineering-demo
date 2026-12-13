@@ -7,7 +7,7 @@ A common harness for building software with coding agents: skills, reviewer agen
 | Path | Content |
 | --- | --- |
 | `CLAUDE.md` | Project rules for the agent (a template) |
-| `.agents/skills/` | One skill per SDLC stage, plus `go-api`, `python-service`, `db-design`, `proto-contract` |
+| `.agents/skills/` | One skill per SDLC stage, plus `go-api`, `python-service`, `db-design`, `proto-contract`, `terraform` |
 | `.agents/agents/` | Read-only reviewer agents |
 | `.agents/hooks/` | Git guard and migration guard |
 | `.agents/scripts/` | Migration check and the tests of the hooks |

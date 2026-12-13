@@ -468,7 +468,7 @@ Events carry IDs only, never content. Permission changes and audit logs do **not
 | --- | --- | --- |
 | Database | Postgres with pgvector | RDS for PostgreSQL |
 | OpenFGA | Container, own database | Container, own database |
-| S3, SQS | Local AWS emulator (to be chosen) | AWS services |
+| S3, SQS | [Floci](https://floci.io/aws/) (local AWS emulator) | AWS services |
 | LLM and embeddings | Ollama | Not decided |
 | Services | gateway, api, agent (server and worker) | Compute not decided |
 

@@ -2,6 +2,18 @@
 
 Why the repo is shaped this way. One entry per decision; add new ones at the top.
 
+## The local AWS emulator is Floci
+- **Reason:** the user chose it. MIT, no account or token, LocalStack-compatible on port 4566; S3, SQS and IAM applied with the AWS provider 6.x and survived a container recreate (tested with `floci/floci:2.6.0`, `FLOCI_STORAGE_MODE=persistent`).
+- **Rejected:** LocalStack.
+- **Accepted cost:** a young emulator that can differ from AWS; the image is pinned and upgraded on purpose.
+- **Where:** the `terraform` skill (`SKILL.md`, `templates/compose.yaml`), `docs/ARCHITECTURE.md` "Environments".
+
+## Local Terraform state is backed up per user as `.tfstate`, under `infra/terraform/`
+- **Reason:** a committed copy per user lets them recover a deleted local state. The requested name `<git-user>.local-state.tf` cannot work: Terraform reads `.tf` as code, so it breaks `validate` beside the code and `fmt -recursive` in a subfolder (tested with 1.14.3).
+- **Rejected:** `.tf.backup`; keeping `.tf` outside the Terraform tree (editors and linters still parse it). Roots `terraform/` and `src/terraform/`.
+- **Accepted cost:** state in git holds values in plain text and grows history, so it is for the fake local env only; the script refuses other envs and known secret resource types. Cloud state (S3) is not designed yet.
+- **Where:** the `terraform` skill (`SKILL.md`, `scripts/backup-state.sh`, `templates/gitignore`).
+
 ## Go module path of the api service is `github.com/vuhn/harness-engineering-demo/api`
 - **Reason:** shorter imports; the service is a binary that nothing else imports, and `go.work` plus a `replace` resolve it by folder, not by module path.
 - **Rejected:** `.../src/services/go/api` (matches the folder, so `go get` and `go install` from outside work, but every import is long); moving the service to `services/go/api`.
