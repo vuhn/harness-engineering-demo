@@ -1,0 +1,16 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+*.secret.tfvars
+
+# the per-user backup of local state is committed (backup-state.sh)
+!**/envs/local/state-backup/*.local-state.tfstate
+
+# .terraform.lock.hcl is committed: do not add it here

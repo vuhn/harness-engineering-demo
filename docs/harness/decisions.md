@@ -2,6 +2,11 @@
 
 Why the repo is shaped this way. One entry per decision; add new ones at the top.
 
+## Terraform resources used by several services live in `services/shared`
+- **Reason:** the user chose it. The name says why a resource is there, and matches how `proto/` is described ("shared, never copied").
+- **Rejected:** `common`, which reads as a catch-all.
+- **Where:** `infra/terraform/services/shared/`, the `terraform` skill "Layout".
+
 ## The local AWS emulator is Floci
 - **Reason:** the user chose it. MIT, no account or token, LocalStack-compatible on port 4566; S3, SQS and IAM applied with the AWS provider 6.x and survived a container recreate (tested with `floci/floci:2.6.0`, `FLOCI_STORAGE_MODE=persistent`).
 - **Rejected:** LocalStack.

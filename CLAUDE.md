@@ -16,11 +16,13 @@ Harness engineering demo: a harness for building software with coding agents, pl
 ## Commands
 
 ```bash
-go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12 && go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1   # set up; also needs buf and uv
-scripts/check.sh                 # project check: buf lint/breaking, proto generate --check, make mock-check, gofmt, go vet, go test, check-permissions.sh, check-migrations.sh
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12 && go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1   # set up; also needs buf, uv, terraform (>= 1.14) and docker
+scripts/check.sh                 # project check: buf lint/breaking, proto generate --check, make mock-check, gofmt, go vet, go test, terraform fmt/validate, check-permissions.sh, check-migrations.sh
 <live tests>                     # none yet (the e2e test in cmd/api runs in the check)
 (cd src/services/go/api && go run ./cmd/api)   # start the api service on 127.0.0.1:50051
 make -C src/services/go/api mock # generate gomock mocks into <interface folder>/mocks (mock-check fails on drift)
+make                             # list the targets for the local emulator and Terraform
+make tf-apply                    # start Floci, apply the local S3 bucket and SQS queues, back up the state
 scripts/generate-proto.sh        # generate stubs into proto/go and proto/python/core (--check fails on drift)
 ```
 
