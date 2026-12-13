@@ -51,7 +51,7 @@ scripts/generate-proto.sh        # generate stubs into proto/go and proto/python
 ## Session protocol
 
 - Clock-in: pull the latest base branch, check the branch and `git status`, read the README of the feature you continue (or its task contract), run the project check.
-- Before the first edit in a service, load its skill (`go-api`, `python-service`, `db-design`, `proto-contract`).
+- Before the first edit in a service, load its skill (`go-api`, `python-service`, `db-design`, `proto-contract`; `terraform` for infrastructure under `infra/terraform/`).
 - One task at a time. It is done only when the project check passes (and live tests for authorization changes).
 - Reviews: a task with a contract gets `task-reviewer`; a change to authorization also gets `authz-reviewer` (see `docs/harness/review-rules.md`).
 - Clock-out: walk `docs/harness/clean-state-checklist.md`.

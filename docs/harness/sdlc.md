@@ -27,6 +27,7 @@ Before editing code in a service, load that service's skill (the Skill tool, or 
 | A Python service | `python-service` | tests and lint |
 | Database migrations (`migrations/`) | `db-design` | `.agents/scripts/check-migrations.sh` |
 | Shared schemas (`proto/`, the stubs, buf config) | `proto-contract` | the contract check (`docs/harness/proto-conventions.md`) |
+| Terraform (`infra/terraform/`) | `terraform` | `terraform fmt -check`, `validate` |
 | Anything else (frontend, tooling) | no skill yet; CLAUDE.md | the project check |
 
 A change that spans two services loads both skills. When you notice a service has a repeated mistake or a new rule, add it to that service's skill (see Maintenance). Add a row here for each new part of the repo.

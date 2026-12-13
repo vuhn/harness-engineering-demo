@@ -1,0 +1,15 @@
+# copy to infra/compose.yaml
+# Floci (https://floci.io/aws/): the AWS emulator of the local env.
+services:
+  floci:
+    image: floci/floci:2.6.0
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      # the default is memory, which would lose the resources the state points to
+      FLOCI_STORAGE_MODE: persistent
+    volumes:
+      - floci-data:/app/data
+
+volumes:
+  floci-data:
