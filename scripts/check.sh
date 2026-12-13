@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The project check: contract check, lint, tests, migrations check.
+# The project check: contract check, lint, tests, Terraform, migrations check.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -20,6 +20,9 @@ echo "== go"
 for m in proto/go src/services/go/api; do
   (cd "$m" && test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./...)
 done
+
+echo "== terraform"
+make tf-check
 
 echo "== permissions"
 bash .agents/scripts/check-permissions.sh

@@ -22,6 +22,7 @@ SHELLS = ("bash", "sh", "zsh")
 TYPES = "feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
 SUBJECT = re.compile(r"(?:%s)(?:\(([^()]*)\))?!?: \S" % TYPES)
 SERVICES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "services")
+AREAS = ("terraform",)  # scopes allowed besides the service names
 WRAPPERS = ("sudo", "env", "time", "nohup", "command", "exec", "then", "do", "else", "if", "!", "{")
 SEPARATORS = set(";&|()\n")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_]\w*)\1")
@@ -124,8 +125,9 @@ def bad_message(line):
     if not match:
         return "commit message must follow Conventional Commits: <type>(<service>): <description>"
     services = {os.path.basename(p) for p in glob.glob(os.path.join(SERVICES, "*", "*"))}
-    if match.group(1) is not None and match.group(1) not in services:
-        return f"commit scope must be a service name ({', '.join(sorted(services))}) or left out"
+    scopes = services | set(AREAS)
+    if match.group(1) is not None and match.group(1) not in scopes:
+        return f"commit scope must be one of {', '.join(sorted(scopes))}, or left out"
     return None
 
 

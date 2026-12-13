@@ -14,14 +14,14 @@ infra/terraform/
   .gitignore                  copied from this skill's templates/gitignore
   ../compose.yaml             the local emulator, copied from templates/compose.yaml
   modules/<name>/             reusable: s3, sqs, iam, ...
-  services/common/envs/<env>/       resources several services use
+  services/shared/envs/<env>/       resources several services use
   services/<service>/envs/<env>/    one service: api, gateway, agent, ...
 ```
 
 - `<env>` is `local`, `dev`, `prod`. `<service>` is the service's folder name under `src/services/<language>/`.
 - Each `envs/<env>` folder is one **root module** with its own state. Terraform runs only there. No CLI workspaces.
-- A resource has one owner. Used by one service: that service. Used by several (network, shared bucket, database): `common`. Apply `common` first.
-- A service reads a `common` resource with a data source by its name, not `terraform_remote_state`.
+- A resource has one owner. Used by one service: that service. Used by several (network, shared bucket, database): `shared`. Apply `shared` first.
+- A service reads a `shared` resource with a data source by its name, not `terraform_remote_state`.
 - Envs of a service differ by values, not by code. When they start to copy blocks, move the blocks into a module.
 - Create only what the task needs: no empty folders, envs or modules for later.
 

@@ -16,11 +16,13 @@ Harness engineering demo: a harness for building software with coding agents, pl
 ## Commands
 
 ```bash
-go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12 && go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1   # set up; also needs buf and uv
-scripts/check.sh                 # project check: buf lint/breaking, proto generate --check, make mock-check, gofmt, go vet, go test, check-permissions.sh, check-migrations.sh
+go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12 && go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1   # set up; also needs buf, uv, terraform (>= 1.14) and docker
+scripts/check.sh                 # project check: buf lint/breaking, proto generate --check, make mock-check, gofmt, go vet, go test, terraform fmt/validate, check-permissions.sh, check-migrations.sh
 <live tests>                     # none yet (the e2e test in cmd/api runs in the check)
 (cd src/services/go/api && go run ./cmd/api)   # start the api service on 127.0.0.1:50051
 make -C src/services/go/api mock # generate gomock mocks into <interface folder>/mocks (mock-check fails on drift)
+make                             # list the targets for the local emulator and Terraform
+make tf-apply                    # start Floci, apply the local S3 bucket and SQS queues, back up the state
 scripts/generate-proto.sh        # generate stubs into proto/go and proto/python/core (--check fails on drift)
 ```
 
@@ -64,7 +66,7 @@ scripts/generate-proto.sh        # generate stubs into proto/go and proto/python
   - Commit messages, PR titles and PR descriptions never name an agent: no `Co-Authored-By`, "Generated with ..." or session link.
 - Commit messages follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): `<type>(<scope>): <description>`, for example `feat(api): add tenant creation`.
   - Type: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` or `revert`.
-  - Scope: the service's folder name under `src/services/<language>/` (today: `api`). Leave it out when the change is not in one service (harness, shared `proto/`, repo docs).
+  - Scope: the service's folder name under `src/services/<language>/` (today: `api`), or `terraform` for infrastructure changes under `infra/`. Leave it out otherwise (harness, shared `proto/`, repo docs).
   - A breaking change has `!` before the colon, or a `BREAKING CHANGE: <what>` footer.
 - Never commit or push to `main` or `master`. Work on a branch and open a PR.
 - Temp branches (`wt-*`, `worktree-agent-*`, `working-tree-*`) are local only: push work as `git push origin HEAD:<task-branch>`.

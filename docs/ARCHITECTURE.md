@@ -1,6 +1,6 @@
 # Knowledge Hub — System Architecture
 
-First system overview. It describes the **target**; today only the `api` gRPC skeleton exists. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
+First system overview. It describes the **target**; today only the `api` gRPC skeleton and the local S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
 
 Contents: [Decisions](#1-decisions) · [Components](#2-components) · [API and streaming](#3-api-and-streaming) · [Identity](#4-identity) · [Authorization](#5-authorization-openfga) · [Data model](#6-data-model) · [File upload](#7-file-upload-and-s3) · [Indexing](#8-indexing-for-ai-when-where-how) · [The agent](#9-the-agent) · [Retrieval and chat](#10-retrieval-and-chat) · [Events](#11-events-sqs) · [Environments](#12-environments) · [Limits and risks](#13-limits-assumptions-and-risks) · [Open questions](#14-open-questions)
 
@@ -471,6 +471,14 @@ Events carry IDs only, never content. Permission changes and audit logs do **not
 | S3, SQS | [Floci](https://floci.io/aws/) (local AWS emulator) | AWS services |
 | LLM and embeddings | Ollama | Not decided |
 | Services | gateway, api, agent (server and worker) | Compute not decided |
+
+**Local AWS resources.** `infra/compose.yaml` runs Floci, and `infra/terraform/services/shared/envs/local` creates the resources in it. Postgres, OpenFGA and Ollama are not in the compose file yet.
+
+| Resource | Name |
+| --- | --- |
+| Files bucket (CORS from `http://localhost:3000`) | `knowledge-hub-local-shared-files` |
+| Index queue and DLQ | `knowledge-hub-local-shared-index`, `...-index-dlq` |
+| Cleanup queue and DLQ | `knowledge-hub-local-shared-cleanup`, `...-cleanup-dlq` |
 
 Keep the model behind an interface in `agent`, so production hosting can be chosen later. The embedding model is also needed in any deployed environment that indexes.
 

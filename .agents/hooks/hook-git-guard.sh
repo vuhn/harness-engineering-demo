@@ -3,7 +3,7 @@
 #  1. no commit or push on main/master; 2. temp branches (wt-*, worktree-agent-*, working-tree-*) are never pushed;
 #  3. commits carry the user as the only author: no Co-Authored-By / agent attribution lines,
 #     no author override, and no attribution in PR text (gh pr, or the GitHub MCP tools);
-#  4. a message given with -m follows Conventional Commits, and its scope, if any, is a service name.
+#  4. a message given with -m follows Conventional Commits, and its scope, if any, is a service name or terraform.
 set -u
 guard="$(cd "$(dirname "$0")" && pwd)/git-guard.py" # resolved before any cd
 input=$(cat)
