@@ -1,6 +1,6 @@
 # Using the harness
 
-Short answer: **you do not call the stage skills one by one.** Call `/feature` once; it runs the stages in order, calls the right skill for each, and stops at every gate for your approval. You only answer questions and say "approved" or "change X".
+Short answer: **you do not call the stage skills one by one.** Call `/feature` once; it runs the stages in order up to the plan, calls the right skill for each, and stops at every gate for your approval. Build, test and release docs run only when you ask (`--until`). You only answer questions and say "approved" or "change X".
 
 ## When to use `/feature` (and when not)
 
@@ -13,7 +13,7 @@ Short answer: **you do not call the stage skills one by one.** Call `/feature` o
    ```text
    /feature prds/new-requirement.md
    ```
-3. Claude then, by itself:
+3. Claude then, by itself (the run ends after Plan unless you asked for more):
 
 | Step | What Claude does | What you do |
 | --- | --- | --- |
@@ -32,17 +32,17 @@ Progress lives in `specs/<feature>/README.md` (status table, blockers, next step
 
 ## Stop at any stage (`--until`)
 
-You choose how far a run goes. Stages: `requirements`, `system-design`, `db-design`, `plan`, `build`, `test`, `release` (`design` = system-design + db-design).
+By default a run stops after `plan`. You choose to stop earlier or go further. Stages: `requirements`, `system-design`, `db-design`, `plan`, `build`, `test`, `release` (`design` = system-design + db-design, `all` = through release).
 
 ```text
 /feature prds/new-requirement.md --until requirements   # 1. only make the requirement clear
 /feature prds/new-requirement.md --until design         # 2. requirements + system design + db design
-/feature prds/new-requirement.md --until plan           # 3. requirements, design, and the plan
+/feature prds/new-requirement.md                        # 3. requirements, design, and the plan (default)
 /feature invoice-export --until build                   # continue an existing feature further
 /feature invoice-export --only db-design                # run one stage alone (reads earlier artifacts)
 ```
 
-Plain words work too ("only clarify the requirements for prds/x.md"). With no stop point, Claude asks how far to go. The stop point is saved in `specs/<feature>/README.md` (`Stop after:`); when it stops it prints the command to continue. Continuing starts at the first unapproved stage and never redoes approved artifacts unless you ask; if you change an earlier artifact, Claude lists which later ones became stale.
+Plain words work too ("only clarify the requirements for prds/x.md"). With no stop point, Claude stops after `plan` without asking; approving the plan does not start the build. The stop point is saved in `specs/<feature>/README.md` (`Stop after:`); when it stops it prints the command to continue. Continuing starts at the first unapproved stage and never redoes approved artifacts unless you ask; if you change an earlier artifact, Claude lists which later ones became stale.
 
 Typical uses: `requirements` to align with the PO before anyone designs; `design` to review architecture and schema with the team; `plan` to hand tasks to people or other sessions, then `/build-task Tn` per task.
 
@@ -50,7 +50,7 @@ Typical uses: `requirements` to align with the PO before anyone designs; `design
 
 | Situation | Call |
 | --- | --- |
-| Big feature, new requirement | `/feature` (default) |
+| Big feature, new requirement | `/feature` (stops after the plan) |
 | Resume the build of one planned task | `/build-task T3` |
 | One independent task with behavior worth a contract (a prompt, a `.md` file or a URL, no feature) | `/build-task <prompt \| path.md \| url>` |
 | Only a schema change, no feature | `/db-design` |
@@ -98,6 +98,8 @@ claude:  ... system-design.md (+ system-design-reviewer: Accept). Approve?
 ...
 claude:  plan.md: T1 api (2h), T2 web (1.5h, after T1). Approve?
 you:     approved
+claude:  Stopped after plan. Continue with /feature invoice-export --until build, or /build-task invoice-export T1.
+you:     /feature invoice-export --until build
 claude:  T1 done: checks green, task-reviewer and authz-reviewer Accept. Review the diff, then say "next".
 ```
 

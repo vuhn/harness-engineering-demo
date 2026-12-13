@@ -46,7 +46,7 @@ scripts/generate-proto.sh        # generate stubs into proto/go and proto/python
 
 ## AI-native SDLC (features, not small fixes)
 
-`/feature <name>` is heavy and started only by the user. It runs requirements -> system design -> DB design -> plan -> build -> test -> release docs. Each stage writes an artifact in `specs/<feature>/` from `specs/_templates/`, and a person approves it before the next stage. Reviewer agents check the work (`docs/harness/review-rules.md`). How to use it: `docs/harness/using-the-harness.md`. Full map: `docs/harness/sdlc.md`.
+`/feature <name>` is heavy and started only by the user. It runs requirements -> system design -> DB design -> plan -> build -> test -> release docs, and stops after plan unless the user asks for more with `--until`. Each stage writes an artifact in `specs/<feature>/` from `specs/_templates/`, and a person approves it before the next stage. Reviewer agents check the work (`docs/harness/review-rules.md`). How to use it: `docs/harness/using-the-harness.md`. Full map: `docs/harness/sdlc.md`.
 
 ## Session protocol
 
