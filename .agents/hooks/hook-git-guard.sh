@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # PreToolUse hook (Claude Code Bash / Antigravity run_command). Enforces the git rules of CLAUDE.md:
 #  1. no commit or push on main/master; 2. temp branches (wt-*, worktree-agent-*, working-tree-*) are never pushed;
-#  3. commits carry the user as the only author: no Co-Authored-By / agent attribution lines.
+#  3. commits carry the user as the only author: no Co-Authored-By / agent attribution lines,
+#     no author override, and no attribution in PR text (gh pr, or the GitHub MCP tools);
+#  4. a message given with -m follows Conventional Commits, and its scope, if any, is a service name.
 set -u
 guard="$(cd "$(dirname "$0")" && pwd)/git-guard.py" # resolved before any cd
 input=$(cat)
@@ -26,6 +28,15 @@ block() {
   echo "$msg" >&2
   exit 2
 }
-case "$cmd" in *git*) ;; *) allow;; esac
+# GitHub MCP tools: judge only the message fields, never file contents.
+texts=$(printf '%s' "$input" | python3 -c 'import sys,json
+d=json.load(sys.stdin)
+if d.get("tool_name","").startswith("mcp__"):
+    for k in ("title","body","message","commit_title","commit_message"): print(d.get("tool_input",{}).get(k) or "")' 2>/dev/null)
+if [ -n "$texts" ]; then
+  reason=$(python3 "$guard" --text "$texts" 2>&1) || block "$reason"
+  allow
+fi
+case "$cmd" in *git*|*gh*) ;; *) allow;; esac
 reason=$(python3 "$guard" "$cmd" 2>&1) || block "$reason"
 allow

@@ -33,7 +33,7 @@ A change that spans two services loads both skills. When you notice a service ha
 
 ## Enforcement layers
 - Skills (advisory): `.agents/skills/*`; one per service type (see "Skill per service") plus one per SDLC stage.
-- Deterministic: the **project check** (one command that runs lint, tests and `.agents/scripts/check-migrations.sh`; define it in CLAUDE.md, for example `make check`) and **live tests** (tests against a running system). Hooks in `.claude/settings.json` block edits to committed migrations, lint after migration edits, and guard git commands. After changing a hook or the migration check, run `.agents/scripts/test-git-guard.sh` and `.agents/scripts/test-check-migrations.sh`.
+- Deterministic: the **project check** (one command that runs lint, tests and `.agents/scripts/check-migrations.sh` and `check-permissions.sh`; define it in CLAUDE.md, for example `make check`) and **live tests** (tests against a running system). Hooks in `.claude/settings.json` block edits to committed migrations, lint after migration edits, and guard git commands. After changing a hook or the migration check, run `.agents/scripts/test-git-guard.sh` and `.agents/scripts/test-check-migrations.sh`; after changing the permission check, `.agents/scripts/test-check-permissions.sh`.
 - Review ([review-rules.md](review-rules.md) is the shared contract): `system-design-reviewer`, `db-design-reviewer`, `plan-reviewer` (one per artifact), `task-reviewer` (business logic against the contract, authorization, layer structure, non-breaking merge and impact, test quality, repo rules; max 2 rounds), `authz-reviewer` (changes to authorization, with or without a task). The agent that wrote something does not approve it.
 
 ## Metrics to watch (by hand from git history for now)

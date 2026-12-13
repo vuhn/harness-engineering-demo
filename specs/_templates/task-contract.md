@@ -58,9 +58,9 @@ Invariant map (a race invariant needs a concurrency test against the real store)
 ## 3. Access
 One row per entry point or data access this task adds or changes. Never leave it empty: write `none: <reason>` if the task has none. `public` needs a reason and the user's approval.
 
-| Entry point / data access | Who may do it | Step that checks it | Denied-case test |
-| --- | --- | --- | --- |
-| | | | |
+| Entry point / data access | Permission key (object) | Who may do it, conditions | Step that checks it | Denied-case test |
+| --- | --- | --- | --- | --- |
+| | | | | |
 
 ## 4. Impact
 | Endpoint / RPC / page / feature | Table / caller | Change | Must stay the same | Proof |

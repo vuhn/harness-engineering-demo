@@ -31,6 +31,7 @@ Read `docs/harness/layer-structure.md` first. Skip a step that does not apply. F
 ## Rules that bite
 - Generated code is never edited by hand and never copied into the service; change the schema and generate again.
 - Authorize before any work, and fail closed.
+- Permission keys come from the permission source named in `CLAUDE.md` (`docs/permissions-list.md`): declare each once as a full-literal constant in `domain/model/`, check the permission and never a role, and test one allowed and one denied caller per key and condition. An unlisted action: stop and ask; the list changes first.
 - No ambient or hidden global state (no `ContextVar`); dependencies are explicit arguments: the request context first, a progress callback when needed.
 - Inner layers (`domain`, `usecase`, `service`) import no SDK or framework.
 

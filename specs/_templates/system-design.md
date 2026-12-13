@@ -32,7 +32,7 @@ flowchart LR
 ```
 
 ## Authorization
-New or changed actions, who may do them, permission model changes, project rules touched.
+Permission keys used (from `docs/permissions-list.md`), new or changed actions, who may do them, permission model changes, project rules touched.
 
 ## API contract
 Routes, request and response, status codes.
