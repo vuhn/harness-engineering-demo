@@ -1,6 +1,6 @@
 ---
 name: feature
-description: Heavy, user-invoked only. Runs the full AI-native SDLC (requirements, system design, DB design, plan, build, test, release docs) for a BIG feature that spans several deployables or needs design and a plan. The user starts it explicitly with /feature; never start it on your own, never for a small task, bug fix, refactor of one file, doc edit, or question.
+description: Heavy, user-invoked only. Runs the AI-native SDLC (requirements, system design, DB design, plan, then stops; build, test and release docs only when asked with --until) for a BIG feature that spans several deployables or needs design and a plan. The user starts it explicitly with /feature; never start it on your own, never for a small task, bug fix, refactor of one file, doc edit, or question.
 disable-model-invocation: true
 ---
 
@@ -16,17 +16,17 @@ This skill is heavy: several artifacts, reviewers and approval gates. It runs on
 
 A feature is big when at least two hold: it touches two or more deployables (services, apps, infra); it adds or changes a table, an API contract, or an authorization decision; it needs more than one PR; its requirement is ambiguous or needs product input.
 
-If the ask is small (one deployable, no schema or contract change, one PR, clear requirement: a bug fix, a field, a text change, a single endpoint tweak), do not run the chain. Say so in one or two sentences, name why, and offer the direct route instead (the matching service skill: `go-api`, `python-service`, `db-design` for a lone schema change, or just do it with plan mode), then stop and let the user decide whether to continue with `/feature` anyway. If it is borderline, ask with AskUserQuestion: full chain, or `--until requirements`/`--until plan`, or direct.
+If the ask is small (one deployable, no schema or contract change, one PR, clear requirement: a bug fix, a field, a text change, a single endpoint tweak), do not run the chain. Say so in one or two sentences, name why, and offer the direct route instead (the matching service skill: `go-api`, `python-service`, `db-design` for a lone schema change, or just do it with plan mode), then stop and let the user decide whether to continue with `/feature` anyway. If it is borderline, ask with AskUserQuestion: the chain (default, through plan), or `--until requirements`, or direct.
 
-## Stop point (`--until`)
+## Stop point (`--until`, default `plan`)
 
-The user can stop the chain at any stage. Stages, in order: `requirements`, `system-design`, `db-design`, `plan`, `build`, `test`, `release`. Aliases: `design` = through `db-design`; `clear` = `requirements`.
+The chain stops after `plan` unless the user asks to go further. Stages, in order: `requirements`, `system-design`, `db-design`, `plan`, `build`, `test`, `release`. Aliases: `design` = through `db-design`; `clear` = `requirements`; `all` = through `release`.
 
 - Parse `--until <stage>` from the arguments, or from plain words ("only clarify the requirements", "up to the plan", "design only"). Also `--only <stage>` to run just that one stage (it still reads the earlier approved artifacts).
-- No stop point given: ask once with AskUserQuestion how far to go (requirements only / through design / through plan / through build / all the way), recommending the smallest that fits the ask.
+- No stop point given: stop after `plan`, without asking. Go into `build`, `test` or `release` only when the user names that stage (or `all`), in the arguments or in plain words; approving the plan is not a request to build.
 - Run stages up to and including the stop stage, with the usual gate on each artifact. Skipped stages count as passed.
-- Record it in the feature README as a line `Stop after: <stage>` above the status table, mark later rows `not started (stopped)`, then finish with a summary of the artifacts and the exact command to continue: `/feature <name> --until <next stage>`.
-- Continuing later: read the README status table and start at the first unapproved stage; a new `--until` replaces the old stop point. Never redo an approved artifact unless the user asks (then also re-check the later artifacts that depend on it and say which became stale).
+- Record it in the feature README as a line `Stop after: <stage>` above the status table, mark later rows `not started (stopped)`, then finish with a summary of the artifacts and the exact command to continue: `/feature <name> --until <next stage>` (after `plan`, also offer `/build-task <name> <task ID>` for one task at a time).
+- Continuing later: read the README status table and start at the first unapproved stage; a new `--until` replaces the old stop point. Without one, a saved stop point later than `plan` still applies, otherwise the default `plan` does. Never redo an approved artifact unless the user asks (then also re-check the later artifacts that depend on it and say which became stale).
 
 ## Steps
 

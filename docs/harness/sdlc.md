@@ -15,7 +15,7 @@ Principle: the agent drafts and checks; a person approves at each gate. Skills g
 | 7 | Release | `release-docs` | `release.md` | - | A person releases from the doc |
 | 8 | Monitor | `monitor-triage` | new `requirements.md`, `lessons.md` | - | Owner triages |
 
-Entry point: `/feature <name or prds/file.md> [--until <stage>]`; the run can stop after any stage (see `using-the-harness.md`). Stages that do not apply are `skipped: <reason>` in the feature README.
+Entry point: `/feature <name or prds/file.md> [--until <stage>]`; the run stops after `plan` by default, and `--until` stops it earlier or takes it further (see `using-the-harness.md`). Stages that do not apply are `skipped: <reason>` in the feature README.
 
 ## Skill per service
 
