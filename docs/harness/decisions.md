@@ -2,6 +2,100 @@
 
 Why the repo is shaped this way. One entry per decision; add new ones at the top.
 
+## Knowledge Hub has no teams; tenants define custom roles
+- **Reason:** the user chose it. Each member holds one role, `tenant_admin`, `member` or a custom one. A custom role grants only tenant-wide view or edit of content, never a management permission.
+- **Rejected:** teams; built-in roles only.
+- **Where:** `specs/provision-db-schema/db-design.md`, `docs/permissions-list.md`, `docs/features-list.md`. The keys a custom role can grant are not listed yet.
+
+## Search is by similarity only
+- **Reason:** the user chose the simpler design: embeddings for content, `pg_trgm` for file names.
+- **Rejected:** hybrid search with a `tsvector` column.
+- **Accepted cost:** exact codes inside a file may rank poorly, and content search needs the embedding model.
+- **Where:** `specs/provision-db-schema/db-design.md`, `docs/ARCHITECTURE.md` section 10.
+
+## Migrations are run by the goose tool, with no program of our own
+- **Reason:** the user chose the usual way of using goose.
+- **Rejected:** a `cmd/db` command wrapping the goose library.
+- **Accepted cost:** nothing stops the tool from pointing at a remote database.
+- **Where:** `src/services/go/api/Makefile`.
+
+## Migrations and seed data sit outside the application layers
+- **Reason:** the user chose it: they are not application code. It follows `fga-demo` (`api/migrations`).
+- **Rejected:** `infrastructure/postgres/migration/` and `seed/`; SQL in `migrations/` with its runner left in `infrastructure/postgres/`.
+- **Where:** `src/services/go/api/migrations/`, `seeds/`; `docs/harness/layer-structure.md`.
+
+## OpenFGA is written inside the database transaction
+- **Reason:** the user chose the simplest handling: no table, no background job.
+- **Rejected:** a `fga_tuple_changes` queue applied after the commit.
+- **Accepted cost:** a commit that fails, or a call that times out, after OpenFGA applied the write leaves tuples Postgres does not record, which can mean extra access; the transaction stays open during the call.
+- **Where:** `docs/ARCHITECTURE.md` section 5, `specs/provision-db-schema/db-design.md`.
+
+## Only the owner moves a folder or document
+- **Reason:** the user chose it. A role with edit could otherwise move others' content into its own folder, become its owner and keep access after losing the role.
+- **Also decided:** role edit includes view; custom roles grant no management permission; any `member` may create a top-level folder; role edit may delete others' content; operator commands are outside the permission model.
+- **Where:** `docs/permissions-list.md`, `docs/features-list.md` P3.
+
+## Only the owner creates inside a folder, and platform admins assign no custom role
+- **Reason:** the user chose it. A role holder could plant a folder in another's folder and keep access after losing the role; a platform admin could join a tenant with a custom role and read everything.
+- **Also decided:** the login token expires after 1 hour.
+- **Where:** `docs/permissions-list.md`, `docs/features-list.md` P3 and PA6, `docs/ARCHITECTURE.md` section 4.
+
+## Events are published through an outbox
+- **Reason:** the user chose it, after trying direct publishing. An event is saved in the same transaction as the change, so it cannot be lost.
+- **Rejected:** sending to SQS from code after the commit.
+- **Where:** `docs/ARCHITECTURE.md` section 11, `specs/provision-db-schema/db-design.md`.
+
+## Role permissions live only in OpenFGA
+- **Reason:** the user chose not to copy relationship data into Postgres.
+- **Rejected:** a `tenant_role_permissions` table as a copy for the role screen.
+- **Accepted cost:** the role screen depends on OpenFGA, and its store needs its own backup.
+- **Where:** `specs/provision-db-schema/db-design.md`.
+
+## The tree is stored only in the closure table
+- **Reason:** the user chose one source of truth. The parent of an item is its `depth = 1` row.
+- **Rejected:** a `parent_id` column beside the closure table; a move could leave the two disagreeing.
+- **Accepted cost:** listing a folder sorts all its children for each page.
+- **Where:** `specs/provision-db-schema/db-design.md`, `docs/ARCHITECTURE.md` section 6.1.
+
+## The assistant only reads
+- **Reason:** the user chose a simpler demo.
+- **Rejected:** AI-suggested title and tags (AI4), import through MCP (AI8), and the `assistant_suggestions` table behind the confirm step.
+- **Where:** `docs/features-list.md`, `docs/permissions-list.md`, `docs/ARCHITECTURE.md` section 9, `specs/provision-db-schema/db-design.md`.
+
+## Documents are files only
+- **Reason:** the user chose it. A document is an uploaded file (`.md`, `.txt`, `.pdf`).
+- **Rejected:** creating and editing markdown in the app, and AI-suggested edits.
+- **Where:** `docs/features-list.md`, `docs/ARCHITECTURE.md`, `specs/provision-db-schema/db-design.md`.
+
+## Documents have no version history
+- **Reason:** the user chose it. A document is one `document_items` row; an upload goes to `temporary_uploads` (path only) and is then copied.
+- **Rejected:** a versions table and revision counters.
+- **Accepted cost:** an overwritten file cannot be restored; stale index jobs are detected with `updated_at`.
+- **Where:** `specs/provision-db-schema/db-design.md`, `docs/ARCHITECTURE.md` sections 7 and 8.
+
+## Logs go to a cloud log platform, not the database
+- **Reason:** the user chose it. `api` writes structured log events, shipped to a platform such as Datadog.
+- **Rejected:** activity log and history tables (time-partitioned, archived to S3).
+- **Accepted cost:** no in-app activity viewer, and a log event is not written in the same transaction as its change, so one can be lost.
+- **Where:** `docs/features-list.md` A10 (platform activity logging, PA8, was later dropped), `docs/ARCHITECTURE.md`.
+
+## The schema is designed for production volume
+- **Reason:** the user requires it.
+- **Choice:** the outbox deletes rows once sent; indexes that each serve a listed query or constraint. No partitioned table: no query needs one.
+- **Accepted cost:** not load tested.
+- **Where:** `specs/provision-db-schema/db-design.md` "Volume and growth".
+
+## Knowledge Hub has no sharing yet
+- **Reason:** the user chose a simple demo first. The creator of a folder or document owns it; a custom role adds tenant-wide view or edit.
+- **Rejected:** shares with users or roles, guests, blocks, access requests, "who has access".
+- **Accepted cost:** OpenFGA shows less: no inheritance of granted access, no guest access.
+- **Where:** `docs/features-list.md`, `docs/permissions-list.md`, `docs/ARCHITECTURE.md` section 5.
+
+## Login is a stateless JWT, without refresh tokens
+- **Reason:** the user chose the simplest login for a demo. `api` still reads user and tenant status on every request.
+- **Accepted cost:** a token cannot be revoked before it expires.
+- **Where:** `docs/ARCHITECTURE.md` section 4.
+
 ## Terraform resources used by several services live in `services/shared`
 - **Reason:** the user chose it. The name says why a resource is there, and matches how `proto/` is described ("shared, never copied").
 - **Rejected:** `common`, which reads as a catch-all.

@@ -11,7 +11,13 @@ MOCK_SOURCES := \
 
 MOCK_DIRS := $(sort $(foreach f,$(MOCK_SOURCES),$(dir $(f))mocks))
 
-.PHONY: mock mock-check test
+# goose runs from its own module at a pinned version, so its drivers stay out of go.mod.
+GOOSE := go run -tags='no_clickhouse no_libsql no_mssql no_mysql no_sqlite3 no_vertica no_ydb' github.com/pressly/goose/v3/cmd/goose@v3.30.2
+# := so that a DATABASE_URL in your shell is never picked up; override with `make migrate-up DB_URL=...`
+DB_URL := postgres://postgres:postgres@127.0.0.1:5433/knowledge_hub?sslmode=disable
+MIGRATE := $(GOOSE) -dir migrations postgres '$(DB_URL)'
+
+.PHONY: mock mock-check test db-up migrate-up migrate-down migrate-status migrate-create seed db-test
 
 ## mock: regenerate every gomock mock (never edit them by hand)
 mock:
@@ -34,3 +40,32 @@ mock-check:
 ## test: unit tests
 test:
 	go vet ./... && go test -count=1 ./...
+
+## db-up: start the local Postgres on 127.0.0.1:5433
+db-up:
+	@$(MAKE) --no-print-directory -C ../../../.. db-up
+
+## migrate-up: apply pending migrations
+migrate-up: db-up
+	@$(MIGRATE) up
+
+## migrate-down: revert the last migration (drops its data)
+migrate-down: db-up
+	@$(MIGRATE) down
+
+## migrate-status: list migrations as applied or pending
+migrate-status: db-up
+	@$(MIGRATE) status
+
+## migrate-create: new empty migration, make migrate-create name=add_x
+migrate-create:
+	@test -n "$(name)" || { echo "usage: make migrate-create name=<name>"; exit 1; }
+	@$(GOOSE) -s -dir migrations create $(name) sql
+
+## seed: load the demo data (safe to repeat)
+seed: db-up
+	@$(GOOSE) -dir seeds -no-versioning postgres '$(DB_URL)' up
+
+## db-test: integration tests of the SQL, each in a throwaway database
+db-test: db-up
+	@TEST_DATABASE_URL='$(DB_URL)' go test -count=1 -v ./migrations/

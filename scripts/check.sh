@@ -28,5 +28,5 @@ echo "== permissions"
 bash .agents/scripts/check-permissions.sh
 
 echo "== migrations"
-bash .agents/scripts/check-migrations.sh
+MIGRATIONS_DIR=src/services/go/api/migrations bash .agents/scripts/check-migrations.sh
 echo "check passed"

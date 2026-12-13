@@ -74,7 +74,7 @@ docker compose -f infra/compose.yaml up -d    # http://localhost:4566
 ```
 
 - `terraform.tfvars`: `region = "us-east-1"`, `aws_endpoint_url = "http://localhost:4566"`. Any credentials work; the account ID is `000000000000`.
-- Keep `FLOCI_STORAGE_MODE: persistent` and its volume. The default (`memory`) drops every resource on restart while the state still lists them. `docker compose down -v` deletes the data too.
+- Keep `FLOCI_STORAGE_MODE: persistent` and its volume. The default (`memory`) drops every resource on restart while the state still lists them. `docker compose down -v` deletes the data too, and that of every other service in the file (this repo: Postgres on 5433).
 - Keep the image version pinned; upgrade it on purpose.
 - S3, SQS, SNS, IAM and STS run inside Floci. RDS, Lambda and other engine-backed services need the Docker socket mounted, which gives the container control of the host: ask the user first.
 - It is an emulator: a successful apply does not prove IAM permissions or cloud behavior (S3 auth enforcement is off by default).

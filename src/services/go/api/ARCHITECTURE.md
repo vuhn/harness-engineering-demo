@@ -17,6 +17,17 @@ A request runs `handler/grpc -> usecase.Greeter -> service.GreeterService -> gat
 
 Rules checked by `architecture_test.go`: business layers import only the standard library and inner layers; generated stubs are imported only by `handler/` and `cmd/`; messages are converted only in `mapper/`.
 
+## Database
+
+PostgreSQL with pgvector. No RPC reads it yet: there is no gateway or repository.
+
+| Folder | Holds |
+| --- | --- |
+| `migrations/` | goose SQL files, one concern each (a committed file is never edited), and their integration tests |
+| `seeds/` | idempotent demo data, applied with goose `-no-versioning` |
+
+Migration is not application code. There is no migration program: the `Makefile` runs the [goose](https://github.com/pressly/goose) tool at a pinned version (`migrate-up`, `migrate-down`, `migrate-status`, `migrate-create`, `seed`), against the local database unless `DB_URL` is given. The database adapter of the application comes with the first RPC that reads data, in `infrastructure/`. Tables: `docs/api/db-schema.md`.
+
 ## Authorization
 
 `SayHello` is not public. The handler validates the input first (`validate` tags on `usecase/input`, `h.validator.Validate`); the service calls `Authorizer` before any gateway call; any error is a denial. The skeleton allows only the mock actor `mock-user` (an allow-list in `service/helper`, configured in `cmd/api/wire.go`). Replace it when a permission model exists.

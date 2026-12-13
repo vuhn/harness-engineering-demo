@@ -1,5 +1,24 @@
-# Floci (https://floci.io/aws/): the AWS emulator of the local env.
+# The local env: Floci (https://floci.io/aws/), the AWS emulator, and Postgres with pgvector.
 services:
+  postgres:
+    image: pgvector/pgvector:0.8.1-pg17
+    # 5433, so it can run beside another Postgres on 5432
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      # local development only
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: knowledge_hub
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # over TCP: the server that initializes a new volume listens on the socket only
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d knowledge_hub"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
   floci:
     image: floci/floci:2.6.0
     ports:
@@ -12,3 +31,4 @@ services:
 
 volumes:
   floci-data:
+  postgres-data:
