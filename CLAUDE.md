@@ -2,12 +2,12 @@
 
 Harness engineering demo: a harness for building software with coding agents, plus one backend service. `src/services/go/api` is a Go gRPC service (layered per `docs/harness/layer-structure.md`) that implements the shared contract in `proto/`; generated stubs live in `proto/go` and `proto/python` and are shared, never copied into a service.
 
-> Sections still holding `<...>` are not adopted yet (no database, Python service or permission model exists).
+> Sections still holding `<...>` are not adopted yet (no Python service or permission model exists; the database has a schema but no code reads it).
 
 ## Source of truth
 
 - Architecture overview: `docs/ARCHITECTURE.md` (system; read first) and each service's `ARCHITECTURE.md`.
-- Reference docs: `docs/<...>` (API, database schema, permissions, testing, operations).
+- Reference docs: database schema `docs/api/db-schema.md`, permissions `docs/permissions-list.md`; `docs/<...>` (API, testing, operations).
 - Layer structure: `docs/harness/layer-structure.md` is the common source code structure of every backend service. Change the standard first.
 - Feature specs: `specs/<feature>/` (see `specs/README.md`).
 - Work status: each feature's `specs/<feature>/README.md` (status, blockers, next step). Project memory: `docs/harness/` (`decisions.md`, `lessons.md`, `quality.md`).
@@ -21,7 +21,10 @@ scripts/check.sh                 # project check: buf lint/breaking, proto gener
 <live tests>                     # none yet (the e2e test in cmd/api runs in the check)
 (cd src/services/go/api && go run ./cmd/api)   # start the api service on 127.0.0.1:50051
 make -C src/services/go/api mock # generate gomock mocks into <interface folder>/mocks (mock-check fails on drift)
-make                             # list the targets for the local emulator and Terraform
+make                             # list the targets for the local emulator, Postgres and Terraform
+make -C src/services/go/api migrate-up       # start Postgres (pgvector) on 127.0.0.1:5433 and apply migrations; also migrate-down, migrate-status, seed
+make -C src/services/go/api migrate-create name=<name>      # new migration (goose); committed ones are never edited
+make -C src/services/go/api db-test          # database integration tests (skipped by the project check)
 make tf-apply                    # start Floci, apply the local S3 bucket and SQS queues, back up the state
 scripts/generate-proto.sh        # generate stubs into proto/go and proto/python/core (--check fails on drift)
 ```
