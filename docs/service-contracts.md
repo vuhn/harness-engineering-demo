@@ -10,7 +10,7 @@ Rules around the shared protobuf contracts in `proto/` (see `docs/harness/proto-
 | api (platform admin) | `proto/admin/v1/*.proto` (`TenantService`, `UserService`, `MembershipService`, `PlatformAdminService`) | `vuhn.demo.api.admin.v1` | same server | `gateway` |
 | gateway (Go, `src/services/go/gateway`) | none; serves the REST routes annotated in the protos | | HTTP 8080 on 127.0.0.1 (`GATEWAY_ADDR`); calls `API_TARGET` | clients |
 
-`GreetingService` and `AuthService` are served. The admin services are contracts: nothing registers them yet, so `api` answers `UNIMPLEMENTED` and the gateway `404`.
+`GreetingService` and `AuthService` are served. The gateway routes to every admin service; an admin RPC that `api` does not serve yet answers `UNIMPLEMENTED` (`501` at the gateway).
 
 The proto directories (`core`, `admin`) do not match their packages (`vuhn.demo.api.v1`, `vuhn.demo.api.admin.v1`); `PACKAGE_DIRECTORY_MATCH` is excepted in `proto/buf.yaml` (see `docs/harness/decisions.md`).
 
@@ -68,7 +68,7 @@ Routes are `google.api.http` annotations in the protos (googleapis pinned in `pr
 | --- | --- |
 | `GET /v1/greeting?name=` | `GreetingService.SayHello` |
 | `POST /v1/auth/login` | `AuthService.SignIn` |
-| `/v1/platform/...` | the admin services (not served yet); each route is annotated in `proto/admin/v1` |
+| `/v1/platform/...` | the admin services; each route is annotated in `proto/admin/v1` |
 
 Success is `200`, also for a creation. REST JSON uses the proto field names (`access_token`, `tenant_id`). A request body over 1 MiB is refused with `413` before `api` is called; reading a request is bounded to 10 seconds.
 

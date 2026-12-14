@@ -6,14 +6,14 @@ A request runs `handler/http -> generated grpc-gateway handler (proto/go) -> api
 
 | Layer | Folder | Files |
 | --- | --- | --- |
-| handler | `handler/http` | `router.go` (routes, `/healthz`), `helper/error_helper.go` (generic 5xx; links `errdetails` so the error code of `api` can be written as JSON), `helper/header_helper.go` (drops headers both ways), `helper/timeout_helper.go` (call deadline), `helper/body_helper.go` (1 MiB body limit) |
+| handler | `handler/http` | `router.go` (routes, `/healthz`), `admin/register.go` (the `/v1/platform/...` routes, passed into the router by `cmd/gateway`; the router does not import it), `helper/error_helper.go` (generic 5xx; links `errdetails` so the error code of `api` can be written as JSON), `helper/header_helper.go` (drops headers both ways), `helper/timeout_helper.go` (call deadline), `helper/body_helper.go` (1 MiB body limit) |
 | composition root | `cmd/gateway` | `wire.go` (the connection to `api`, the server), `main.go` (listener); `wire.go` also reads the environment |
 
-`architecture_test.go` fails on any other layer folder or an import of another service.
+`architecture_test.go` fails on any other layer folder, an import of another service, or an import across the `admin/` separation.
 
 ## Adding a route
 
-Annotate the RPC in `proto/` (spec first), run `scripts/generate-proto.sh`, register the service in `router.go` if it is new, add the e2e case and the row in `docs/service-contracts.md`.
+Annotate the RPC in `proto/` (spec first), run `scripts/generate-proto.sh`, register the service in `router.go` (an admin service in `admin/register.go`) if it is new, add the e2e case and the row in `docs/service-contracts.md`.
 
 ## Authorization
 
