@@ -132,6 +132,18 @@ func TestIntegrationExclusiveAccessLockWaitsForShared(t *testing.T) {
 	})
 }
 
+func TestIntegrationUnknownAccessLockIsRefused(t *testing.T) {
+	uow, _ := newUnitOfWork(t)
+	ran := false
+	err := uow.Do(context.Background(), model.Locks{Access: model.AccessLock(99)}, func(context.Context, gateway.Repositories) error {
+		ran = true
+		return nil
+	})
+	if err == nil || ran {
+		t.Errorf("error = %v, ran = %v, want a refusal", err, ran)
+	}
+}
+
 func TestIntegrationUnitOfWork(t *testing.T) {
 	uow, pool := newUnitOfWork(t)
 	boom := errors.New("boom")

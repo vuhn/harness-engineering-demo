@@ -2,6 +2,7 @@ package openfga_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -33,6 +34,43 @@ func TestIntegrationTwoStoresOfOneName(t *testing.T) {
 	}
 	if id, err := openfga.EnsureStore(ctx, cfg, name); err == nil {
 		t.Errorf("EnsureStore picked %s of two stores", id)
+	}
+}
+
+// A change too large for one Write stops part way when a later Write is refused.
+// The deletes must already be applied by then.
+func TestIntegrationSplitChangeSendsDeletesFirst(t *testing.T) {
+	dsl, err := os.ReadFile("../../openfga/model.fga")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := openfga.NewClient(openfgatest.NewStore(t, string(dsl)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := openfga.NewAccessWriter(c)
+	ctx := context.Background()
+
+	acme := model.Object{Type: model.ObjectTenant, ID: "acme"}
+	old := model.AccessTuple{UserID: "old", Relation: model.RelationTenantAdmin, Object: acme}
+	if err := writer.Apply(ctx, model.AccessChange{Writes: []model.AccessTuple{old}}); err != nil {
+		t.Fatal(err)
+	}
+	change := model.AccessChange{Deletes: []model.AccessTuple{old}}
+	for i := range 100 {
+		change.Writes = append(change.Writes, model.AccessTuple{UserID: fmt.Sprintf("u%d", i), Relation: model.RelationMember, Object: acme})
+	}
+	change.Writes = append(change.Writes, model.AccessTuple{UserID: "last", Relation: "not_in_the_model", Object: acme})
+
+	if err := writer.Apply(ctx, change); !errors.Is(err, model.ErrUnavailable) {
+		t.Fatalf("error = %v, want the second Write refused", err)
+	}
+	res, err := c.Check(ctx).Body(client.ClientCheckRequest{User: "user:old", Relation: string(model.RelationTenantAdmin), Object: "tenant:acme"}).Execute()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.GetAllowed() {
+		t.Error("the removed tuple is still there")
 	}
 }
 
