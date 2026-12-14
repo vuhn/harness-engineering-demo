@@ -15,6 +15,9 @@ const shutdownGrace = 10 * time.Second
 // serve serves until ctx is done or the listener fails. Once ctx is done it takes
 // no new call, waits up to grace for those in flight and then cuts them off. It
 // returns with the server stopped, so what the handlers use can be closed.
+//
+// Cutting a call off cancels its context, and serve still waits for its handler
+// to return: a handler that ignores its context can hold serve past grace.
 func serve(ctx context.Context, srv *grpc.Server, lis net.Listener, grace time.Duration) error {
 	failed := make(chan error, 1) // buffered: the goroutine never blocks
 	go func() { failed <- srv.Serve(lis) }()

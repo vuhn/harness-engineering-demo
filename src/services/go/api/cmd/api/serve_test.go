@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net"
 	"testing"
 	"testing/synctest"
@@ -87,7 +88,12 @@ func TestServeReturnsAListenerFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := serve(t.Context(), grpc.NewServer(), lis, time.Second); err == nil {
+	srv := grpc.NewServer()
+
+	if err := serve(t.Context(), srv, lis, time.Second); err == nil {
 		t.Error("serve returned no error for a closed listener")
+	}
+	if err := srv.Serve(lis); !errors.Is(err, grpc.ErrServerStopped) {
+		t.Errorf("the server was left running: %v", err)
 	}
 }

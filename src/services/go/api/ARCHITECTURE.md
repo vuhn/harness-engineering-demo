@@ -63,6 +63,8 @@ The interceptor is the one place a failure is logged: `request failed` for an `A
 
 `cmd/api` stops on `SIGINT` or `SIGTERM`: it takes no new call, gives those in flight 10 seconds, cuts off the rest, then closes the database pool. A second signal ends the process at once.
 
+Cutting a call off cancels its context, and the server still waits for the handler to return. A handler and everything it calls must honor the context: one that does not holds the process past the 10 seconds.
+
 ## Request logging
 
 `cmd/api` chains three unary interceptors, in this order: `interceptor.RequestLogInterceptor`, `interceptor.ResponseLogInterceptor`, `interceptor.ErrorInterceptor`. Logs are JSON on stderr.
