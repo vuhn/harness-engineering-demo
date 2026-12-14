@@ -11,6 +11,7 @@ require (
 	github.com/openfga/language/pkg/go v0.3.2
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/vuhn/harness-engineering-demo/proto/go v0.0.0
+	go.uber.org/goleak v1.3.0
 	go.uber.org/mock v0.6.0
 	golang.org/x/crypto v0.58.0
 	google.golang.org/genproto/googleapis/api v0.0.0-20261110000943-09e21b237f2c
