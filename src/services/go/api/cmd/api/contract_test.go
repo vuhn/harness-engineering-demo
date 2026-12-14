@@ -98,7 +98,7 @@ func TestContractRoutes(t *testing.T) {
 	for _, f := range contractFiles() {
 		for i := range f.Services().Len() {
 			if f.Services().Get(i).FullName() == "vuhn.demo.api.v1.GreetingService" {
-				continue // the demo endpoint, removed by T4
+				continue // its schema is deleted next
 			}
 			methods := f.Services().Get(i).Methods()
 			for j := range methods.Len() {

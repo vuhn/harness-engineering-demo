@@ -13,14 +13,15 @@ import (
 
 func TestStructValidator(t *testing.T) {
 	type validateCase struct {
-		in      input.SayHello
+		in      input.PasswordSignIn
 		wantErr error
 	}
 
+	// the username allows 64 characters
 	tests := map[string]validateCase{
-		"empty name":                 {in: input.SayHello{Actor: "a"}},
-		"100 characters (200 bytes)": {in: input.SayHello{Actor: "a", Name: strings.Repeat("é", 100)}},
-		"101 characters":             {in: input.SayHello{Actor: "a", Name: strings.Repeat("x", 101)}, wantErr: apperror.ErrInvalidInput},
+		"a full input":              {in: input.PasswordSignIn{Username: "a", Password: "p"}},
+		"64 characters (128 bytes)": {in: input.PasswordSignIn{Username: strings.Repeat("é", 64), Password: "p"}},
+		"65 characters":             {in: input.PasswordSignIn{Username: strings.Repeat("x", 65), Password: "p"}, wantErr: apperror.ErrInvalidInput},
 	}
 
 	for name, tc := range tests {
@@ -36,9 +37,9 @@ func TestStructValidator(t *testing.T) {
 
 // The error names the field and the rule, never the submitted value.
 func TestStructValidator_ErrorDoesNotEchoValue(t *testing.T) {
-	secret := strings.Repeat("x", 101)
+	secret := strings.Repeat("x", 129)
 
-	err := helper.NewStructValidator().Validate(context.Background(), input.SayHello{Actor: "a", Name: secret})
+	err := helper.NewStructValidator().Validate(context.Background(), input.PasswordSignIn{Username: "a", Password: secret})
 
 	if err == nil || strings.Contains(err.Error(), secret) {
 		t.Fatalf("err = %v, want an error without the submitted value", err)

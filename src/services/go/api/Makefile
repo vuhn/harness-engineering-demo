@@ -4,7 +4,6 @@
 # Interfaces to mock. Each gets <its folder>/mocks/<file>_mock.go (package mocks), beside the interface.
 # Add the interface's source file here when a unit test needs to replace it.
 MOCK_SOURCES := \
-	domain/gateway/greeting_provider.go \
 	domain/gateway/unit_of_work.go \
 	domain/gateway/access_writer.go \
 	domain/gateway/user_repository.go \
@@ -12,9 +11,7 @@ MOCK_SOURCES := \
 	domain/gateway/sign_in_limiter.go \
 	domain/gateway/token_issuer.go \
 	usecase/sign_in.go \
-	usecase/greeter.go \
 	usecase/helper/authorizer.go \
-	usecase/helper/actor_authorizer.go \
 	domain/gateway/token_verifier.go \
 	domain/gateway/access_checker.go \
 	domain/gateway/tenant_repository.go \

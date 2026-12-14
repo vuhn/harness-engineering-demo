@@ -161,7 +161,7 @@ func TestCheckRejectsViolations(t *testing.T) {
 
 	handlerAllowed := []string{"domain/model", "usecase", "handler"}
 	tests := map[string]violationCase{
-		"business layer imports infrastructure": {allowed: []string{"domain"}, importPath: modulePath + "/infrastructure/mock"},
+		"business layer imports infrastructure": {allowed: []string{"domain"}, importPath: modulePath + "/infrastructure/postgres"},
 		"business layer imports third party":    {allowed: []string{"domain"}, importPath: "google.golang.org/grpc"},
 		"business layer imports stubs":          {allowed: []string{"domain"}, importPath: stubPath + "/core/v1"},
 		"application errors import a layer":     {thirdParty: true, importPath: modulePath + "/domain/model"},

@@ -19,7 +19,6 @@ import (
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/argon2"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/jwt"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/memory"
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/mock"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres"
 	"github.com/vuhn/harness-engineering-demo/api/service"
@@ -37,19 +36,16 @@ const (
 
 // config is read from the environment by main, the only place that does.
 type config struct {
-	addr  string
-	actor string // the mock identity attached to every SayHello call
-	// allowedActors are the actors the mock authorizer allows.
-	allowedActors []string
-	databaseURL   string
-	tokenSecret   string
-	fga           openfga.Config
+	addr        string
+	databaseURL string
+	tokenSecret string
+	fga         openfga.Config
 }
 
 // loadConfig applies the environment over the defaults and names the first
 // setting that is missing or unusable.
 func loadConfig(getenv func(string) string) (*config, error) {
-	cfg := config{addr: "127.0.0.1:50051", actor: mockActor, allowedActors: []string{mockActor},
+	cfg := config{addr: "127.0.0.1:50051",
 		databaseURL: getenv("DATABASE_URL"), tokenSecret: getenv("AUTH_TOKEN_SECRET")}
 	if v := getenv("API_ADDR"); v != "" {
 		cfg.addr = v
@@ -113,9 +109,6 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	logger = slog.New(interceptor.NewRequestIDHandler(logger.Handler()))
 	validator := grpchelper.NewStructValidator()
 
-	authorizer := servicehelper.NewAllowListAuthorizer(cfg.allowedActors...)
-	greeter := service.NewGreeterService(authorizer, mock.NewGreetingProvider())
-
 	passwords, err := argon2.NewPasswordVerifier(service.ConcurrentVerifications)
 	if err != nil {
 		return nil, err
@@ -138,7 +131,6 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 		interceptor.ResponseLogInterceptor(logger, time.Now),
 		interceptor.ErrorInterceptor(logger),
 	))
-	apiv1.RegisterGreetingServiceServer(srv, grpchandler.NewGreetingHandler(greeter, validator, cfg.actor))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
 	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(tenantLister, tenantViewer, validator))
 	healthpb.RegisterHealthServer(srv, health.NewServer())
