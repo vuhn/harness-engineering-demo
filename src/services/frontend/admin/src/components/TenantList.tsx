@@ -72,7 +72,7 @@ export function TenantList({ status, pageToken, footer }: Props) {
         columns={columns}
         dataSource={page?.tenants}
         loading={loading}
-        locale={{ emptyText: loading ? 'Loading tenants' : 'No tenants.' }}
+        locale={{ emptyText: 'No tenants.' }}
         pagination={false}
         scroll={{ x: true }}
       />

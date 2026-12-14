@@ -111,3 +111,24 @@ test('a refused token returns to sign-in', async () => {
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy()
   expect(getToken()).toBeNull()
 })
+
+test('shows a spinner, and not the empty message, until the answer comes', async () => {
+  let respond: (response: Response) => void = () => {}
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>().mockReturnValue(
+      new Promise((resolve) => {
+        respond = resolve
+      }),
+    ),
+  )
+  open()
+  const spinner = () => document.querySelector('.ant-spin-spinning')
+  expect(spinner()).not.toBeNull()
+  expect(screen.queryByText('No tenants.')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull()
+
+  respond(page([tenant('Acme')]))
+  expect(await row(/Acme/)).toBeTruthy()
+  expect(spinner()).toBeNull()
+})

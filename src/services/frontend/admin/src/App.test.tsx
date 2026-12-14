@@ -35,3 +35,13 @@ test('an unknown address goes to the home page', () => {
   renderAt('/nope')
   expect(screen.getByRole('heading', { level: 1, name: 'Platform overview' })).toBeTruthy()
 })
+
+test('the home page says when there are more tenants than it shows', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>().mockImplementation(async () => new Response('{"tenants":[],"next_page_token":"n1"}')),
+  )
+  renderAt('/')
+  const link = await screen.findByRole('link', { name: 'Showing the first 50. See all tenants' })
+  expect(link.getAttribute('href')).toBe('/tenants')
+})
