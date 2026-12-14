@@ -1,7 +1,7 @@
 # Task T1: Layer standard and API contracts
 
 Feature: platform-admin | Plan row: T1 (step T1.1) | Deployable: none (proto, docs, tooling) | Endpoint: contracts of 21 routes, not served yet | Est: 10 h
-Status: implemented (2026-12-14); review: authz Accept, task review Revise on the rollback wording in round 2, fixed afterwards
+Status: merged (PR #12, 2026-12-14), project check passes on `main`; review: authz Accept, task review Revise on the rollback wording in round 2, fixed before the merge
 Parent docs read: requirements AC2, AC10, AC17; system-design "Admin and tenant separation", "API contract", "Removing GreetingService", "Docs to update"; db-design n/a (no data access); plan T1
 
 ## 1. Task

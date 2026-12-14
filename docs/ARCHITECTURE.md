@@ -1,6 +1,6 @@
 # Knowledge Hub — System Architecture
 
-First system overview. It describes the **target**; today only the `api` gRPC skeleton, the `gateway` REST skeleton (one route, `GET /v1/greeting`; no SSE, CORS or limits yet), the platform admin web app skeleton (sample data, not connected), the `api` database schema (`api/db-schema.md`) and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
+First system overview. It describes the **target**; today only the `api` gRPC skeleton, the `gateway` REST skeleton (one route, `GET /v1/greeting`; no SSE, CORS or limits yet), the platform admin web app skeleton (sample data, not connected), the `api` database schema (`api/db-schema.md`), the local OpenFGA with the platform and tenant model and its operator commands (`fga-setup`, `fga-load`; no RPC checks it yet), and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
 
 Contents: [Decisions](#1-decisions) · [Components](#2-components) · [API and streaming](#3-api-and-streaming) · [Identity](#4-identity) · [Authorization](#5-authorization-openfga) · [Data model](#6-data-model) · [File upload](#7-file-upload-and-s3) · [Indexing](#8-indexing-for-ai-when-where-how) · [The agent](#9-the-agent) · [Retrieval and chat](#10-retrieval-and-chat) · [Events](#11-events-sqs) · [Environments](#12-environments) · [Limits and risks](#13-limits-assumptions-and-risks) · [Open questions](#14-open-questions)
 
@@ -128,7 +128,7 @@ There is no queue and no retry job. The accepted risk: OpenFGA can keep a change
 
 - For a new item the tuples point to nothing. For a revoke the result is less access.
 - Extra access can remain after a move, a new member or role assignment, a granted `tenant_admin` or `platform_admin`, or a permission added to a custom role, which Postgres never records at all. A reactivated tenant is still refused by the status read in section 4.
-- Nothing repairs it automatically. OpenFGA by default also rejects a write that adds an existing tuple or deletes a missing one, and one such tuple rejects the whole call. `api` must use the `Write` options that skip them tuple by tuple (`on_duplicate`, `on_missing`; not yet tested on a server), or read first and send only the difference. A rejected call is never treated as success.
+- Nothing repairs it automatically. OpenFGA by default also rejects a write that adds an existing tuple or deletes a missing one, and one such tuple rejects the whole call. `api` must use the `Write` options that skip them tuple by tuple (`on_duplicate`, `on_missing`; tried against OpenFGA v1.23.1), or read first and send only the difference. A rejected call is never treated as success.
 
 **Filtering lists and search (P10).** OpenFGA `ListObjects` returns a bounded result (by count or deadline, depending on server settings), so it is not used to build search filters. Instead:
 
@@ -470,7 +470,7 @@ Events carry IDs only, never content. Permission changes do **not** go through S
 | LLM and embeddings | Ollama | Not decided |
 | Services | gateway, api, agent (server and worker) | Compute not decided |
 
-**Local AWS resources.** `infra/compose.yaml` runs Floci, and `infra/terraform/services/shared/envs/local` creates the resources in it. It also runs Postgres on `127.0.0.1:5433`. OpenFGA and Ollama are not in the compose file yet.
+**Local AWS resources.** `infra/compose.yaml` runs Floci, and `infra/terraform/services/shared/envs/local` creates the resources in it. It also runs Postgres on `127.0.0.1:5433`, and OpenFGA on `127.0.0.1:8081` (preshared key, no playground) with its own `openfga` database in that Postgres (`make fga-up`). Ollama is not in the compose file yet.
 
 | Resource | Name |
 | --- | --- |

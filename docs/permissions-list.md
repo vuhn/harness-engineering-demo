@@ -33,7 +33,7 @@ There is no sharing. Tenants also define custom roles (A2). A custom role grants
 - With the AI assistant switched off for a tenant (PA9), every AI action is denied there. Switching it needs `platform.tenant.assistant.edit`.
 - If the caller may not view an object, the answer is "not found". If they may view it but not do the action, the answer is `403`. A `platform.*` check is on `platform` and runs before the target is looked up, so a caller who fails it gets `403` whether or not the target exists.
 
-Operator commands (database migrations, seed data, and `fga-setup` / `fga-load`, which set up OpenFGA and add the `platform` and `tenant` tuples the database implies) are outside this permission model: whoever holds the database password, and for the OpenFGA commands its API key, may run them. The OpenFGA commands are not built yet.
+Operator commands (database migrations, seed data, and `fga-setup` / `fga-load`, which set up OpenFGA and add the `platform` and `tenant` tuples the database implies) are outside this permission model: whoever holds the database password, and for the OpenFGA commands its API key, may run them.
 
 ## Skeleton exceptions
 

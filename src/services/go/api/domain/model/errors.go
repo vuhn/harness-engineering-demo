@@ -9,3 +9,11 @@ var (
 	// ErrForbidden means the actor may not do the operation.
 	ErrForbidden = errors.New("forbidden")
 )
+
+// Errors about stored data and the systems that hold it.
+var (
+	// ErrNotFound means the record asked for does not exist.
+	ErrNotFound = errors.New("not found")
+	// ErrUnavailable means a system the operation needs failed or could not be reached.
+	ErrUnavailable = errors.New("unavailable")
+)

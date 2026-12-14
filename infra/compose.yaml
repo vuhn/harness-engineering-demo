@@ -1,4 +1,5 @@
-# The local env: Floci (https://floci.io/aws/), the AWS emulator, and Postgres with pgvector.
+# The local env: Floci (https://floci.io/aws/), the AWS emulator, Postgres with pgvector,
+# and OpenFGA (https://openfga.dev/), which keeps its own database in that Postgres.
 services:
   postgres:
     image: pgvector/pgvector:0.8.1-pg17
@@ -15,6 +16,54 @@ services:
     healthcheck:
       # over TCP: the server that initializes a new volume listens on the socket only
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d knowledge_hub"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # OpenFGA keeps its tuples in its own database of the Postgres above. The two
+  # one-shot steps also run on a volume that existed before OpenFGA did.
+  openfga-db:
+    image: pgvector/pgvector:0.8.1-pg17
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: postgres
+    command:
+      - sh
+      - -c
+      - |
+        psql -h postgres -U postgres -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname = 'openfga'" | grep -q 1 ||
+          psql -h postgres -U postgres -d postgres -c 'CREATE DATABASE openfga'
+
+  openfga-migrate:
+    image: openfga/openfga:v1.23.1
+    depends_on:
+      openfga-db:
+        condition: service_completed_successfully
+    environment:
+      OPENFGA_DATASTORE_ENGINE: postgres
+      OPENFGA_DATASTORE_URI: postgres://postgres:postgres@postgres:5432/openfga?sslmode=disable
+    command: migrate
+
+  openfga:
+    image: openfga/openfga:v1.23.1
+    depends_on:
+      openfga-migrate:
+        condition: service_completed_successfully
+    # 8081, because the gateway has 8080
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      OPENFGA_DATASTORE_ENGINE: postgres
+      OPENFGA_DATASTORE_URI: postgres://postgres:postgres@postgres:5432/openfga?sslmode=disable
+      OPENFGA_AUTHN_METHOD: preshared
+      # local development only; whoever can write here can make themselves platform admin
+      OPENFGA_AUTHN_PRESHARED_KEYS: local-fga-key
+      OPENFGA_PLAYGROUND_ENABLED: "false"
+    command: run
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/grpc_health_probe", "-addr=127.0.0.1:8081"]
       interval: 2s
       timeout: 5s
       retries: 30

@@ -2,7 +2,7 @@
 
 Harness engineering demo: a harness for building software with coding agents, plus two backend services and a web app. `src/services/go/api` is a Go gRPC service (layered per `docs/harness/layer-structure.md`) that implements the shared contract in `proto/`; `src/services/go/gateway` is the REST edge in front of it (`grpc-gateway`, no business layers); `src/services/frontend/admin` is the platform admin web app (React, Vite, Ant Design; a skeleton with sample data); generated stubs live in `proto/go` and `proto/python` and are shared, never copied into a service.
 
-> Sections still holding `<...>` are not adopted yet (no Python service or permission model exists; the database has a schema but no code reads it).
+> Sections still holding `<...>` are not adopted yet (no Python service exists; the permission model is in `src/services/go/api/openfga/`, but no RPC checks it yet; only the `fga-load` command reads the database).
 
 ## Source of truth
 
@@ -18,12 +18,15 @@ Harness engineering demo: a harness for building software with coding agents, pl
 ```bash
 go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12 && go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1 && go install github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway@v2.34.0   # set up; also needs buf, uv, Node (>= 22.22), terraform (>= 1.14) and docker
 scripts/check.sh                 # project check: buf lint/breaking, proto generate --check, make mock-check, gofmt, go vet, go test, frontend lint/test/build, terraform fmt/validate, check-permissions.sh, check-migrations.sh
-<live tests>                     # none yet (the e2e tests in each service's cmd/ run in the check)
+make -C src/services/go/api live-test   # live tests against local Postgres and OpenFGA (skipped by the project check)
+make -C src/services/go/api fga-setup   # create the OpenFGA store, write openfga/model.fga and the git-ignored .env.local
+make -C src/services/go/api fga-load    # add the OpenFGA tuples the database implies (after seed and fga-setup)
 (cd src/services/go/api && go run ./cmd/api)   # start the api service on 127.0.0.1:50051
 (cd src/services/go/gateway && go run ./cmd/gateway)   # REST on 127.0.0.1:8080, calls the api service
 (cd src/services/frontend/admin && npm ci && npm run dev)   # admin web app on http://localhost:3000
 make -C src/services/go/api mock # generate gomock mocks into <interface folder>/mocks (mock-check fails on drift)
-make                             # list the targets for the local emulator, Postgres and Terraform
+make                             # list the targets for the local emulator, Postgres, OpenFGA and Terraform
+make fga-up                      # start OpenFGA on 127.0.0.1:8081, keeping its database in the local Postgres
 make -C src/services/go/api migrate-up       # start Postgres (pgvector) on 127.0.0.1:5433 and apply migrations; also migrate-down, migrate-status, seed
 make -C src/services/go/api migrate-create name=<name>      # new migration (goose); committed ones are never edited
 make -C src/services/go/api db-test          # database integration tests (skipped by the project check)

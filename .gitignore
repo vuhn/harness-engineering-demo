@@ -1,6 +1,10 @@
 # raw feature asks (scratch)
 prds/
 
+# local settings and secrets written by make fga-setup
+# the trailing * covers the temporary file of a run that was killed
+src/services/go/api/.env.local*
+
 # local agent settings and worktrees
 .claude/settings.local.json
 .claude/worktrees/

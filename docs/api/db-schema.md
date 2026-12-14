@@ -64,6 +64,11 @@ erDiagram
     }
 ```
 
+| Index | On | Serves |
+| --- | --- | --- |
+| `tenants_name_idx` | `(lower(name), id)`, live tenants only | the platform admin's tenant list, by name |
+| `users_search_trgm_idx` | GIN trigrams of `username`, `display_name` | the platform admin's user search, by part of a name |
+
 ## Folders and files
 
 `document_item_paths` is the closure table and the only record of the tree: depth 0 is the item itself, depth 1 its parent. `temporary_uploads` holds a file until it is copied to `document_items.path`. Every table here also has `tenant_id`, and `users` owns `created_by`, `author_id` and `user_id`.
