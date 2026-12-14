@@ -3,7 +3,6 @@ package openfga
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/openfga/go-sdk/client"
@@ -73,10 +72,7 @@ func (w *AccessWriter) write(ctx context.Context, request client.ClientWriteRequ
 			OnMissingDeletes:  client.CLIENT_WRITE_REQUEST_ON_MISSING_DELETES_IGNORE,
 		},
 	}).Execute()
-	if err != nil {
-		return fmt.Errorf("openfga: write: %w: %w", model.ErrUnavailable, err)
-	}
-	return nil
+	return err
 }
 
 // format returns the OpenFGA names of the tuple's subject and object. A tuple

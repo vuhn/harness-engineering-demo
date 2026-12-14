@@ -35,21 +35,21 @@ type result struct {
 }
 
 // run writes the env file only after the store and the model are in place.
-func run(ctx context.Context, cfg config) (result, error) {
+func run(ctx context.Context, cfg config) (*result, error) {
 	model, err := os.ReadFile(cfg.modelFile)
 	if err != nil {
-		return result{}, fmt.Errorf("read model: %w", err)
+		return nil, fmt.Errorf("read model: %w", err)
 	}
 	fga := openfga.Config{APIURL: cfg.fgaURL, APIToken: cfg.fgaToken}
 	if fga.StoreID, err = openfga.EnsureStore(ctx, fga, cfg.storeName); err != nil {
-		return result{}, err
+		return nil, err
 	}
 	if fga.ModelID, err = openfga.WriteModel(ctx, fga, string(model)); err != nil {
-		return result{}, err
+		return nil, err
 	}
 	secret, err := tokenSecret(cfg.envFile)
 	if err != nil {
-		return result{}, err
+		return nil, err
 	}
 	if err := writeEnvFile(cfg.envFile, [][2]string{
 		{"DATABASE_URL", cfg.databaseURL},
@@ -59,9 +59,9 @@ func run(ctx context.Context, cfg config) (result, error) {
 		{"FGA_MODEL_ID", fga.ModelID},
 		{secretName, secret},
 	}); err != nil {
-		return result{}, err
+		return nil, err
 	}
-	return result{storeID: fga.StoreID, modelID: fga.ModelID}, nil
+	return &result{storeID: fga.StoreID, modelID: fga.ModelID}, nil
 }
 
 // tokenSecret keeps the secret already in the env file, so that tokens stay

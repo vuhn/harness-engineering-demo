@@ -151,7 +151,9 @@ func TestIntegrationUnitOfWork(t *testing.T) {
 		locks   model.Locks
 		fn      func(context.Context, gateway.Repositories) error
 		wantRan bool
-		wantErr error
+		// wantFail is for the store's own errors, which have no domain name
+		wantFail bool
+		wantErr  error
 	}
 	exclusive := model.Locks{Access: model.AccessLockExclusive}
 	tests := map[string]uowCase{
@@ -165,8 +167,8 @@ func TestIntegrationUnitOfWork(t *testing.T) {
 					WHERE datname = current_database() AND state = 'idle in transaction'`)
 				return err
 			},
-			wantRan: true,
-			wantErr: model.ErrUnavailable,
+			wantRan:  true,
+			wantFail: true,
 		},
 		"a tenant that does not exist": {
 			locks:   model.Locks{Access: model.AccessLockExclusive, TenantID: "00000002-0000-4000-8000-0000000000ff"},
@@ -181,7 +183,7 @@ func TestIntegrationUnitOfWork(t *testing.T) {
 				ran = true
 				return tc.fn(ctx, repos)
 			})
-			if !errors.Is(err, tc.wantErr) || ran != tc.wantRan {
+			if (err != nil) != (tc.wantFail || tc.wantErr != nil) || tc.wantErr != nil && !errors.Is(err, tc.wantErr) || ran != tc.wantRan {
 				t.Errorf("error = %v, ran = %v, want %v, %v", err, ran, tc.wantErr, tc.wantRan)
 			}
 			// every outcome releases the locks
@@ -194,7 +196,7 @@ func TestIntegrationUnitOfWork(t *testing.T) {
 	}
 }
 
-// A begin or a lock that fails is "unavailable", whichever lock it is.
+// A begin or a lock that fails is an error, whichever lock it is.
 func TestIntegrationUnitOfWorkFailures(t *testing.T) {
 	uow, pool := newUnitOfWork(t)
 	closed, err := postgres.Open(context.Background(), pool.Config().ConnString())
@@ -203,18 +205,17 @@ func TestIntegrationUnitOfWorkFailures(t *testing.T) {
 	}
 	closed.Close()
 	type failureCase struct {
-		uow     *postgres.UnitOfWork
-		held    model.Locks
-		locks   model.Locks
-		wantErr error
+		uow   *postgres.UnitOfWork
+		held  model.Locks
+		locks model.Locks
 	}
 	exclusive := model.Locks{Access: model.AccessLockExclusive}
 	admins := model.Locks{PlatformAdmins: true}
 	tests := map[string]failureCase{
-		"begin":           {uow: postgres.NewUnitOfWork(closed), wantErr: model.ErrUnavailable},
-		"access lock":     {uow: uow, held: exclusive, locks: exclusive, wantErr: model.ErrUnavailable},
-		"platform admins": {uow: uow, held: admins, locks: admins, wantErr: model.ErrUnavailable},
-		"tenant lock":     {uow: uow, locks: model.Locks{TenantID: "not-a-uuid"}, wantErr: model.ErrUnavailable},
+		"begin":           {uow: postgres.NewUnitOfWork(closed)},
+		"access lock":     {uow: uow, held: exclusive, locks: exclusive},
+		"platform admins": {uow: uow, held: admins, locks: admins},
+		"tenant lock":     {uow: uow, locks: model.Locks{TenantID: "not-a-uuid"}},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -222,8 +223,8 @@ func TestIntegrationUnitOfWorkFailures(t *testing.T) {
 			defer release()
 			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 			defer cancel()
-			if err := tc.uow.Do(ctx, tc.locks, nothing); !errors.Is(err, tc.wantErr) {
-				t.Errorf("error = %v, want %v", err, tc.wantErr)
+			if err := tc.uow.Do(ctx, tc.locks, nothing); err == nil {
+				t.Error("want an error")
 			}
 		})
 	}

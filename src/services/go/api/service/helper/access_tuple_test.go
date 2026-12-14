@@ -21,7 +21,7 @@ func TestAccessTuples(t *testing.T) {
 			if err != nil {
 				return nil, err
 			}
-			return []model.AccessTuple{tuple}, nil
+			return []model.AccessTuple{*tuple}, nil
 		}
 	}
 	tenant := func(status model.TenantStatus, on bool) func() ([]model.AccessTuple, error) {

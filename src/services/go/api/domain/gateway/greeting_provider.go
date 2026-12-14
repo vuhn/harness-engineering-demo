@@ -9,5 +9,5 @@ import (
 
 // GreetingProvider supplies the greeting the business uses.
 type GreetingProvider interface {
-	Greeting(ctx context.Context) (model.Greeting, error)
+	Greeting(ctx context.Context) (*model.Greeting, error)
 }

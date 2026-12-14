@@ -15,6 +15,6 @@ type GreetingProvider struct{}
 func NewGreetingProvider() *GreetingProvider { return &GreetingProvider{} }
 
 // Greeting returns the mock greeting.
-func (*GreetingProvider) Greeting(context.Context) (model.Greeting, error) {
-	return model.Greeting{Text: "hello"}, nil
+func (*GreetingProvider) Greeting(context.Context) (*model.Greeting, error) {
+	return &model.Greeting{Text: "hello"}, nil
 }

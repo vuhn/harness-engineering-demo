@@ -38,10 +38,10 @@ func (m *MockGreeter) EXPECT() *MockGreeterMockRecorder {
 }
 
 // SayHello mocks base method.
-func (m *MockGreeter) SayHello(ctx context.Context, in input.SayHello) (output.SayHello, error) {
+func (m *MockGreeter) SayHello(ctx context.Context, in input.SayHello) (*output.SayHello, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "SayHello", ctx, in)
-	ret0, _ := ret[0].(output.SayHello)
+	ret0, _ := ret[0].(*output.SayHello)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -59,19 +59,19 @@ type MockGreeterSayHelloCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockGreeterSayHelloCall) Return(arg0 output.SayHello, arg1 error) *MockGreeterSayHelloCall {
+func (c *MockGreeterSayHelloCall) Return(arg0 *output.SayHello, arg1 error) *MockGreeterSayHelloCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockGreeterSayHelloCall) Do(f func(context.Context, input.SayHello) (output.SayHello, error)) *MockGreeterSayHelloCall {
+func (c *MockGreeterSayHelloCall) Do(f func(context.Context, input.SayHello) (*output.SayHello, error)) *MockGreeterSayHelloCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockGreeterSayHelloCall) DoAndReturn(f func(context.Context, input.SayHello) (output.SayHello, error)) *MockGreeterSayHelloCall {
+func (c *MockGreeterSayHelloCall) DoAndReturn(f func(context.Context, input.SayHello) (*output.SayHello, error)) *MockGreeterSayHelloCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

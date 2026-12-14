@@ -42,7 +42,7 @@ func TestSayHello(t *testing.T) {
 				in := input.SayHello{Actor: "mock-user", Name: "Bo"}
 				gomock.InOrder(
 					m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
-					m.greeter.EXPECT().SayHello(gomock.Any(), in).Return(output.SayHello{Message: "hello, Bo"}, nil),
+					m.greeter.EXPECT().SayHello(gomock.Any(), in).Return(&output.SayHello{Message: "hello, Bo"}, nil),
 				)
 			},
 			wantMsg:  "hello, Bo",
@@ -62,7 +62,7 @@ func TestSayHello(t *testing.T) {
 				in := input.SayHello{Actor: "mock-user", Name: "Bo"}
 				gomock.InOrder(
 					m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
-					m.greeter.EXPECT().SayHello(gomock.Any(), in).Return(output.SayHello{}, model.ErrForbidden),
+					m.greeter.EXPECT().SayHello(gomock.Any(), in).Return(nil, model.ErrForbidden),
 				)
 			},
 			wantCode:   codes.PermissionDenied,
@@ -74,7 +74,7 @@ func TestSayHello(t *testing.T) {
 				in := input.SayHello{Actor: "mock-user"}
 				gomock.InOrder(
 					m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
-					m.greeter.EXPECT().SayHello(gomock.Any(), in).Return(output.SayHello{}, errors.New("db password leaked")),
+					m.greeter.EXPECT().SayHello(gomock.Any(), in).Return(nil, errors.New("db password leaked")),
 				)
 			},
 			wantCode:   codes.Internal,

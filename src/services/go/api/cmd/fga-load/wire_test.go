@@ -2,6 +2,7 @@ package main
 
 import (
 	"maps"
+	"reflect"
 	"testing"
 
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
@@ -13,10 +14,10 @@ func TestLoadConfig(t *testing.T) {
 	}
 	type configCase struct {
 		missing string
-		want    config
+		want    *config
 		wantMsg string
 	}
-	full := config{databaseURL: "db", fga: openfga.Config{APIURL: "url", APIToken: "token", StoreID: "store", ModelID: "model"}, pageSize: 1000}
+	full := &config{databaseURL: "db", fga: openfga.Config{APIURL: "url", APIToken: "token", StoreID: "store", ModelID: "model"}, pageSize: 1000}
 	message := func(name string) string { return name + " is not set: run make fga-setup, then make fga-load" }
 	tests := map[string]configCase{
 		"all set":     {want: full},
@@ -35,7 +36,7 @@ func TestLoadConfig(t *testing.T) {
 			if err != nil {
 				msg = err.Error()
 			}
-			if got != tc.want || msg != tc.wantMsg {
+			if !reflect.DeepEqual(got, tc.want) || msg != tc.wantMsg {
 				t.Errorf("loadConfig = %+v, %q", got, msg)
 			}
 		})

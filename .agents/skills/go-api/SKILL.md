@@ -19,7 +19,8 @@ Read `docs/harness/layer-structure.md` first. Skip a step that does not apply. F
 8. Tests: service unit tests and handler tests use gomock mocks (see "Unit tests"), integration tests for infrastructure code. Bug fixes: failing test first.
 
 ## Go conventions
-- One usecase interface per operation, named for the business (`OrderCreator`), one method: `Method(ctx context.Context, in input.X) (output.X, error)`, or only `error`; `X` is the interface name. `ctx` is the only parameter outside `input.X`.
+- One usecase interface per operation, named for the business (`OrderCreator`), one method: `Method(ctx context.Context, in input.X) (*output.X, error)`, or only `error`; `X` is the interface name. `ctx` is the only parameter outside `input.X`.
+- A function that returns a struct with an error returns a pointer, and `nil` with the error, never an empty struct.
 - Inputs live in `usecase/input/<domain>.go`, outputs in `usecase/output/<domain>.go`. An output has its own copied fields and never a `domain/model` type.
 - A gateway method with more than 3 parameters after `ctx` takes one `model.<Action><Model>Params`.
 - Only the composition root (`wire.go` or the project's equivalent) builds the graph, including the validator it injects into every handler (`handler/<transport>/helper.Validator` interface, implemented with `go-playground/validator`). Validator errors become `model.ErrInvalidInput`.
@@ -34,6 +35,7 @@ Read `docs/harness/layer-structure.md` first. Skip a step that does not apply. F
 - Mocks never replace the thing under test, a mapper or other pure code, or the real store in an integration or race test; the e2e test uses the real composition root.
 
 ## Rules that bite
+- Every mapper function has its own unit test in the `mapper/` folder, checking every field (include an empty or nil input). A handler test does not replace it.
 - Generated code is never edited by hand and never copied into the service; change the schema and generate again.
 - Authorize before any work, and fail closed.
 - Permission keys come from the permission source named in `CLAUDE.md` (`docs/permissions-list.md`): declare each once as a full-literal constant in `domain/model`, check the permission and never a role, and test one allowed and one denied caller per key and condition. An unlisted action: stop and ask; the list changes first.

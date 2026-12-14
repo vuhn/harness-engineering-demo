@@ -18,7 +18,7 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	out, err := run(ctx, cfg)
+	out, err := run(ctx, *cfg)
 	if err != nil {
 		stop()
 		log.Fatal(err)

@@ -40,7 +40,7 @@ func TestSayHello(t *testing.T) {
 			setup: func(m sayHelloMocks) {
 				gomock.InOrder(
 					m.auth.EXPECT().Authorize(gomock.Any(), "a", action).Return(nil),
-					m.prov.EXPECT().Greeting(gomock.Any()).Return(model.Greeting{Text: "hello"}, nil),
+					m.prov.EXPECT().Greeting(gomock.Any()).Return(&model.Greeting{Text: "hello"}, nil),
 				)
 			},
 			wantMsg: "hello",
@@ -50,7 +50,7 @@ func TestSayHello(t *testing.T) {
 			setup: func(m sayHelloMocks) {
 				gomock.InOrder(
 					m.auth.EXPECT().Authorize(gomock.Any(), "a", action).Return(nil),
-					m.prov.EXPECT().Greeting(gomock.Any()).Return(model.Greeting{Text: "hello"}, nil),
+					m.prov.EXPECT().Greeting(gomock.Any()).Return(&model.Greeting{Text: "hello"}, nil),
 				)
 			},
 			wantMsg: "hello, Bo",
@@ -74,7 +74,7 @@ func TestSayHello(t *testing.T) {
 			setup: func(m sayHelloMocks) {
 				gomock.InOrder(
 					m.auth.EXPECT().Authorize(gomock.Any(), "a", action).Return(nil),
-					m.prov.EXPECT().Greeting(gomock.Any()).Return(model.Greeting{}, boom),
+					m.prov.EXPECT().Greeting(gomock.Any()).Return(nil, boom),
 				)
 			},
 			wantErr: boom,
@@ -95,8 +95,13 @@ func TestSayHello(t *testing.T) {
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tc.wantErr)
 			}
-			if out.Message != tc.wantMsg {
-				t.Errorf("message = %q, want %q", out.Message, tc.wantMsg)
+			// no output comes with an error
+			var msg string
+			if out != nil {
+				msg = out.Message
+			}
+			if msg != tc.wantMsg || (out == nil) != (tc.wantErr != nil) {
+				t.Errorf("message = %q, want %q", msg, tc.wantMsg)
 			}
 		})
 	}

@@ -35,7 +35,7 @@ func TenantTuples(t model.TenantAccess) []model.AccessTuple {
 
 // MembershipTuple is the tuple of one membership. A custom role is a member
 // until custom roles grant access of their own. An unknown role is an error.
-func MembershipTuple(m model.Membership) (model.AccessTuple, error) {
+func MembershipTuple(m model.Membership) (*model.AccessTuple, error) {
 	tuple := model.AccessTuple{UserID: m.UserID, Object: model.Object{Type: model.ObjectTenant, ID: m.TenantID}}
 	switch m.Role {
 	case model.RoleTenantAdmin:
@@ -43,7 +43,7 @@ func MembershipTuple(m model.Membership) (model.AccessTuple, error) {
 	case model.RoleMember, model.RoleCustom:
 		tuple.Relation = model.RelationMember
 	default:
-		return model.AccessTuple{}, fmt.Errorf("membership of user %s: unknown role %q", m.UserID, m.Role)
+		return nil, fmt.Errorf("membership of user %s: unknown role %q", m.UserID, m.Role)
 	}
-	return tuple, nil
+	return &tuple, nil
 }
