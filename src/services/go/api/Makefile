@@ -14,6 +14,9 @@ MOCK_SOURCES := \
 	usecase/sign_in.go \
 	usecase/greeter.go \
 	usecase/helper/authorizer.go \
+	usecase/helper/actor_authorizer.go \
+	domain/gateway/token_verifier.go \
+	domain/gateway/access_checker.go \
 	handler/grpc/helper/validator_helper.go
 
 MOCK_DIRS := $(sort $(foreach f,$(MOCK_SOURCES),$(dir $(f))mocks))

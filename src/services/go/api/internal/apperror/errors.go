@@ -7,6 +7,8 @@ var (
 	ErrInvalidInput = New(KindInvalidInput, "invalid_input").WithMessage("invalid input")
 	// ErrInvalidCredentials means a sign-in was refused. It never says why.
 	ErrInvalidCredentials = New(KindUnauthenticated, "invalid_credentials").WithMessage("invalid username or password")
+	// ErrUnauthenticated means the request has no valid token of an active user.
+	ErrUnauthenticated = New(KindUnauthenticated, "unauthenticated").WithMessage("unauthenticated")
 	// ErrPermissionDenied means the actor may not do the operation.
 	ErrPermissionDenied = New(KindPermissionDenied, "permission_denied").WithMessage("permission denied")
 	// ErrNotFound means the record asked for does not exist.

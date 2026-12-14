@@ -3,29 +3,51 @@ package helper
 
 import (
 	"context"
+	"fmt"
 
+	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
+	"github.com/vuhn/harness-engineering-demo/api/domain/model"
 	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
+	usecasehelper "github.com/vuhn/harness-engineering-demo/api/usecase/helper"
 )
 
-// AllowListAuthorizer allows only the listed actors, for every action.
-// It stands in for a real permission model, which does not exist yet.
-type AllowListAuthorizer struct {
-	allowed map[string]struct{}
+// PermissionAuthorizer implements usecase/helper.Authorizer: the token, then the
+// status of its user, then the permission.
+type PermissionAuthorizer struct {
+	tokens gateway.TokenVerifier
+	users  gateway.UserRepository
+	access gateway.AccessChecker
 }
 
-// NewAllowListAuthorizer builds an authorizer that allows the given actors.
-func NewAllowListAuthorizer(actors ...string) *AllowListAuthorizer {
-	allowed := make(map[string]struct{}, len(actors))
-	for _, a := range actors {
-		allowed[a] = struct{}{}
-	}
-	return &AllowListAuthorizer{allowed: allowed}
+var _ usecasehelper.Authorizer = (*PermissionAuthorizer)(nil)
+
+// NewPermissionAuthorizer builds the authorizer.
+func NewPermissionAuthorizer(tokens gateway.TokenVerifier, users gateway.UserRepository,
+	access gateway.AccessChecker) *PermissionAuthorizer {
+	return &PermissionAuthorizer{tokens: tokens, users: users, access: access}
 }
 
-// Authorize implements usecase/helper.Authorizer.
-func (a *AllowListAuthorizer) Authorize(_ context.Context, actor string, _ string) error {
-	if _, ok := a.allowed[actor]; !ok || actor == "" { // an empty actor is never allowed (fail closed)
-		return apperror.ErrPermissionDenied
+// Authorize implements usecase/helper.Authorizer. Only the last line allows.
+func (a *PermissionAuthorizer) Authorize(ctx context.Context, token string, permission model.Permission,
+	object model.Object) (string, error) {
+	userID, err := a.tokens.VerifyToken(ctx, token)
+	if err != nil || userID == "" {
+		return "", apperror.ErrUnauthenticated
 	}
-	return nil
+	// read on every request, so that deactivating takes effect at once
+	user, err := a.users.FindUserByID(ctx, userID)
+	if err != nil {
+		return "", apperror.ErrUnavailable.WithCause(fmt.Errorf("authorize: find user: %w", err))
+	}
+	if user == nil || user.Status != model.UserActive {
+		return "", apperror.ErrUnauthenticated
+	}
+	allowed, err := a.access.Check(ctx, user.ID, permission, object)
+	if err != nil {
+		return "", apperror.ErrUnavailable.WithCause(fmt.Errorf("authorize: check permission: %w", err))
+	}
+	if !allowed {
+		return "", apperror.ErrPermissionDenied
+	}
+	return user.ID, nil
 }

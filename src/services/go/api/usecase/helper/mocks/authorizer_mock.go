@@ -8,6 +8,7 @@ import (
 	context "context"
 	reflect "reflect"
 
+	model "github.com/vuhn/harness-engineering-demo/api/domain/model"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -36,17 +37,18 @@ func (m *MockAuthorizer) EXPECT() *MockAuthorizerMockRecorder {
 }
 
 // Authorize mocks base method.
-func (m *MockAuthorizer) Authorize(ctx context.Context, actor, action string) error {
+func (m *MockAuthorizer) Authorize(ctx context.Context, token string, permission model.Permission, object model.Object) (string, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Authorize", ctx, actor, action)
-	ret0, _ := ret[0].(error)
-	return ret0
+	ret := m.ctrl.Call(m, "Authorize", ctx, token, permission, object)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
 }
 
 // Authorize indicates an expected call of Authorize.
-func (mr *MockAuthorizerMockRecorder) Authorize(ctx, actor, action any) *MockAuthorizerAuthorizeCall {
+func (mr *MockAuthorizerMockRecorder) Authorize(ctx, token, permission, object any) *MockAuthorizerAuthorizeCall {
 	mr.mock.ctrl.T.Helper()
-	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Authorize", reflect.TypeOf((*MockAuthorizer)(nil).Authorize), ctx, actor, action)
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Authorize", reflect.TypeOf((*MockAuthorizer)(nil).Authorize), ctx, token, permission, object)
 	return &MockAuthorizerAuthorizeCall{Call: call}
 }
 
@@ -56,19 +58,19 @@ type MockAuthorizerAuthorizeCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockAuthorizerAuthorizeCall) Return(arg0 error) *MockAuthorizerAuthorizeCall {
-	c.Call = c.Call.Return(arg0)
+func (c *MockAuthorizerAuthorizeCall) Return(arg0 string, arg1 error) *MockAuthorizerAuthorizeCall {
+	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockAuthorizerAuthorizeCall) Do(f func(context.Context, string, string) error) *MockAuthorizerAuthorizeCall {
+func (c *MockAuthorizerAuthorizeCall) Do(f func(context.Context, string, model.Permission, model.Object) (string, error)) *MockAuthorizerAuthorizeCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockAuthorizerAuthorizeCall) DoAndReturn(f func(context.Context, string, string) error) *MockAuthorizerAuthorizeCall {
+func (c *MockAuthorizerAuthorizeCall) DoAndReturn(f func(context.Context, string, model.Permission, model.Object) (string, error)) *MockAuthorizerAuthorizeCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

@@ -20,7 +20,7 @@ const action = "greeting.say_hello"
 func TestSayHello(t *testing.T) {
 	// sayHelloMocks groups the mocks so setup takes one argument.
 	type sayHelloMocks struct {
-		auth *helpermocks.MockAuthorizer
+		auth *helpermocks.MockActorAuthorizer
 		prov *gatewaymocks.MockGreetingProvider
 	}
 	// sayHelloCase is one scenario. setup holds that scenario's own expectations, in the order of
@@ -86,7 +86,7 @@ func TestSayHello(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ctrl := gomock.NewController(t)
 			m := sayHelloMocks{
-				auth: helpermocks.NewMockAuthorizer(ctrl),
+				auth: helpermocks.NewMockActorAuthorizer(ctrl),
 				prov: gatewaymocks.NewMockGreetingProvider(ctrl),
 			}
 			tc.setup(m)

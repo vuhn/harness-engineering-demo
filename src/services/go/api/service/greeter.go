@@ -16,12 +16,12 @@ const actionSayHello = "greeting.say_hello"
 
 // GreeterService implements usecase.Greeter.
 type GreeterService struct {
-	authorizer helper.Authorizer
+	authorizer helper.ActorAuthorizer
 	greetings  gateway.GreetingProvider
 }
 
 // NewGreeterService builds the service from its collaborators.
-func NewGreeterService(authorizer helper.Authorizer, greetings gateway.GreetingProvider) *GreeterService {
+func NewGreeterService(authorizer helper.ActorAuthorizer, greetings gateway.GreetingProvider) *GreeterService {
 	return &GreeterService{authorizer: authorizer, greetings: greetings}
 }
 
