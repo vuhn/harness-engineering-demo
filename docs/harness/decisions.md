@@ -2,6 +2,12 @@
 
 Why the repo is shaped this way. One entry per decision; add new ones at the top.
 
+## The platform admin web app uses React, Vite and Ant Design
+- **Reason:** the user asked for React with a common, easy to use UI framework; Ant Design ships the tables, forms and layout that admin screens need.
+- **Rejected:** MUI and Mantine, which are also sound but were judged to need more assembly for data-heavy screens; `services/fe/admin`, the folder in the earlier scratch ask.
+- **Accepted cost:** a large JavaScript bundle (about 290 kB gzipped) until routes are split.
+- **Where:** `src/services/frontend/admin/`, `scripts/check.sh`.
+
 ## The gateway is an edge proxy without business layers
 - **Reason:** it holds no business rules and decides no access, and `grpc-gateway` generates the decode, call and encode code.
 - **Rejected:** hand-written handlers through `usecase`, `service`, `domain/gateway` and `infrastructure`, which would only pass calls through.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The project check: contract check, lint, tests, Terraform, migrations check.
+# The project check: contract check, lint, tests, frontend, Terraform, migrations check.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -20,6 +20,9 @@ echo "== go"
 for m in proto/go src/services/go/api src/services/go/gateway; do
   (cd "$m" && test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./...)
 done
+
+echo "== frontend"
+(cd src/services/frontend/admin && npm ci --no-audit --no-fund && npm run check)
 
 echo "== terraform"
 make tf-check
