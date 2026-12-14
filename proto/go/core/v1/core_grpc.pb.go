@@ -30,6 +30,7 @@ const (
 type GreetingServiceClient interface {
 	// SayHello returns a greeting message. The caller must be allowed by the
 	// api service's authorizer; a denied caller gets PERMISSION_DENIED.
+	// REST: GET /v1/greeting?name=..., served by the gateway.
 	SayHello(ctx context.Context, in *SayHelloRequest, opts ...grpc.CallOption) (*SayHelloResponse, error)
 }
 
@@ -59,6 +60,7 @@ func (c *greetingServiceClient) SayHello(ctx context.Context, in *SayHelloReques
 type GreetingServiceServer interface {
 	// SayHello returns a greeting message. The caller must be allowed by the
 	// api service's authorizer; a denied caller gets PERMISSION_DENIED.
+	// REST: GET /v1/greeting?name=..., served by the gateway.
 	SayHello(context.Context, *SayHelloRequest) (*SayHelloResponse, error)
 	mustEmbedUnimplementedGreetingServiceServer()
 }

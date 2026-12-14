@@ -1,6 +1,6 @@
 # Knowledge Hub — System Architecture
 
-First system overview. It describes the **target**; today only the `api` gRPC skeleton, its database schema (`api/db-schema.md`) and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
+First system overview. It describes the **target**; today only the `api` gRPC skeleton, the `gateway` REST skeleton (one route, `GET /v1/greeting`; no SSE, CORS or limits yet), the `api` database schema (`api/db-schema.md`) and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
 
 Contents: [Decisions](#1-decisions) · [Components](#2-components) · [API and streaming](#3-api-and-streaming) · [Identity](#4-identity) · [Authorization](#5-authorization-openfga) · [Data model](#6-data-model) · [File upload](#7-file-upload-and-s3) · [Indexing](#8-indexing-for-ai-when-where-how) · [The agent](#9-the-agent) · [Retrieval and chat](#10-retrieval-and-chat) · [Events](#11-events-sqs) · [Environments](#12-environments) · [Limits and risks](#13-limits-assumptions-and-risks) · [Open questions](#14-open-questions)
 

@@ -7,6 +7,7 @@
 package apiv1
 
 import (
+	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -117,13 +118,13 @@ var File_core_v1_core_proto protoreflect.FileDescriptor
 
 const file_core_v1_core_proto_rawDesc = "" +
 	"\n" +
-	"\x12core/v1/core.proto\x12\x10vuhn.demo.api.v1\"%\n" +
+	"\x12core/v1/core.proto\x12\x10vuhn.demo.api.v1\x1a\x1cgoogle/api/annotations.proto\"%\n" +
 	"\x0fSayHelloRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\",\n" +
 	"\x10SayHelloResponse\x12\x18\n" +
-	"\amessage\x18\x01 \x01(\tR\amessage2d\n" +
-	"\x0fGreetingService\x12Q\n" +
-	"\bSayHello\x12!.vuhn.demo.api.v1.SayHelloRequest\x1a\".vuhn.demo.api.v1.SayHelloResponseBAZ?github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1b\x06proto3"
+	"\amessage\x18\x01 \x01(\tR\amessage2z\n" +
+	"\x0fGreetingService\x12g\n" +
+	"\bSayHello\x12!.vuhn.demo.api.v1.SayHelloRequest\x1a\".vuhn.demo.api.v1.SayHelloResponse\"\x14\x82\xd3\xe4\x93\x02\x0e\x12\f/v1/greetingBAZ?github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1b\x06proto3"
 
 var (
 	file_core_v1_core_proto_rawDescOnce sync.Once

@@ -34,6 +34,14 @@ There is no sharing. Tenants also define custom roles (A2). A custom role grants
 
 Operator commands (database migrations and seed data) are outside this permission model: whoever holds the database password may run them.
 
+## Skeleton exceptions
+
+The only entry points not covered by the keys below. Do not add to this list; a real feature gets a permission key.
+
+- `GET /healthz` on the gateway is public. It reports that the gateway is running, returns no data and calls no service.
+- The standard gRPC health service (`grpc.health.v1.Health`) of `api` is public. It reports serving status and returns no data.
+- `GreetingService.SayHello` of `api` (`GET /v1/greeting` on the gateway) is a temporary demo endpoint that returns a greeting and no stored data. `api` checks a mock allow-list, with the unlisted key `greeting.say_hello` and a fixed mock caller, so anyone who can reach the gateway or `api` is allowed. Remove the endpoint, or give it a real rule, when real authentication is built.
+
 ## Platform permissions
 
 | Permission key | Checked on | Allowed | Feature |

@@ -1,6 +1,6 @@
 # Source code layer structure
 
-The common target structure of every backend service, in any language. Each service's `ARCHITECTURE.md` shows its own layers and file names and links here; its skill, if it has one, is the "usual steps" checklist for it. Frontend apps are not covered. When this file and a service document disagree, fix the service document or change this standard first (spec first).
+The common target structure of every backend service, in any language. Each service's `ARCHITECTURE.md` shows its own layers and file names and links here; its skill, if it has one, is the "usual steps" checklist for it. Frontend apps are not covered. A service that only proxies another is the one exception, see "Edge proxy services". When this file and a service document disagree, fix the service document or change this standard first (spec first).
 
 ## Dependency direction
 
@@ -73,6 +73,17 @@ A service with a database keeps its schema in `migrations/` and its demo data in
 | A technology's wire shape | `entity` inside that technology's folder in `infrastructure/` |
 | A shared schema (protobuf, OpenAPI, events) | The schema folder named in `CLAUDE.md`; generated code goes to the shared generated folder, never into a service (rule 11) |
 | A helper shared by the handlers of one transport (streaming, error mapping) | `handler/<transport>/helper/<kind>_helper` |
+
+## Edge proxy services
+
+A service that only translates a protocol and forwards to another service (the REST `gateway`) holds no business rules or data and decides no access. It has two layers:
+
+| Layer | Holds |
+| --- | --- |
+| `handler/<transport>` | Routing to the generated proxy handlers, `helper/` (error mapping, header and deadline handling) |
+| composition root | Configuration, the client connections, the server |
+
+It has no `domain`, `usecase`, `service`, `infrastructure` or data folders, and imports no other service's code, only the shared generated stubs. The generated handlers replace rule 5's decode, usecase call and `mapper/`; rules 2, 9, 10 and 11 apply. Behavior that needs a business layer or a store (for example a shared rate limit) adds that layer under the normal rules, or belongs in the service behind the proxy.
 
 ## When the steps don't fit (edge cases)
 

@@ -17,7 +17,7 @@ scripts/generate-proto.sh --check
 make -C src/services/go/api mock-check
 
 echo "== go"
-for m in proto/go src/services/go/api; do
+for m in proto/go src/services/go/api src/services/go/gateway; do
   (cd "$m" && test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./...)
 done
 

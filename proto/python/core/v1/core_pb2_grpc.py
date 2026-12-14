@@ -49,6 +49,7 @@ class GreetingServiceServicer(object):
     def SayHello(self, request, context):
         """SayHello returns a greeting message. The caller must be allowed by the
         api service's authorizer; a denied caller gets PERMISSION_DENIED.
+        REST: GET /v1/greeting?name=..., served by the gateway.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
