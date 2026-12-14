@@ -26,6 +26,8 @@ PostgreSQL with pgvector. No RPC reads it yet: there is no gateway or repository
 | `migrations/` | goose SQL files, one concern each (a committed file is never edited), and their integration tests |
 | `seeds/` | idempotent demo data, applied with goose `-no-versioning` |
 
+**A failed index build.** A migration with `CREATE INDEX CONCURRENTLY` runs outside a transaction, so when it fails it stays pending and may leave one index built and another missing or invalid. Drop whichever of its indexes exist (`DROP INDEX CONCURRENTLY <name>`), then run `migrate-up` again. Never run `migrate-down` for it: that reverts the previous migration.
+
 Migration is not application code. There is no migration program: the `Makefile` runs the [goose](https://github.com/pressly/goose) tool at a pinned version (`migrate-up`, `migrate-down`, `migrate-status`, `migrate-create`, `seed`), against the local database unless `DB_URL` is given. The database adapter of the application comes with the first RPC that reads data, in `infrastructure/`. Tables: `docs/api/db-schema.md`.
 
 ## Authorization

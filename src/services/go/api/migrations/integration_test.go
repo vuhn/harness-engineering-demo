@@ -229,6 +229,12 @@ func TestIntegrationQueriesUseIndexes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, statement := range []string{
+		// enough users and tenants that walking a whole table costs more than an index
+		`INSERT INTO users (id, username, display_name, password_hash)
+			SELECT gen_random_uuid(), 'bulk' || g, 'Bulk ' || md5(g::text), 'x' FROM generate_series(1, 20000) g`,
+		`INSERT INTO users (id, username, display_name, password_hash)
+			VALUES (gen_random_uuid(), 'zzz-rare', 'Quixotic Zebra', 'x')`,
+		`INSERT INTO tenants (id, name) SELECT gen_random_uuid(), 'Bulk ' || md5(g::text) FROM generate_series(1, 5000) g`,
 		`INSERT INTO document_item_paths
 			SELECT tenant_id, id, id, 0 FROM document_items WHERE path LIKE 'bulk/%'`,
 		`INSERT INTO document_item_paths
@@ -254,6 +260,25 @@ func TestIntegrationQueriesUseIndexes(t *testing.T) {
 		wantIndex string
 	}
 	tests := map[string]planCase{
+		// db-design.md Q3, Q6 and Q8, with their keyset and order
+		"tenant list": {
+			query: "SELECT id, name, status, created_at FROM tenants WHERE deleted_at IS NULL AND (lower(name), id) > ('b', " + id + ") " +
+				"ORDER BY lower(name), id LIMIT 51",
+			wantIndex: "tenants_name_idx",
+		},
+		"tenant members": {
+			query: "SELECT u.id, u.username, u.display_name, u.status, m.role FROM tenant_memberships m " +
+				"CROSS JOIN LATERAL (SELECT id, username, display_name, status FROM users WHERE id = m.user_id OFFSET 0) u " +
+				"WHERE m.tenant_id=" + id + " AND lower(u.username) > 'a' ORDER BY lower(u.username) LIMIT 51",
+			wantIndex: "tenant_memberships_pkey",
+		},
+		"user search": {
+			query: "SELECT u.id, u.username, u.display_name, u.status, u.created_at, pa.user_id IS NOT NULL AS platform_admin " +
+				"FROM users u LEFT JOIN platform_admins pa ON pa.user_id = u.id " +
+				"WHERE (u.username ILIKE '%quixotic%' OR u.display_name ILIKE '%quixotic%') AND lower(u.username) > '' " +
+				"ORDER BY lower(u.username) LIMIT 51",
+			wantIndex: "users_search_trgm_idx",
+		},
 		"login": {query: "SELECT id FROM users WHERE lower(username) = 'alice'", wantIndex: "users_username_key"},
 		"children": {
 			query: "SELECT i.id, i.name FROM document_item_paths p JOIN document_items i ON i.tenant_id = p.tenant_id AND i.id = p.descendant_id " +
