@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+package vuhn.demo.api.admin.v1;
+
+import "google/api/annotations.proto";
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1;adminv1";
+
+// MembershipService manages the members of a tenant for the platform admin. It
+// is owned by the api service. Every RPC needs a bearer token and checks the
+// permission it names on the platform, before it looks up any target. A deleted
+// tenant is NOT_FOUND.
+service MembershipService {
+  // AddMember adds an existing active user to a tenant. A member already there
+  // is ALREADY_EXISTS. Permission: `platform.membership.create`.
+  rpc AddMember(AddMemberRequest) returns (AddMemberResponse) {
+    option (google.api.http) = {
+      post: "/v1/platform/tenants/{tenant_id}/members"
+      body: "*"
+    };
+  }
+
+  // ChangeMemberRole makes a member a tenant_admin or a member. Demoting the
+  // last active tenant_admin is ABORTED. Permission: `platform.membership.edit`.
+  rpc ChangeMemberRole(ChangeMemberRoleRequest) returns (ChangeMemberRoleResponse) {
+    option (google.api.http) = {
+      patch: "/v1/platform/tenants/{tenant_id}/members/{user_id}"
+      body: "*"
+    };
+  }
+
+  // RemoveMember removes a user from a tenant. Removing the last active
+  // tenant_admin is ABORTED. Permission: `platform.membership.delete`.
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse) {
+    option (google.api.http) = {delete: "/v1/platform/tenants/{tenant_id}/members/{user_id}"};
+  }
+}
+
+// Member is a user in a tenant.
+message Member {
+  // UUID of the user.
+  string user_id = 1;
+  // Username of the user.
+  string username = 2;
+  // Display name of the user.
+  string display_name = 3;
+  // "active" or "deactivated".
+  string user_status = 4;
+  // "tenant_admin", "member" or "custom".
+  string role = 5;
+}
+
+// AddMemberRequest is the input of AddMember.
+message AddMemberRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the user. Required.
+  string user_id = 2;
+  // "tenant_admin" or "member". Required.
+  string role = 3;
+}
+
+// AddMemberResponse is the output of AddMember.
+message AddMemberResponse {
+  // The new member.
+  Member member = 1;
+}
+
+// ChangeMemberRoleRequest is the input of ChangeMemberRole.
+message ChangeMemberRoleRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the member. Required.
+  string user_id = 2;
+  // "tenant_admin" or "member". Required.
+  string role = 3;
+}
+
+// ChangeMemberRoleResponse is the output of ChangeMemberRole.
+message ChangeMemberRoleResponse {
+  // The member with the new role.
+  Member member = 1;
+}
+
+// RemoveMemberRequest is the input of RemoveMember.
+message RemoveMemberRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the member. Required.
+  string user_id = 2;
+}
+
+// RemoveMemberResponse is the output of RemoveMember.
+message RemoveMemberResponse {}

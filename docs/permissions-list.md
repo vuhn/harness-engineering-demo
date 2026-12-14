@@ -28,19 +28,24 @@ There is no sharing. Tenants also define custom roles (A2). A custom role grants
 
 - A check fails closed: an error or an unknown case is denied.
 - A deactivated user is denied everything.
+- "Last active" counts active users only: a deactivated `tenant_admin` or platform admin can still be removed, demoted or revoked.
 - In a suspended or deleted tenant, every `tenant.*` permission is denied. `platform.*` permissions still work.
-- With the AI assistant switched off for a tenant (PA9), every AI action is denied there. The key for switching it is not listed yet.
-- If the caller may not view an object, the answer is "not found". If they may view it but not do the action, the answer is `403`.
+- With the AI assistant switched off for a tenant (PA9), every AI action is denied there. Switching it needs `platform.tenant.assistant.edit`.
+- If the caller may not view an object, the answer is "not found". If they may view it but not do the action, the answer is `403`. A `platform.*` check is on `platform` and runs before the target is looked up, so a caller who fails it gets `403` whether or not the target exists.
 
-Operator commands (database migrations and seed data) are outside this permission model: whoever holds the database password may run them.
+Operator commands (database migrations, seed data, and `fga-setup` / `fga-load`, which set up OpenFGA and add the `platform` and `tenant` tuples the database implies) are outside this permission model: whoever holds the database password, and for the OpenFGA commands its API key, may run them. The OpenFGA commands are not built yet.
 
 ## Skeleton exceptions
 
-The only entry points not covered by the keys below. Do not add to this list; a real feature gets a permission key.
+Besides public sign-in (below), the only entry points not covered by the keys below. Do not add to this list; a real feature gets a permission key.
 
 - `GET /healthz` on the gateway is public. It reports that the gateway is running, returns no data and calls no service.
 - The standard gRPC health service (`grpc.health.v1.Health`) of `api` is public. It reports serving status and returns no data.
 - `GreetingService.SayHello` of `api` (`GET /v1/greeting` on the gateway) is a temporary demo endpoint that returns a greeting and no stored data. `api` checks a mock allow-list, with the unlisted key `greeting.say_hello` and a fixed mock caller, so anyone who can reach the gateway or `api` is allowed. Remove the endpoint, or give it a real rule, when real authentication is built.
+
+## Public sign-in
+
+`POST /v1/auth/login` (the sign-in RPC of `api`) is public: it runs before the caller is known, so no key can cover it. It answers only with a token, gives the same answer for an unknown user, a wrong password and a deactivated user, and is rate limited. Not built yet.
 
 ## Platform permissions
 
@@ -57,13 +62,14 @@ The only entry points not covered by the keys below. Do not add to this list; a 
 | `platform.user.list` | `platform` | `platform_admin` | PA4 |
 | `platform.user.view` | `platform` | `platform_admin` | PA4 |
 | `platform.user.edit` | `platform` | `platform_admin` | PA4 |
-| `platform.user.deactivate` | `platform` | `platform_admin`; not on the last platform admin | PA5 |
+| `platform.user.deactivate` | `platform` | `platform_admin`; not on the last active platform admin | PA5 |
 | `platform.user.reactivate` | `platform` | `platform_admin` | PA5 |
 | `platform.membership.create` | `platform` | `platform_admin`; sets `tenant_admin` or `member` only, never a custom role | PA6 |
-| `platform.membership.edit` | `platform` | `platform_admin`; sets `tenant_admin` or `member` only, never a custom role; not to demote the last `tenant_admin` | PA6 |
-| `platform.membership.delete` | `platform` | `platform_admin`; not on the last `tenant_admin` | PA6 |
+| `platform.membership.edit` | `platform` | `platform_admin`; sets `tenant_admin` or `member` only, never a custom role; not to demote the last active `tenant_admin` | PA6 |
+| `platform.membership.delete` | `platform` | `platform_admin`; not on the last active `tenant_admin` | PA6 |
 | `platform.admin.grant` | `platform` | `platform_admin` | PA7 |
-| `platform.admin.revoke` | `platform` | `platform_admin`; not on the last platform admin | PA7 |
+| `platform.admin.revoke` | `platform` | `platform_admin`; not on the last active platform admin | PA7 |
+| `platform.tenant.assistant.edit` | `platform` | `platform_admin` | PA9 |
 
 ## Tenant permissions
 
@@ -72,8 +78,8 @@ The only entry points not covered by the keys below. Do not add to this list; a 
 | `tenant.profile.view` | `tenant` | `member` | A1 |
 | `tenant.member.list` | `tenant` | `member` | A1 |
 | `tenant.member.invite` | `tenant` | `tenant_admin` | A1, P1 |
-| `tenant.member.edit` | `tenant` | `tenant_admin`; not to demote the last `tenant_admin` | P1 |
-| `tenant.member.remove` | `tenant` | `tenant_admin`; not on the last `tenant_admin` | P1, P8 |
+| `tenant.member.edit` | `tenant` | `tenant_admin`; not to demote the last active `tenant_admin` | P1 |
+| `tenant.member.remove` | `tenant` | `tenant_admin`; not on the last active `tenant_admin` | P1, P8 |
 
 ## Folder permissions
 

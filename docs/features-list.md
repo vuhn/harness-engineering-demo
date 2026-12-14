@@ -66,8 +66,8 @@ These features belong to layers A and P. None of them needs AI.
 | PA3 | Delete a tenant (soft delete) | Needs confirmation. The tenant and its content are no longer reachable by anyone. |
 | PA4 | Manage users: create, list, search, view, edit | Only a platform admin sees all users. The view shows each user's tenants and roles. |
 | PA5 | Deactivate and reactivate a user | A deactivated user is denied in every tenant on the next request |
-| PA6 | Manage tenant membership: add an existing user to a tenant, change their role, remove them | Takes effect on the next request (see P8). The last `tenant_admin` of a tenant cannot be removed or demoted. A platform admin cannot assign a custom role. |
-| PA7 | Grant and revoke the `platform_admin` role | Only a platform admin can do this. The last platform admin cannot be revoked or deactivated. |
+| PA6 | Manage tenant membership: add an existing user to a tenant, change their role, remove them | Takes effect on the next request (see P8). The last active `tenant_admin` of a tenant cannot be removed or demoted. A platform admin cannot assign a custom role. |
+| PA7 | Grant and revoke the `platform_admin` role | Only a platform admin can do this. The last active platform admin cannot be revoked or deactivated. |
 | PA9 | Switch the AI assistant on or off for a tenant | While it is off, the chat and every AI action are denied in that tenant |
 
 **Limit:** a platform admin cannot read, search, or edit documents, folders, or comments, and the AI gives them no extra access. To see content, they must be a member of the tenant like any other user; adding themselves is logged (A10).
@@ -129,7 +129,7 @@ These features belong to layers A and P. None of them needs AI.
 | X20 | A tenant admin or member calls a platform action | PA1–PA7, PA9 | `403`; nothing changes |
 | X21 | A platform admin suspends a tenant in the middle of a conversation | PA2, AI1 | The next question is denied; no document from that tenant is used |
 | X22 | A platform admin deactivates a user | PA5 | The user's next request is denied in every tenant |
-| X23 | A platform admin removes or demotes the last `tenant_admin` | PA6 | Rejected with a clear error |
+| X23 | A platform admin removes or demotes the last active `tenant_admin` | PA6 | Rejected with a clear error |
 
 X1, X2, X4, X5, X12, X13, and X18–X23 are the security checks. They must pass 100% over many runs. The other cases measure the pass rate for each model mode (`/think`, `/no_think`).
 

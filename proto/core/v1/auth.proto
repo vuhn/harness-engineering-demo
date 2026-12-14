@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package vuhn.demo.api.v1;
+
+import "google/api/annotations.proto";
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1";
+
+// AuthService signs users in. It is owned by the api service.
+service AuthService {
+  // SignIn exchanges a username and password for an access token. It is public:
+  // it runs before the caller is known. An unknown user, a wrong password and a
+  // deactivated user all get the same UNAUTHENTICATED; too many attempts get
+  // RESOURCE_EXHAUSTED.
+  rpc SignIn(SignInRequest) returns (SignInResponse) {
+    option (google.api.http) = {
+      post: "/v1/auth/login"
+      body: "*"
+    };
+  }
+}
+
+// SignInRequest is the input of SignIn.
+message SignInRequest {
+  // The username, ignoring case. Required; 1 to 64 characters.
+  string username = 1;
+  // The password. Required; 1 to 128 characters.
+  string password = 2;
+}
+
+// SignInResponse is the output of SignIn.
+message SignInResponse {
+  // The token to send as "Authorization: Bearer <token>".
+  string access_token = 1;
+  // Lifetime of the token, in seconds.
+  int32 expires_in = 2;
+}

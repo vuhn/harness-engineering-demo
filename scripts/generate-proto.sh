@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generate the shared stubs into proto/go (Go) and proto/python/core (Python). Never edit them by hand.
+# Generate the shared stubs into proto/go (Go) and proto/python/{core,admin} (Python). Never edit them by hand.
 #   scripts/generate-proto.sh           write the stubs
 #   scripts/generate-proto.sh --check   generate into a temp folder and fail on drift
 set -euo pipefail
@@ -31,10 +31,13 @@ fi
 
 command -v uv >/dev/null || { echo "uv is required for the Python stubs: https://docs.astral.sh/uv/" >&2; exit 1; }
 
+# Top-level Python packages of the stubs, one per folder of proto/.
+python_packages="core admin"
+
 # Python: grpcio-tools is pinned in proto/python/pyproject.toml and uv.lock (--frozen).
 gen_python() { # output folder
-  mkdir -p "$1/core/v1"
-  local include
+  local include package
+  for package in $python_packages; do mkdir -p "$1/$package/v1"; done
   include="$(mktemp -d)"
   # The schemas plus their pinned dependencies (google/api), only to resolve imports:
   # stubs are generated for our own files.
@@ -44,8 +47,11 @@ gen_python() { # output folder
     --python_out="$1" --pyi_out="$1" --grpc_python_out="$1" $(find . -name '*.proto' -not -path './go/*' -not -path './python/*' | sed 's|^\./||' | sort))
   rm -rf "$include"
   # Package markers so the stubs import as a regular package.
-  find "$1" -type d -not -path "$1" -not -name __pycache__ -exec touch {}/__init__.py \;
-  find "$1" -name __pycache__ -prune -exec rm -rf {} +
+  # Only in the generated packages: "$1" also holds the uv virtualenv.
+  for package in $python_packages; do
+    find "$1/$package" -type d -not -name __pycache__ -exec touch {}/__init__.py \;
+    find "$1/$package" -name __pycache__ -prune -exec rm -rf {} +
+  done
 }
 
 if [ "${1:-}" = "--check" ]; then
@@ -55,12 +61,14 @@ if [ "${1:-}" = "--check" ]; then
   gen_python "$tmp/python"
   ok=1
   diff -r "$tmp/buf/go" "$root/proto/go" -x go.mod -x go.sum >&2 || ok=0
-  diff -r "$tmp/python/core" "$root/proto/python/core" -x __pycache__ >&2 || ok=0
+  for package in $python_packages; do
+    diff -r "$tmp/python/$package" "$root/proto/python/$package" -x __pycache__ >&2 || ok=0
+  done
   if [ "$ok" = 0 ]; then echo "stubs are out of date: run scripts/generate-proto.sh" >&2; exit 1; fi
   echo "proto stubs are up to date"
 else
   (cd "$root/proto" && buf generate)
-  rm -rf "$root/proto/python/core"
+  for package in $python_packages; do rm -rf "$root/proto/python/$package"; done
   gen_python "$root/proto/python"
-  echo "generated proto/go and proto/python/core"
+  echo "generated proto/go and proto/python/{core,admin}"
 fi

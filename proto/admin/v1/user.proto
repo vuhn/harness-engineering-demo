@@ -1,0 +1,178 @@
+syntax = "proto3";
+
+package vuhn.demo.api.admin.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1;adminv1";
+
+// UserService manages users for the platform admin. It is owned by the api
+// service. Every RPC needs a bearer token and checks the permission it names on
+// the platform, before it looks up any target.
+service UserService {
+  // CreateUser creates a user with an initial password. A username already
+  // taken, ignoring case, is ALREADY_EXISTS. Permission: `platform.user.create`.
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse) {
+    option (google.api.http) = {
+      post: "/v1/platform/users"
+      body: "*"
+    };
+  }
+
+  // ListUsers lists and searches users, ordered by username.
+  // Permission: `platform.user.list`.
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
+    option (google.api.http) = {get: "/v1/platform/users"};
+  }
+
+  // GetUser returns one user with their memberships, without deleted tenants.
+  // Permission: `platform.user.view`.
+  rpc GetUser(GetUserRequest) returns (GetUserResponse) {
+    option (google.api.http) = {get: "/v1/platform/users/{user_id}"};
+  }
+
+  // EditUser changes the display name of a user. Permission: `platform.user.edit`.
+  rpc EditUser(EditUserRequest) returns (EditUserResponse) {
+    option (google.api.http) = {
+      patch: "/v1/platform/users/{user_id}"
+      body: "*"
+    };
+  }
+
+  // DeactivateUser denies a user everything. Deactivating the last active
+  // platform admin is ABORTED. Repeating succeeds.
+  // Permission: `platform.user.deactivate`.
+  rpc DeactivateUser(DeactivateUserRequest) returns (DeactivateUserResponse) {
+    option (google.api.http) = {
+      post: "/v1/platform/users/{user_id}:deactivate"
+      body: "*"
+    };
+  }
+
+  // ReactivateUser lets a deactivated user sign in again. Repeating succeeds.
+  // Permission: `platform.user.reactivate`.
+  rpc ReactivateUser(ReactivateUserRequest) returns (ReactivateUserResponse) {
+    option (google.api.http) = {
+      post: "/v1/platform/users/{user_id}:reactivate"
+      body: "*"
+    };
+  }
+}
+
+// User is a user as the platform admin sees them.
+message User {
+  // UUID of the user.
+  string id = 1;
+  // Username, unique ignoring case; 3 to 64 characters.
+  string username = 2;
+  // Display name, 1 to 200 characters.
+  string display_name = 3;
+  // "active" or "deactivated".
+  string status = 4;
+  // Whether the user is a platform admin.
+  bool platform_admin = 5;
+  // When the user was created.
+  google.protobuf.Timestamp created_at = 6;
+}
+
+// UserMembership is one tenant a user belongs to.
+message UserMembership {
+  // UUID of the tenant.
+  string tenant_id = 1;
+  // Name of the tenant.
+  string tenant_name = 2;
+  // "active" or "suspended".
+  string tenant_status = 3;
+  // "tenant_admin", "member" or "custom".
+  string role = 4;
+}
+
+// CreateUserRequest is the input of CreateUser.
+message CreateUserRequest {
+  // Username. Required; 3 to 64 characters. It cannot be changed later.
+  string username = 1;
+  // Display name. Required; 1 to 200 characters.
+  string display_name = 2;
+  // Initial password. Required; 12 to 128 characters.
+  string password = 3;
+}
+
+// CreateUserResponse is the output of CreateUser.
+message CreateUserResponse {
+  // The new user.
+  User user = 1;
+}
+
+// ListUsersRequest is the input of ListUsers.
+message ListUsersRequest {
+  // Part of a username or display name, taken literally; empty lists all.
+  // At most 200 characters.
+  string query = 1;
+  // true lists only platform admins, false only the others; unset lists both.
+  optional bool platform_admin = 2;
+  // Page size: 0 means 50; above 100 is INVALID_ARGUMENT.
+  int32 page_size = 3;
+  // next_page_token of the previous page; empty for the first page.
+  string page_token = 4;
+}
+
+// ListUsersResponse is the output of ListUsers.
+message ListUsersResponse {
+  // One page of users.
+  repeated User users = 1;
+  // Token of the next page; empty on the last one.
+  string next_page_token = 2;
+}
+
+// GetUserRequest is the input of GetUser.
+message GetUserRequest {
+  // UUID of the user. Required.
+  string user_id = 1;
+}
+
+// GetUserResponse is the output of GetUser.
+message GetUserResponse {
+  // The user.
+  User user = 1;
+  // The tenants the user belongs to.
+  repeated UserMembership memberships = 2;
+}
+
+// EditUserRequest is the input of EditUser.
+message EditUserRequest {
+  // UUID of the user. Required.
+  string user_id = 1;
+  // New display name. Required; 1 to 200 characters.
+  string display_name = 2;
+}
+
+// EditUserResponse is the output of EditUser.
+message EditUserResponse {
+  // The edited user.
+  User user = 1;
+}
+
+// DeactivateUserRequest is the input of DeactivateUser.
+message DeactivateUserRequest {
+  // UUID of the user. Required.
+  string user_id = 1;
+}
+
+// DeactivateUserResponse is the output of DeactivateUser.
+message DeactivateUserResponse {
+  // The deactivated user.
+  User user = 1;
+}
+
+// ReactivateUserRequest is the input of ReactivateUser.
+message ReactivateUserRequest {
+  // UUID of the user. Required.
+  string user_id = 1;
+}
+
+// ReactivateUserResponse is the output of ReactivateUser.
+message ReactivateUserResponse {
+  // The reactivated user.
+  User user = 1;
+}
