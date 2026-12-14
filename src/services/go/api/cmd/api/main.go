@@ -2,6 +2,8 @@
 package main
 
 import (
+	"context"
+	"fmt"
 	"log"
 	"net"
 	"os"
@@ -10,16 +12,29 @@ import (
 const mockActor = "mock-user"
 
 func main() {
-	cfg := config{addr: "127.0.0.1:50051", actor: mockActor, allowedActors: []string{mockActor}}
-	if v := os.Getenv("API_ADDR"); v != "" {
-		cfg.addr = v
+	if err := run(); err != nil {
+		log.Fatal(err)
 	}
+}
+
+// run serves until it fails, closing the store before the process exits.
+func run() error {
+	cfg, err := loadConfig(os.Getenv)
+	if err != nil {
+		return err
+	}
+	srv, closeStore, err := build(context.Background(), *cfg)
+	if err != nil {
+		return fmt.Errorf("build: %w", err)
+	}
+	defer closeStore()
 	lis, err := net.Listen("tcp", cfg.addr)
 	if err != nil {
-		log.Fatalf("listen: %v", err)
+		return fmt.Errorf("listen: %w", err)
 	}
 	log.Printf("api listening on %s", lis.Addr())
-	if err := build(cfg).Serve(lis); err != nil {
-		log.Fatalf("serve: %v", err)
+	if err := srv.Serve(lis); err != nil {
+		return fmt.Errorf("serve: %w", err)
 	}
+	return nil
 }

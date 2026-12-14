@@ -20,6 +20,12 @@ func ToStatus(err error) error {
 		return status.Error(codes.InvalidArgument, err.Error())
 	case errors.Is(err, model.ErrForbidden):
 		return status.Error(codes.PermissionDenied, "permission denied")
+	case errors.Is(err, model.ErrUnauthenticated):
+		return status.Error(codes.Unauthenticated, "unauthenticated")
+	case errors.Is(err, model.ErrTooManyAttempts):
+		return status.Error(codes.ResourceExhausted, "too many attempts")
+	case errors.Is(err, model.ErrUnavailable):
+		return status.Error(codes.Unavailable, "unavailable")
 	default:
 		return status.Error(codes.Internal, "internal error")
 	}

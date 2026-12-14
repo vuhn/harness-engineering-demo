@@ -17,3 +17,11 @@ var (
 	// ErrUnavailable means a system the operation needs failed or could not be reached.
 	ErrUnavailable = errors.New("unavailable")
 )
+
+// Errors about who the caller is.
+var (
+	// ErrUnauthenticated means the caller could not be identified.
+	ErrUnauthenticated = errors.New("unauthenticated")
+	// ErrTooManyAttempts means the caller must wait before trying again.
+	ErrTooManyAttempts = errors.New("too many attempts")
+)

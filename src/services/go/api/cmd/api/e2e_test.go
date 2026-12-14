@@ -2,16 +2,19 @@ package main
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"strings"
 	"testing"
 	"time"
 
+	"go.uber.org/mock/gomock"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 
+	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/domain/gateway/mocks"
 	apiv1 "github.com/vuhn/harness-engineering-demo/proto/go/core/v1"
 )
 
@@ -22,7 +25,12 @@ func startServer(t *testing.T, cfg config) apiv1.GreetingServiceClient {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := build(cfg)
+	cfg.tokenSecret = testSecret
+	// SayHello reads no stored data: a call to the store would fail the test
+	srv, err := newServer(cfg, gatewaymocks.NewMockUserRepository(gomock.NewController(t)), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
 	go func() { _ = srv.Serve(lis) }()
 	t.Cleanup(srv.Stop)
 	conn, err := grpc.NewClient(lis.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
