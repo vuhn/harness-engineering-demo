@@ -14,6 +14,7 @@ import (
 	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
 	grpchandler "github.com/vuhn/harness-engineering-demo/api/handler/grpc"
 	grpchelper "github.com/vuhn/harness-engineering-demo/api/handler/grpc/helper"
+	"github.com/vuhn/harness-engineering-demo/api/handler/interceptor"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/argon2"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/jwt"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/memory"
@@ -75,6 +76,8 @@ func build(ctx context.Context, cfg config) (*grpc.Server, func(), error) {
 
 // newServer wires the server over the stored data, which tests replace.
 func newServer(cfg config, users gateway.UserRepository, logger *slog.Logger) (*grpc.Server, error) {
+	// every layer's records carry the request id of the call
+	logger = slog.New(interceptor.NewRequestIDHandler(logger.Handler()))
 	validator := grpchelper.NewStructValidator()
 
 	authorizer := servicehelper.NewAllowListAuthorizer(cfg.allowedActors...)
@@ -88,10 +91,15 @@ func newServer(cfg config, users gateway.UserRepository, logger *slog.Logger) (*
 		memory.NewSignInLimiter(service.SignInFailureLimit, service.SignInFailureWindow, service.SignInTrackedKeys, time.Now),
 		users, passwords,
 		jwt.NewTokenIssuer([]byte(cfg.tokenSecret), tokenIssuer, service.TokenLifetime, time.Now),
-		logger,
 	)
 
-	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(grpchelper.ErrorInterceptor(logger)))
+	// the order matters: the request id first, and the response log outside the
+	// error interceptor, to see the status the caller gets
+	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(
+		interceptor.RequestLogInterceptor(logger),
+		interceptor.ResponseLogInterceptor(logger, time.Now),
+		interceptor.ErrorInterceptor(logger),
+	))
 	apiv1.RegisterGreetingServiceServer(srv, grpchandler.NewGreetingHandler(greeter, validator, cfg.actor))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
 	healthpb.RegisterHealthServer(srv, health.NewServer())

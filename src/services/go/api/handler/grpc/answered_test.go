@@ -6,13 +6,13 @@ import (
 
 	"google.golang.org/grpc"
 
-	"github.com/vuhn/harness-engineering-demo/api/handler/grpc/helper"
+	"github.com/vuhn/harness-engineering-demo/api/handler/interceptor"
 )
 
 // answered calls a unary method behind the server's error interceptor, so a test
 // sees what a caller would.
 func answered[Req, Resp any](req *Req, method func(context.Context, *Req) (*Resp, error)) (*Resp, error) {
-	resp, err := helper.ErrorInterceptor(slog.New(slog.DiscardHandler))(context.Background(), req, &grpc.UnaryServerInfo{},
+	resp, err := interceptor.ErrorInterceptor(slog.New(slog.DiscardHandler))(context.Background(), req, &grpc.UnaryServerInfo{},
 		func(ctx context.Context, r any) (any, error) { return method(ctx, r.(*Req)) })
 	typed, _ := resp.(*Resp)
 	return typed, err

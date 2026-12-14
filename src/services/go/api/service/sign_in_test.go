@@ -1,12 +1,9 @@
 package service_test
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"reflect"
 	"testing"
 	"time"
@@ -35,8 +32,6 @@ func TestPasswordSignIn(t *testing.T) {
 		wantErr error
 		// wantText is the whole error text, so that no two refusals can differ
 		wantText string
-		// wantLog is the step the log names; empty for no log
-		wantLog string
 	}
 
 	key := model.SignInKey{Username: "admin", Address: "10.0.0.7"}
@@ -122,8 +117,7 @@ func TestPasswordSignIn(t *testing.T) {
 				)
 			},
 			wantErr:  apperror.ErrUnavailable,
-			wantLog:  "sign in: find user",
-			wantText: "unavailable: unavailable: boom",
+			wantText: "unavailable: unavailable: sign in: find user: boom",
 		},
 		"verifier busy: not counted": {
 			setup: func(m signInMocks) {
@@ -148,8 +142,7 @@ func TestPasswordSignIn(t *testing.T) {
 				)
 			},
 			wantErr:  boom,
-			wantLog:  "sign in: issue token",
-			wantText: "internal_error: internal error: boom",
+			wantText: "internal_error: internal error: sign in: issue token: boom",
 		},
 	}
 
@@ -164,18 +157,11 @@ func TestPasswordSignIn(t *testing.T) {
 			}
 			tc.setup(m)
 
-			var logged bytes.Buffer
-			out, err := service.NewPasswordSignInService(m.limiter, m.users, m.passwords, m.tokens,
-				slog.New(slog.NewJSONHandler(&logged, nil))).
+			out, err := service.NewPasswordSignInService(m.limiter, m.users, m.passwords, m.tokens).
 				SignIn(context.Background(), input.PasswordSignIn{Username: "Admin", Password: "pw", ClientAddress: "10.0.0.7"})
 
 			if !errors.Is(err, tc.wantErr) || fmt.Sprint(err) != tc.wantText {
 				t.Errorf("err = %v, want %v reading %q", err, tc.wantErr, tc.wantText)
-			}
-			var entry struct{ Msg string }
-			_ = json.Unmarshal(logged.Bytes(), &entry)
-			if entry.Msg != tc.wantLog {
-				t.Errorf("logged %q, want %q", entry.Msg, tc.wantLog)
 			}
 			if !reflect.DeepEqual(out, tc.wantOut) {
 				t.Errorf("out = %+v, want %+v", out, tc.wantOut)

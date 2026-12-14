@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"strings"
 	"time"
 
@@ -36,15 +35,14 @@ type PasswordSignInService struct {
 	users     gateway.UserRepository
 	passwords gateway.PasswordVerifier
 	tokens    gateway.TokenIssuer
-	log       *slog.Logger
 }
 
 var _ usecase.PasswordSignIn = (*PasswordSignInService)(nil)
 
 // NewPasswordSignInService builds the service.
 func NewPasswordSignInService(limiter gateway.SignInLimiter, users gateway.UserRepository,
-	passwords gateway.PasswordVerifier, tokens gateway.TokenIssuer, log *slog.Logger) *PasswordSignInService {
-	return &PasswordSignInService{limiter: limiter, users: users, passwords: passwords, tokens: tokens, log: log}
+	passwords gateway.PasswordVerifier, tokens gateway.TokenIssuer) *PasswordSignInService {
+	return &PasswordSignInService{limiter: limiter, users: users, passwords: passwords, tokens: tokens}
 }
 
 // SignIn implements usecase.PasswordSignIn. An unknown user, a wrong password
@@ -59,8 +57,7 @@ func (s *PasswordSignInService) SignIn(ctx context.Context, in input.PasswordSig
 
 	user, err := s.users.FindUser(ctx, in.Username)
 	if err != nil {
-		s.log.ErrorContext(ctx, "sign in: find user", "error", err)
-		return nil, apperror.ErrUnavailable.WithCause(err)
+		return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("sign in: find user: %w", err))
 	}
 	var hash string // none for no user: verified against nobody
 	if user != nil {
@@ -72,8 +69,7 @@ func (s *PasswordSignInService) SignIn(ctx context.Context, in input.PasswordSig
 		if errors.Is(err, apperror.ErrTooManyAttempts) {
 			return nil, fmt.Errorf("sign in: %w", err)
 		}
-		s.log.ErrorContext(ctx, "sign in: verify password", "error", err)
-		return nil, apperror.ErrInternal.WithCause(err)
+		return nil, apperror.ErrInternal.WithCause(fmt.Errorf("sign in: verify password: %w", err))
 	}
 	if user == nil || !matches || user.Status != model.UserActive {
 		outcome = model.SignInFailed
@@ -81,8 +77,7 @@ func (s *PasswordSignInService) SignIn(ctx context.Context, in input.PasswordSig
 	}
 	token, err := s.tokens.IssueToken(ctx, user.ID)
 	if err != nil {
-		s.log.ErrorContext(ctx, "sign in: issue token", "error", err)
-		return nil, apperror.ErrInternal.WithCause(err)
+		return nil, apperror.ErrInternal.WithCause(fmt.Errorf("sign in: issue token: %w", err))
 	}
 	outcome = model.SignInSucceeded
 	return &output.PasswordSignIn{AccessToken: token.Value, ExpiresIn: token.ExpiresIn}, nil

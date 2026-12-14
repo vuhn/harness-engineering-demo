@@ -47,9 +47,10 @@ var grpcCodes = map[Kind]codes.Code{
 // With methods return a copy.
 type AppError struct {
 	kind    Kind
-	code    string // the business error code the client acts on
-	message string // friendly English, safe to show; may be empty
-	cause   error  // for logs only, never sent
+	code    string    // the business error code the client acts on
+	message string    // friendly English, safe to show; may be empty
+	cause   error     // for logs only, never sent
+	stack   []uintptr // where the cause was added
 }
 
 // New builds an error. code is a lower_snake_case key that does not change once
@@ -63,10 +64,12 @@ func (e *AppError) WithMessage(message string) *AppError {
 	return &c
 }
 
-// WithCause returns a copy that keeps cause for the logs.
+// WithCause returns a copy that keeps cause, and the stack of this call, for
+// the logs.
 func (e *AppError) WithCause(cause error) *AppError {
 	c := *e
 	c.cause = cause
+	c.stack = callers()
 	return &c
 }
 

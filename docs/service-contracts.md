@@ -35,6 +35,7 @@ Python imports follow the proto directory (`core.v1`, `admin.v1`), not the packa
 | `ALREADY_EXISTS` | 409 | Username taken, or already a member. |
 | `ABORTED` | 409 | The change would leave no `tenant_admin` or no platform admin; the message names the rule. |
 | `RESOURCE_EXHAUSTED` | 429 | Too many sign-in attempts. |
+| `CANCELLED` | 499 | The caller canceled the call before it ended. It carries no error code. |
 | `INTERNAL` | 500 | Anything else. The message is generic; `api` logs the cause. |
 | `UNAVAILABLE` | 503 | A dependency (Postgres, OpenFGA) is unavailable. |
 
@@ -79,6 +80,7 @@ The gateway maps a gRPC status to HTTP with `grpc-gateway`'s defaults (the HTTP 
 - Maximum message size: the gRPC default (4 MiB).
 - Every server exposes `grpc.health.v1.Health`.
 - The gateway forwards only `Authorization`, plus the `x-forwarded-host` and `x-forwarded-for` that `grpc-gateway` adds; client `Grpc-Metadata-*` headers are dropped. `api` reads only the last entry of `x-forwarded-for`, the address the gateway saw, to count failed sign-ins (the connection's address when that entry is missing or not an IP address). No gRPC response header or trailer of `api` reaches the HTTP client.
+- `api` reads the optional metadata `x-request-id`, `x-tenant-id`, `x-user-id` and `x-item-id` for its logs only (`src/services/go/api/ARCHITECTURE.md` "Request logging") and answers `x-request-id` in a header. The gateway forwards none of them, so a REST call gets a new request id and no claimed ids.
 - The gateway's deadline for a call is 5 seconds.
 - The caller identity is the token of `AuthService.SignIn`, sent as `Authorization: Bearer <token>`. Every RPC of the admin services needs it and checks the permission key named in its comment; no RPC verifies it yet.
 - `SayHello` still uses a fixed mock actor; its allow-list gives no real protection.

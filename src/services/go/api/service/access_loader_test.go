@@ -3,7 +3,6 @@ package service_test
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"reflect"
 	"testing"
 
@@ -119,7 +118,7 @@ func TestAccessLoader(t *testing.T) {
 				writer:  gatewaymocks.NewMockAccessWriter(ctrl),
 			}
 			tc.setup(m)
-			got, err := service.NewAccessLoaderService(m.work, m.writer, 2, slog.New(slog.DiscardHandler)).LoadAccess(context.Background(), input.AccessLoader{})
+			got, err := service.NewAccessLoaderService(m.work, m.writer, 2).LoadAccess(context.Background(), input.AccessLoader{})
 			// a failure is unavailable and keeps what the store said
 			if !errors.Is(err, tc.wantErr) || errors.Is(err, apperror.ErrUnavailable) != (tc.wantErr != nil) || !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("LoadAccess = %+v, %v, want %+v, %v", got, err, tc.want, tc.wantErr)

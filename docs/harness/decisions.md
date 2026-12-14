@@ -177,7 +177,18 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 - **Reason:** the user wants one error type with a business code for the frontend, the cause for logs and no conversion in handlers. The type implements `GRPCStatus()`; an interceptor answers with it, because grpc-go replaces the message of a wrapped status error with the whole error text.
 - **Rejected:** `domain/model` (would import gRPC into the domain); a pure type with all the mapping in the interceptor (the user wants the method on the type); `GRPCStatus()` without an interceptor (one `fmt.Errorf` would leak the cause).
 - **Accepted cost:** `service` depends on gRPC through this package; the layer test sees only direct imports.
-- **Where:** `src/services/go/api/internal/apperror`, `handler/grpc/helper/error_helper.go`, `layer-structure.md` "Application errors", `service-contracts.md` "Error codes".
+- **Where:** `src/services/go/api/internal/apperror`, `handler/interceptor/error_interceptor.go`, `layer-structure.md` "Application errors", `service-contracts.md` "Error codes".
+
+## gRPC interceptors live in `handler/interceptor`, not in `helper`
+- **Reason:** the user's call: an interceptor is middleware around every call, not a helper a handler uses.
+- **Rejected:** `handler/<transport>/helper/<kind>_helper`, the earlier place.
+- **Where:** `src/services/go/api/handler/interceptor`, `layer-structure.md` rule 9, "Application errors" and "Where things go".
+
+## Failures are logged once, by the error interceptor, with a stack
+- **Reason:** the user wants no log calls in services and to find where an error came from. `AppError.WithCause` records the stack; the service puts the step into the cause.
+- **Rejected:** services logging (the earlier rule 14: repeated code, and a second record once the interceptor logs); adapters wrapping errors with a stack (would name the exact adapter line, but breaks rule 14 and every adapter has to do it).
+- **Accepted cost:** the stack starts at the service line, not inside the adapter. A failure that a service returns unwrapped is logged without a stack.
+- **Where:** `src/services/go/api/internal/apperror/stack.go`, `handler/interceptor/error_interceptor.go`, `layer-structure.md` rule 14 and "Application errors".
 
 ## <Decision title>
 - **Reason:** why this was chosen.
