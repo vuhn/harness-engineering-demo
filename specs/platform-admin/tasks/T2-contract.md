@@ -1,7 +1,7 @@
 # Task T2: Foundation: OpenFGA, database, access data
 
 Feature: platform-admin | Plan row: T2 (steps T2.1-T2.5) | Deployables: infra, api | Endpoint: CLI `fga-setup`, `fga-load` (no RPC) | Est: 16 h
-Status: implemented (2026-12-14); review: authz Accept; task review Revise in round 2 (deletes-first untested), test added afterwards and not re-reviewed
+Status: merged (PR #13, 2026-12-14), project check and live tests pass on `main`; review: authz Accept; task review Revise in round 2 (deletes-first untested), test added afterwards and not re-reviewed
 Parent docs read: requirements AC7, AC9; system-design "Model", "Writes across Postgres and OpenFGA", "Configuration"; db-design sections 3 (Q13), 6, 7, 9, 11; plan T2 and "DB design coverage"
 
 ## 1. Task
@@ -157,4 +157,4 @@ Defaults chosen here, to confirm at approval:
 - `assistant_on` and memberships are loaded for suspended and deleted tenants too; without `active` they grant nothing.
 
 ## Blockers / Next step
-Implemented and committed on `feat/platform-admin-T2`; next: push and PR. For T9: see the dropped-session risk under the TLA+ model.
+No blockers. For T9: see the dropped-session risk under the TLA+ model.
