@@ -1,0 +1,50 @@
+model
+  schema 1.1
+
+# The access model of Knowledge Hub. Every relation with a dotted name is a
+# permission key of docs/permissions-list.md, checked on its type. Change the
+# list first. `make fga-setup` writes this model to the local OpenFGA.
+
+type user
+
+type platform
+  relations
+    define platform_admin: [user]
+
+    define platform.tenant.create: platform_admin
+    define platform.tenant.list: platform_admin
+    define platform.tenant.view: platform_admin
+    define platform.tenant.edit: platform_admin
+    define platform.tenant.suspend: platform_admin
+    define platform.tenant.reactivate: platform_admin
+    define platform.tenant.delete: platform_admin
+    define platform.tenant.assistant.edit: platform_admin
+    define platform.user.create: platform_admin
+    define platform.user.list: platform_admin
+    define platform.user.view: platform_admin
+    define platform.user.edit: platform_admin
+    define platform.user.deactivate: platform_admin
+    define platform.user.reactivate: platform_admin
+    define platform.membership.create: platform_admin
+    define platform.membership.edit: platform_admin
+    define platform.membership.delete: platform_admin
+    define platform.admin.grant: platform_admin
+    define platform.admin.revoke: platform_admin
+
+type tenant
+  relations
+    define tenant_admin: [user]
+    define member: [user] or tenant_admin
+    # present while the tenant is active: removed on suspend and delete
+    define active: [user:*]
+    # present while the AI assistant is switched on
+    define assistant_on: [user:*]
+
+    define tenant.profile.view: member and active
+    define tenant.member.list: member and active
+    define tenant.member.invite: tenant_admin and active
+    define tenant.member.edit: tenant_admin and active
+    define tenant.member.remove: tenant_admin and active
+    define tenant.folder.create: member and active
+    define tenant.tool.web_search.use: member and active and assistant_on
+    define tenant.tool.rest.use: member and active and assistant_on

@@ -16,8 +16,11 @@ GOOSE := go run -tags='no_clickhouse no_libsql no_mssql no_mysql no_sqlite3 no_v
 # := so that a DATABASE_URL in your shell is never picked up; override with `make migrate-up DB_URL=...`
 DB_URL := postgres://postgres:postgres@127.0.0.1:5433/knowledge_hub?sslmode=disable
 MIGRATE := $(GOOSE) -dir migrations postgres '$(DB_URL)'
+# the local OpenFGA of infra/compose.yaml and its local development key
+FGA_URL := http://127.0.0.1:8081
+FGA_KEY := local-fga-key
 
-.PHONY: mock mock-check test db-up migrate-up migrate-down migrate-status migrate-create seed db-test
+.PHONY: mock mock-check test db-up migrate-up migrate-down migrate-status migrate-create seed db-test fga-up fga-setup live-test
 
 ## mock: regenerate every gomock mock (never edit them by hand)
 mock:
@@ -69,3 +72,15 @@ seed: db-up
 ## db-test: integration tests of the SQL, each in a throwaway database
 db-test: db-up
 	@TEST_DATABASE_URL='$(DB_URL)' go test -count=1 -v ./migrations/
+
+## fga-up: start the local OpenFGA on 127.0.0.1:8081
+fga-up:
+	@$(MAKE) --no-print-directory -C ../../../.. fga-up
+
+## fga-setup: create the OpenFGA store, write the model and write .env.local (safe to repeat)
+fga-setup: fga-up
+	@DATABASE_URL='$(DB_URL)' FGA_API_URL='$(FGA_URL)' FGA_API_TOKEN='$(FGA_KEY)' go run ./cmd/fga-setup
+
+## live-test: every test, against the local Postgres and OpenFGA, in throwaway databases and stores
+live-test: db-up fga-up
+	@TEST_DATABASE_URL='$(DB_URL)' TEST_FGA_API_URL='$(FGA_URL)' TEST_FGA_API_TOKEN='$(FGA_KEY)' go test -count=1 -p 1 ./...

@@ -18,7 +18,8 @@ Harness engineering demo: a harness for building software with coding agents, pl
 ```bash
 go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12 && go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1 && go install github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway@v2.34.0   # set up; also needs buf, uv, Node (>= 22.22), terraform (>= 1.14) and docker
 scripts/check.sh                 # project check: buf lint/breaking, proto generate --check, make mock-check, gofmt, go vet, go test, frontend lint/test/build, terraform fmt/validate, check-permissions.sh, check-migrations.sh
-<live tests>                     # none yet (the e2e tests in each service's cmd/ run in the check)
+make -C src/services/go/api live-test   # live tests against local Postgres and OpenFGA (skipped by the project check)
+make -C src/services/go/api fga-setup   # create the OpenFGA store, write openfga/model.fga and the git-ignored .env.local
 (cd src/services/go/api && go run ./cmd/api)   # start the api service on 127.0.0.1:50051
 (cd src/services/go/gateway && go run ./cmd/gateway)   # REST on 127.0.0.1:8080, calls the api service
 (cd src/services/frontend/admin && npm ci && npm run dev)   # admin web app on http://localhost:3000
