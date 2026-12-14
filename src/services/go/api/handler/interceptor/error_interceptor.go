@@ -22,8 +22,10 @@ var healthMethods = "/" + healthpb.Health_ServiceDesc.ServiceName + "/"
 // ErrorInterceptor makes handler errors safe to answer with, so handlers return
 // them as they are. It is the one place a failure is logged. An AppError answers
 // with its own status, without the text of anything that wraps it; one that has a
-// cause is logged with it and with where it was added, and one without a cause is
-// a refusal, left to the response log. The health service keeps its own statuses, and an
+// cause is logged with it and with where it was added, at the level the response
+// log gives its status, and one without a cause is a refusal, left to the
+// response log. A failure that comes from the caller giving up the call is not one
+// of the server: it is logged at Info and answered as canceled. The health service keeps its own statuses, and an
 // unimplemented method stays unimplemented. Any other error, a gRPC status of a
 // dependency included, is logged and answered as internal.
 func ErrorInterceptor(log *slog.Logger) grpc.UnaryServerInterceptor {
@@ -32,10 +34,16 @@ func ErrorInterceptor(log *slog.Logger) grpc.UnaryServerInterceptor {
 		if err == nil {
 			return resp, nil
 		}
+		// both, so that a cancel from inside the server stays a failure
+		if errors.Is(err, context.Canceled) && errors.Is(ctx.Err(), context.Canceled) {
+			log.InfoContext(ctx, "call canceled by the caller", "method", info.FullMethod, "error", err)
+			return nil, status.Error(codes.Canceled, "canceled")
+		}
 		var appErr *apperror.AppError
 		if errors.As(err, &appErr) {
 			if appErr.Unwrap() != nil {
-				log.ErrorContext(ctx, "request failed", "method", info.FullMethod, "error", err,
+				level := levelOf(appErr.GRPCStatus().Code())
+				log.Log(ctx, level, "request failed", "method", info.FullMethod, "error", err,
 					"origin", appErr.Origin(), "stack", appErr.Stack())
 			}
 			return nil, appErr.GRPCStatus().Err()

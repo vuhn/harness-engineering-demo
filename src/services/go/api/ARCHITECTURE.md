@@ -45,7 +45,7 @@ Rules checked by `architecture_test.go`: business layers import only the standar
 
 Errors: `infrastructure/` passes a dependency's error up as it is, and a missing single record is `nil` with no error. `service/` names the failure and the step, without logging it: `apperror.ErrUnavailable.WithCause(fmt.Errorf("sign in: find user: %w", err))` for a store (`layer-structure.md` rule 14). Handlers return errors as they are; `interceptor.ErrorInterceptor`, registered in `cmd/api`, answers with the status, message and code of the `AppError`, and logs anything else as internal (`layer-structure.md` "Application errors").
 
-The interceptor is the one place a failure is logged: `request failed` for an `AppError` with a cause, with `error`, `origin` (`file:line`) and `stack`; `unclassified error` for any other. `WithCause` records the stack, so it starts at the service line, not inside the adapter. `cmd/fga-load` has no interceptor: it prints the returned error.
+The interceptor is the one place a failure is logged: `request failed` for an `AppError` with a cause, with `error`, `origin` (`file:line`) and `stack`; `unclassified error` for any other. `request failed` has the level `request completed` gives the status. A failure caused by the caller canceling the call is logged at `INFO` and answered `CANCELED`. `WithCause` records the stack, so it starts at the service line, not inside the adapter. `cmd/fga-load` has no interceptor: it prints the returned error.
 
 ## Request logging
 

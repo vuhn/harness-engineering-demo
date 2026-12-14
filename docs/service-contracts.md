@@ -35,6 +35,7 @@ Python imports follow the proto directory (`core.v1`, `admin.v1`), not the packa
 | `ALREADY_EXISTS` | 409 | Username taken, or already a member. |
 | `ABORTED` | 409 | The change would leave no `tenant_admin` or no platform admin; the message names the rule. |
 | `RESOURCE_EXHAUSTED` | 429 | Too many sign-in attempts. |
+| `CANCELLED` | 499 | The caller canceled the call before it ended. It carries no error code. |
 | `INTERNAL` | 500 | Anything else. The message is generic; `api` logs the cause. |
 | `UNAVAILABLE` | 503 | A dependency (Postgres, OpenFGA) is unavailable. |
 

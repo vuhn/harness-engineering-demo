@@ -60,7 +60,7 @@ A service with a gRPC transport keeps its errors in `internal/apperror/`, outsid
 
 - `service`, `handler`, `infrastructure` and the composition root import it. `domain` and `usecase` do not.
 - It imports no layer. It is the one package the business layer uses that imports a transport library: the error carries its own status, so no handler converts errors. The layer test checks only direct imports, so this is the allowed indirect one; nothing else may be added to the package.
-- One server interceptor, in `handler/interceptor/`, answers with the status of the `AppError` inside the error, so wrapping one never adds text to the answer. It is where failures are logged: an `AppError` with a cause with its origin and stack, and any other error, a gRPC status of a dependency included, which it also answers as internal; only the health service keeps its own statuses, and an unimplemented method stays unimplemented.
+- One server interceptor, in `handler/interceptor/`, answers with the status of the `AppError` inside the error, so wrapping one never adds text to the answer. It is where failures are logged: an `AppError` with a cause with its origin and stack, and any other error, a gRPC status of a dependency included, which it also answers as internal; only the health service keeps its own statuses, and an unimplemented method stays unimplemented. A failure is logged at the level of its status, and one caused by the caller canceling the call is answered as canceled and not logged as an error.
 - A server must register that interceptor, and a test of the composition root checks it through a real client. A streaming RPC needs a stream interceptor, added with the first one.
 
 ## Separating an audience (`admin/`)
