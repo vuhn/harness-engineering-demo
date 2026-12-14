@@ -29,7 +29,7 @@ func setupConfig(t *testing.T) config {
 func TestIntegrationSetupTwice(t *testing.T) {
 	cfg := setupConfig(t)
 	ctx := context.Background()
-	first, err := run(ctx, cfg)
+	first, err := setup(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestIntegrationSetupTwice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := run(ctx, cfg)
+	second, err := setup(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,8 +69,8 @@ func TestIntegrationSetupTwice(t *testing.T) {
 func TestIntegrationSetupWithWrongKeyWritesNothing(t *testing.T) {
 	cfg := setupConfig(t)
 	cfg.fgaToken = "not-the-key"
-	if _, err := run(context.Background(), cfg); err == nil {
-		t.Fatal("run succeeded with a wrong key")
+	if _, err := setup(context.Background(), cfg); err == nil {
+		t.Fatal("setup succeeded with a wrong key")
 	}
 	if _, err := os.Stat(cfg.envFile); !os.IsNotExist(err) {
 		t.Errorf("env file exists: %v", err)

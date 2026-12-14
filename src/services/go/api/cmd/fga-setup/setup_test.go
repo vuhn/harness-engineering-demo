@@ -1,10 +1,46 @@
 package main
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 )
+
+func TestLoadConfig(t *testing.T) {
+	type configCase struct {
+		missing []string
+		want    *config
+		wantMsg string
+	}
+	all := map[string]string{"DATABASE_URL": "db", "FGA_API_URL": "url", "FGA_API_TOKEN": "token"}
+	message := func(name string) string { return name + " is not set: run make fga-setup" }
+	tests := map[string]configCase{
+		"all set":     {want: &config{databaseURL: "db", fgaURL: "url", fgaToken: "token", storeName: "knowledge-hub"}},
+		"no database": {missing: []string{"DATABASE_URL"}, wantMsg: message("DATABASE_URL")},
+		"no url":      {missing: []string{"FGA_API_URL"}, wantMsg: message("FGA_API_URL")},
+		"no key":      {missing: []string{"FGA_API_TOKEN"}, wantMsg: message("FGA_API_TOKEN")},
+		"none set, the first is named": {missing: []string{"DATABASE_URL", "FGA_API_URL", "FGA_API_TOKEN"},
+			wantMsg: message("DATABASE_URL")},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			env := maps.Clone(all)
+			for _, key := range tc.missing {
+				delete(env, key)
+			}
+			got, err := loadConfig(func(key string) string { return env[key] })
+			msg := ""
+			if err != nil {
+				msg = err.Error()
+			}
+			if !reflect.DeepEqual(got, tc.want) || msg != tc.wantMsg {
+				t.Errorf("loadConfig = %+v, %q", got, msg)
+			}
+		})
+	}
+}
 
 func TestTokenSecretIsKept(t *testing.T) {
 	const kept = "0123456789012345678901234567890123456789"

@@ -15,6 +15,7 @@ import (
 )
 
 const (
+	storeName  = "knowledge-hub"
 	secretName = "AUTH_TOKEN_SECRET"
 	// the shortest token secret api accepts, in bytes
 	minSecretBytes = 32
@@ -34,8 +35,27 @@ type result struct {
 	modelID string
 }
 
-// run writes the env file only after the store and the model are in place.
-func run(ctx context.Context, cfg config) (*result, error) {
+// loadConfig reads every setting from the environment and names the first one
+// that is missing. The file paths come from flags.
+func loadConfig(getenv func(string) string) (*config, error) {
+	cfg := config{storeName: storeName}
+	for _, setting := range []struct {
+		name  string
+		value *string
+	}{
+		{"DATABASE_URL", &cfg.databaseURL},
+		{"FGA_API_URL", &cfg.fgaURL},
+		{"FGA_API_TOKEN", &cfg.fgaToken},
+	} {
+		if *setting.value = getenv(setting.name); *setting.value == "" {
+			return nil, errors.New(setting.name + " is not set: run make fga-setup")
+		}
+	}
+	return &cfg, nil
+}
+
+// setup writes the env file only after the store and the model are in place.
+func setup(ctx context.Context, cfg config) (*result, error) {
 	model, err := os.ReadFile(cfg.modelFile)
 	if err != nil {
 		return nil, fmt.Errorf("read model: %w", err)

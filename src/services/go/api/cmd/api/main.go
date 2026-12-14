@@ -7,6 +7,8 @@ import (
 	"log"
 	"net"
 	"os"
+	"os/signal"
+	"syscall"
 )
 
 func main() {
@@ -15,7 +17,8 @@ func main() {
 	}
 }
 
-// run serves until it fails, closing the store before the process exits.
+// run serves until SIGINT, SIGTERM or a failure, and closes the store after the
+// server has stopped.
 func run() error {
 	cfg, err := loadConfig(os.Getenv)
 	if err != nil {
@@ -30,9 +33,9 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	context.AfterFunc(ctx, stop) // a second signal ends the process at once
 	log.Printf("api listening on %s", lis.Addr())
-	if err := srv.Serve(lis); err != nil {
-		return fmt.Errorf("serve: %w", err)
-	}
-	return nil
+	return serve(ctx, srv, lis, shutdownGrace)
 }

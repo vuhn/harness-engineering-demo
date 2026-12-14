@@ -93,7 +93,7 @@ func TestIntegrationLoad(t *testing.T) {
 	// 3 admins; 1 active tenant, 2 switches on; 14 memberships
 	want := output.AccessLoader{PlatformAdmins: 3, Tenants: 3, Memberships: 14, Tuples: 20}
 	for range 2 {
-		got, err := run(context.Background(), s.cfg)
+		got, err := load(context.Background(), s.cfg)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -135,7 +135,7 @@ func TestIntegrationLoad(t *testing.T) {
 func TestIntegrationLoadDoesNotRestoreARevokedTuple(t *testing.T) {
 	s := newSystem(t)
 	ctx := context.Background()
-	if _, err := run(ctx, s.cfg); err != nil {
+	if _, err := load(ctx, s.cfg); err != nil {
 		t.Fatal(err)
 	}
 	work := postgres.NewUnitOfWork(s.db)
@@ -147,7 +147,7 @@ func TestIntegrationLoadDoesNotRestoreARevokedTuple(t *testing.T) {
 		if err := writer.Apply(ctx, model.AccessChange{Deletes: []model.AccessTuple{helper.PlatformAdminTuple(admin)}}); err != nil {
 			return err
 		}
-		go func() { _, err := run(ctx, s.cfg); loaded <- err }()
+		go func() { _, err := load(ctx, s.cfg); loaded <- err }()
 		// go on once the load waits for a lock, or has finished without waiting
 		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline) && len(loaded) == 0; time.Sleep(5 * time.Millisecond) {
 			var blocked int
@@ -191,7 +191,7 @@ func TestIntegrationLoadAfterAFailedWrite(t *testing.T) {
 	if !s.allowed(t, admin, "platform.tenant.create", "platform:main") || s.allowed(t, alice, "tenant.profile.view", acme) {
 		t.Fatal("want only the first batch written")
 	}
-	if _, err := run(ctx, s.cfg); err != nil {
+	if _, err := load(ctx, s.cfg); err != nil {
 		t.Fatal(err)
 	}
 	if !s.allowed(t, alice, "tenant.profile.view", acme) {
@@ -203,7 +203,7 @@ func TestIntegrationLoadWithWrongKeyFails(t *testing.T) {
 	s := newSystem(t)
 	cfg := s.cfg
 	cfg.fga.APIToken = "not-the-key"
-	if _, err := run(context.Background(), cfg); !errors.Is(err, apperror.ErrUnavailable) {
+	if _, err := load(context.Background(), cfg); !errors.Is(err, apperror.ErrUnavailable) {
 		t.Errorf("error = %v, want unavailable", err)
 	}
 	if s.allowed(t, admin, "platform.tenant.create", "platform:main") {
