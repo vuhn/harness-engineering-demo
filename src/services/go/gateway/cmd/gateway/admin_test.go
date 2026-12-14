@@ -138,6 +138,8 @@ func TestAdminRoutesEndToEnd(t *testing.T) {
 			wantStatus: http.StatusUnauthorized, wantMsg: "unauthenticated", wantCall: list},
 		"not allowed": {err: status.Error(codes.PermissionDenied, "permission denied"), method: http.MethodGet, path: tenants,
 			wantStatus: http.StatusForbidden, wantMsg: "permission denied", wantCall: list},
+		"unknown tenant": {err: status.Error(codes.NotFound, "not found"), method: http.MethodGet, path: tenants,
+			wantStatus: http.StatusNotFound, wantMsg: "not found", wantCall: list},
 		"a rule refuses": {err: status.Error(codes.Aborted, "last platform admin"), method: http.MethodDelete, path: "/v1/platform/admins/u1",
 			wantStatus: http.StatusConflict, wantMsg: "last platform admin", wantCall: service + "PlatformAdminService/RevokePlatformAdmin"},
 		"already there": {err: status.Error(codes.AlreadyExists, "username taken"), method: http.MethodPost, path: "/v1/platform/users", body: `{}`,

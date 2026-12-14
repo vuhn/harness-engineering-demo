@@ -1,0 +1,44 @@
+package admin_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/vuhn/harness-engineering-demo/api/handler/grpc/helper"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
+	"github.com/vuhn/harness-engineering-demo/api/usecase/admin/input"
+)
+
+// The rules declared on the inputs, as the validator the server injects reads them.
+func TestInputRules(t *testing.T) {
+	type ruleCase struct {
+		in      any
+		wantErr error
+	}
+	invalid := apperror.ErrInvalidInput
+	tests := map[string]ruleCase{
+		"nothing set":      {in: input.TenantLister{}},
+		"status active":    {in: input.TenantLister{Status: "active"}},
+		"status suspended": {in: input.TenantLister{Status: "suspended"}},
+		"status deleted":   {in: input.TenantLister{Status: "deleted"}, wantErr: invalid},
+		"page size 100":    {in: input.TenantLister{PageSize: 100}},
+		"page size 101":    {in: input.TenantLister{PageSize: 101}, wantErr: invalid},
+		"page size -1":     {in: input.TenantLister{PageSize: -1}, wantErr: invalid},
+		"token 2048":       {in: input.TenantLister{PageToken: strings.Repeat("a", 2048)}},
+		"token 2049":       {in: input.TenantLister{PageToken: strings.Repeat("a", 2049)}, wantErr: invalid},
+		"a tenant id":      {in: input.TenantViewer{TenantID: "00000002-0000-4000-8000-00000000000A"}},
+		"no tenant id":     {in: input.TenantViewer{}, wantErr: invalid},
+		"not a tenant id":  {in: input.TenantViewer{TenantID: "acme"}, wantErr: invalid},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			err := helper.NewStructValidator().Validate(context.Background(), tc.in)
+
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("err = %v, want %v", err, tc.wantErr)
+			}
+		})
+	}
+}

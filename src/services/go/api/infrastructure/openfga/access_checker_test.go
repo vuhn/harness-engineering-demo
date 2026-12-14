@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
@@ -67,5 +68,35 @@ func TestAccessCheckerRequest(t *testing.T) {
 				t.Errorf("request = %q, want %q", got, tc.wantRequest)
 			}
 		})
+	}
+}
+
+// A store that does not answer fails the check after its own deadline, though the
+// caller set none.
+func TestAccessCheckerDeadline(t *testing.T) {
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) { <-release }))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(release) }) // cleanups run last first
+	client, err := openfga.NewClient(openfga.Config{APIURL: server.URL, APIToken: "k",
+		StoreID: "01ARZ3NDEKTSV4RRFFQ69G5FAV", ModelID: "01ARZ3NDEKTSV4RRFFQ69G5FAW"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan error, 1)
+
+	go func() {
+		_, err := openfga.NewAccessChecker(client).Check(context.Background(), "u1",
+			model.PermissionPlatformTenantList, model.Object{Type: model.ObjectPlatform, ID: model.PlatformID})
+		result <- err
+	}()
+
+	select {
+	case err := <-result:
+		if err == nil {
+			t.Error("the check answered, want an error")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the check did not give up")
 	}
 }

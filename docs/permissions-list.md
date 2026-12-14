@@ -1,6 +1,6 @@
 # Knowledge Hub — Permissions List
 
-This is the permission source: what actions exist and who may do them. Features are in `features-list.md`. Change this file first when permissions change. Nothing here is implemented yet.
+This is the permission source: what actions exist and who may do them. Features are in `features-list.md`. Change this file first when permissions change. So far code implements public sign-in, `platform.tenant.list` and `platform.tenant.view`, with their rules; no other key is checked yet.
 
 ## Key format
 

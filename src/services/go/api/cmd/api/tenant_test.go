@@ -18,6 +18,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
 
 	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/domain/gateway/mocks"
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
@@ -57,57 +58,116 @@ func as(t *testing.T, token string) context.Context {
 	return metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token)
 }
 
-// The real handlers, services, authorizer and token check over stand-in stores.
-func TestListTenantsEndToEnd(t *testing.T) {
-	type listCase struct {
-		token      string
-		status     string
-		allowed    bool
-		checkErr   error
-		wantCode   codes.Code
-		wantTenant []string
+// storeMocks are the stores behind the real handlers, services, authorizer and
+// token check.
+type storeMocks struct {
+	users   *gatewaymocks.MockUserRepository
+	access  *gatewaymocks.MockAccessChecker
+	tenants *gatewaymocks.MockTenantRepository
+}
+
+// serveMocks serves the composition root over new mocks of the stores.
+func serveMocks(t *testing.T) (storeMocks, adminv1.TenantServiceClient) {
+	t.Helper()
+	ctrl := gomock.NewController(t)
+	m := storeMocks{
+		users:   gatewaymocks.NewMockUserRepository(ctrl),
+		access:  gatewaymocks.NewMockAccessChecker(ctrl),
+		tenants: gatewaymocks.NewMockTenantRepository(ctrl),
 	}
+	srv, err := newServer(config{tokenSecret: testSecret}, stores{users: m.users, access: m.access, tenants: m.tenants},
+		slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m, adminv1.NewTenantServiceClient(dial(t, srv))
+}
+
+// issue returns a token of the user u1.
+func issue(t *testing.T) string {
+	t.Helper()
 	issued, err := jwt.NewTokenIssuer([]byte(testSecret), tokenIssuer, time.Hour, time.Now).IssueToken(context.Background(), "u1")
 	if err != nil {
 		t.Fatal(err)
 	}
+	return issued.Value
+}
+
+var (
+	activeUser     = &model.User{ID: "u1", Status: model.UserActive}
+	platformObject = model.Object{Type: model.ObjectPlatform, ID: model.PlatformID}
+)
+
+func TestListTenantsEndToEnd(t *testing.T) {
+	type listCase struct {
+		token      string
+		status     string
+		setup      func(m storeMocks)
+		wantCode   codes.Code
+		wantTenant []string
+	}
+	const key = model.PermissionPlatformTenantList
+	token := issue(t)
+	check := func(m storeMocks, allowed bool, err error) {
+		m.users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(activeUser, nil)
+		m.access.EXPECT().Check(gomock.Any(), "u1", key, platformObject).Return(allowed, err)
+	}
+	none := func(storeMocks) {}
 	tests := map[string]listCase{
-		"a platform admin":     {token: issued.Value, allowed: true, wantCode: codes.OK, wantTenant: []string{"Acme 1/2"}},
-		"no token":             {wantCode: codes.Unauthenticated},
-		"a forged token":       {token: issued.Value + "x", wantCode: codes.Unauthenticated},
-		"not a platform admin": {token: issued.Value, wantCode: codes.PermissionDenied},
-		"the check fails":      {token: issued.Value, allowed: true, checkErr: errors.New("down"), wantCode: codes.Unavailable},
-		"bad input, no token":  {status: "deleted", wantCode: codes.InvalidArgument},
+		"a platform admin": {token: token, wantCode: codes.OK, wantTenant: []string{"Acme 1/2"}, setup: func(m storeMocks) {
+			check(m, true, nil)
+			m.tenants.EXPECT().ListTenants(gomock.Any(), model.ListTenantsParams{Limit: 51}).
+				Return([]model.Tenant{{ID: "t1", Name: "Acme", Status: model.TenantActive}}, nil)
+			m.tenants.EXPECT().CountMembers(gomock.Any(), []string{"t1"}).
+				Return(map[string]model.MemberCounts{"t1": {Admins: 1, Members: 2}}, nil)
+		}},
+		"no token":       {wantCode: codes.Unauthenticated, setup: none},
+		"a forged token": {token: token + "x", wantCode: codes.Unauthenticated, setup: none},
+		"a deactivated user": {token: token, wantCode: codes.Unauthenticated, setup: func(m storeMocks) {
+			m.users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(&model.User{ID: "u1", Status: model.UserDeactivated}, nil)
+		}},
+		"not a platform admin": {token: token, wantCode: codes.PermissionDenied, setup: func(m storeMocks) { check(m, false, nil) }},
+		"the check fails":      {token: token, wantCode: codes.Unavailable, setup: func(m storeMocks) { check(m, true, errors.New("down")) }},
+		"bad input, no token":  {status: "deleted", wantCode: codes.InvalidArgument, setup: none},
 	}
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			ctrl := gomock.NewController(t)
-			users := gatewaymocks.NewMockUserRepository(ctrl)
-			access := gatewaymocks.NewMockAccessChecker(ctrl)
-			tenants := gatewaymocks.NewMockTenantRepository(ctrl)
-			// how often each is read is pinned by the unit tests of the authorizer and the service
-			users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(&model.User{ID: "u1", Status: model.UserActive}, nil).AnyTimes()
-			access.EXPECT().Check(gomock.Any(), "u1", model.PermissionPlatformTenantList,
-				model.Object{Type: model.ObjectPlatform, ID: model.PlatformID}).Return(tc.allowed, tc.checkErr).AnyTimes()
-			tenants.EXPECT().ListTenants(gomock.Any(), gomock.Any()).
-				Return([]model.Tenant{{ID: "t1", Name: "Acme", Status: model.TenantActive}}, nil).MaxTimes(len(tc.wantTenant))
-			tenants.EXPECT().CountMembers(gomock.Any(), []string{"t1"}).
-				Return(map[string]model.MemberCounts{"t1": {Admins: 1, Members: 2}}, nil).MaxTimes(len(tc.wantTenant))
-			srv, err := newServer(config{tokenSecret: testSecret}, stores{users: users, access: access, tenants: tenants},
-				slog.New(slog.DiscardHandler))
-			if err != nil {
-				t.Fatal(err)
-			}
+			m, client := serveMocks(t)
+			tc.setup(m)
 
-			res, err := adminv1.NewTenantServiceClient(dial(t, srv)).
-				ListTenants(as(t, tc.token), &adminv1.ListTenantsRequest{Status: tc.status})
+			res, err := client.ListTenants(as(t, tc.token), &adminv1.ListTenantsRequest{Status: tc.status})
 
 			if got := status.Code(err); got != tc.wantCode {
 				t.Errorf("code = %v, want %v (%v)", got, tc.wantCode, err)
 			}
 			if got := summaries(res.GetTenants()); !slices.Equal(got, tc.wantTenant) {
 				t.Errorf("tenants = %q, want %q", got, tc.wantTenant)
+			}
+		})
+	}
+}
+
+// The RPCs of the admin services that are not built answer nothing.
+func TestUnbuiltAdminRPCs(t *testing.T) {
+	type unbuiltCase struct {
+		method string
+	}
+	tests := map[string]unbuiltCase{
+		"of a served service":        {method: adminv1.TenantService_SuspendTenant_FullMethodName},
+		"of a service not yet there": {method: adminv1.UserService_ListUsers_FullMethodName},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			srv, err := newServer(config{tokenSecret: testSecret}, stores{}, slog.New(slog.DiscardHandler))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			err = dial(t, srv).Invoke(as(t, ""), tc.method, &emptypb.Empty{}, &emptypb.Empty{})
+
+			if status.Code(err) != codes.Unimplemented {
+				t.Errorf("code = %v, want Unimplemented (%v)", status.Code(err), err)
 			}
 		})
 	}
@@ -130,6 +190,7 @@ type adminAPI struct {
 	cfg    config
 	admin  string // token of the platform admin
 	tenant string // token of alice, a tenant_admin and no platform admin
+	member string // token of bob, a member
 }
 
 func startAdminAPI(t *testing.T) adminAPI {
@@ -162,7 +223,7 @@ func startAdminAPI(t *testing.T) adminAPI {
 	api := adminAPI{db: db, cfg: config{databaseURL: url, tokenSecret: testSecret, fga: fga}}
 	api.conn = api.serve(t, api.cfg)
 	auth := apiv1.NewAuthServiceClient(api.conn)
-	for username, token := range map[string]*string{"admin": &api.admin, "alice": &api.tenant} {
+	for username, token := range map[string]*string{"admin": &api.admin, "alice": &api.tenant, "bob": &api.member} {
 		res, err := auth.SignIn(as(t, ""), &apiv1.SignInRequest{Username: username, Password: "demo-password"})
 		if err != nil {
 			t.Fatal(err)
@@ -200,9 +261,10 @@ func TestIntegrationListTenants(t *testing.T) {
 		t.Errorf("tenants = %q, last token %q, want %q", got, next.GetNextPageToken(), want)
 	}
 
-	_, err = tenants.ListTenants(as(t, api.tenant), &adminv1.ListTenantsRequest{})
-	if status.Code(err) != codes.PermissionDenied {
-		t.Errorf("a tenant admin got %v, want PermissionDenied", err)
+	for _, token := range []string{api.tenant, api.member} {
+		if _, err := tenants.ListTenants(as(t, token), &adminv1.ListTenantsRequest{}); status.Code(err) != codes.PermissionDenied {
+			t.Errorf("a tenant user got %v, want PermissionDenied", err)
+		}
 	}
 
 	down := api.cfg
@@ -226,47 +288,48 @@ func TestGetTenantEndToEnd(t *testing.T) {
 	type viewCase struct {
 		token    string
 		id       string
-		allowed  bool
-		tenant   *model.Tenant
+		setup    func(m storeMocks)
 		wantCode codes.Code
 		wantName string
 	}
-	issued, err := jwt.NewTokenIssuer([]byte(testSecret), tokenIssuer, time.Hour, time.Now).IssueToken(context.Background(), "u1")
-	if err != nil {
-		t.Fatal(err)
+	const (
+		key = model.PermissionPlatformTenantView
+		id  = "00000002-0000-4000-8000-000000000001"
+	)
+	token := issue(t)
+	check := func(m storeMocks, allowed bool, err error) {
+		m.users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(activeUser, nil)
+		m.access.EXPECT().Check(gomock.Any(), "u1", key, platformObject).Return(allowed, err)
 	}
-	const id = "00000002-0000-4000-8000-000000000001"
-	acme := &model.Tenant{ID: id, Name: "Acme", Status: model.TenantActive}
+	none := func(storeMocks) {}
 	tests := map[string]viewCase{
-		"a platform admin": {token: issued.Value, id: id, allowed: true, tenant: acme, wantCode: codes.OK, wantName: "Acme"},
-		"unknown":          {token: issued.Value, id: id, allowed: true, wantCode: codes.NotFound},
-		"not an id":        {token: issued.Value, id: "acme", wantCode: codes.InvalidArgument},
-		"no token":         {id: id, wantCode: codes.Unauthenticated},
-		// the same answer whether or not the tenant exists
-		"refused, a real tenant":    {token: issued.Value, id: id, tenant: acme, wantCode: codes.PermissionDenied},
-		"refused, a made-up tenant": {token: issued.Value, id: id, wantCode: codes.PermissionDenied},
+		"a platform admin": {token: token, id: id, wantCode: codes.OK, wantName: "Acme", setup: func(m storeMocks) {
+			check(m, true, nil)
+			m.tenants.EXPECT().FindTenant(gomock.Any(), id).Return(&model.Tenant{ID: id, Name: "Acme", Status: model.TenantActive}, nil)
+			m.tenants.EXPECT().CountMembers(gomock.Any(), []string{id}).Return(nil, nil)
+			m.tenants.EXPECT().AssistantEnabled(gomock.Any(), id).Return(false, nil)
+		}},
+		"unknown": {token: token, id: id, wantCode: codes.NotFound, setup: func(m storeMocks) {
+			check(m, true, nil)
+			m.tenants.EXPECT().FindTenant(gomock.Any(), id).Return(nil, nil)
+		}},
+		"not an id":      {token: token, id: "acme", wantCode: codes.InvalidArgument, setup: none},
+		"no token":       {id: id, wantCode: codes.Unauthenticated, setup: none},
+		"a forged token": {token: token + "x", id: id, wantCode: codes.Unauthenticated, setup: none},
+		"a deactivated user": {token: token, id: id, wantCode: codes.Unauthenticated, setup: func(m storeMocks) {
+			m.users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(&model.User{ID: "u1", Status: model.UserDeactivated}, nil)
+		}},
+		// refused before the tenant is looked up, so it is the same answer for any ID
+		"refused":         {token: token, id: id, wantCode: codes.PermissionDenied, setup: func(m storeMocks) { check(m, false, nil) }},
+		"the check fails": {token: token, id: id, wantCode: codes.Unavailable, setup: func(m storeMocks) { check(m, false, errors.New("down")) }},
 	}
 
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			ctrl := gomock.NewController(t)
-			users := gatewaymocks.NewMockUserRepository(ctrl)
-			access := gatewaymocks.NewMockAccessChecker(ctrl)
-			tenants := gatewaymocks.NewMockTenantRepository(ctrl)
-			users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(&model.User{ID: "u1", Status: model.UserActive}, nil).AnyTimes()
-			access.EXPECT().Check(gomock.Any(), "u1", model.PermissionPlatformTenantView,
-				model.Object{Type: model.ObjectPlatform, ID: model.PlatformID}).Return(tc.allowed, nil).AnyTimes()
-			// that a refused call reads no tenant is pinned by the service's test
-			tenants.EXPECT().FindTenant(gomock.Any(), id).Return(tc.tenant, nil).AnyTimes()
-			tenants.EXPECT().CountMembers(gomock.Any(), []string{id}).Return(nil, nil).AnyTimes()
-			tenants.EXPECT().AssistantEnabled(gomock.Any(), id).Return(false, nil).AnyTimes()
-			srv, err := newServer(config{tokenSecret: testSecret}, stores{users: users, access: access, tenants: tenants},
-				slog.New(slog.DiscardHandler))
-			if err != nil {
-				t.Fatal(err)
-			}
+			m, client := serveMocks(t)
+			tc.setup(m)
 
-			res, err := adminv1.NewTenantServiceClient(dial(t, srv)).GetTenant(as(t, tc.token), &adminv1.GetTenantRequest{TenantId: tc.id})
+			res, err := client.GetTenant(as(t, tc.token), &adminv1.GetTenantRequest{TenantId: tc.id})
 
 			if status.Code(err) != tc.wantCode || res.GetTenant().GetName() != tc.wantName {
 				t.Errorf("GetTenant = %q, %v, want %q, %v", res.GetTenant().GetName(), err, tc.wantName, tc.wantCode)
@@ -285,9 +348,11 @@ func TestIntegrationGetTenant(t *testing.T) {
 	if err != nil || res.GetTenant().GetName() != "Acme" || res.GetTenant().GetMemberCount() != 5 || !res.GetAssistantEnabled() {
 		t.Errorf("GetTenant = %v, %v", res, err)
 	}
-	for _, id := range []string{acme, "00000002-0000-4000-8000-0000000000ff"} {
-		if _, err := tenants.GetTenant(as(t, api.tenant), &adminv1.GetTenantRequest{TenantId: id}); status.Code(err) != codes.PermissionDenied {
-			t.Errorf("a tenant admin got %v for %s, want PermissionDenied", err, id)
+	for _, token := range []string{api.tenant, api.member} {
+		for _, id := range []string{acme, "00000002-0000-4000-8000-0000000000ff"} {
+			if _, err := tenants.GetTenant(as(t, token), &adminv1.GetTenantRequest{TenantId: id}); status.Code(err) != codes.PermissionDenied {
+				t.Errorf("a tenant user got %v for %s, want PermissionDenied", err, id)
+			}
 		}
 	}
 }
