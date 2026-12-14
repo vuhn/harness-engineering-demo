@@ -19,7 +19,9 @@ import (
 // adminStub stands in for the admin services of api. It answers one RPC of each
 // with err and records what reached it; every other RPC is not built.
 type adminStub struct {
-	err error
+	err   error
+	block bool // wait until the call is given up
+	leak  bool // send response header and trailer metadata
 
 	mu   sync.Mutex
 	call string
@@ -28,9 +30,21 @@ type adminStub struct {
 
 func (s *adminStub) record(ctx context.Context) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	s.call, _ = grpc.Method(ctx)
 	s.md, _ = metadata.FromIncomingContext(ctx)
+	s.mu.Unlock()
+	if s.leak {
+		if err := grpc.SetHeader(ctx, metadata.Pairs("x-internal", "10.0.0.9:5432")); err != nil {
+			return err
+		}
+		if err := grpc.SetTrailer(ctx, metadata.Pairs("x-debug", "trace")); err != nil {
+			return err
+		}
+	}
+	if s.block {
+		<-ctx.Done()
+		return status.FromContextError(ctx.Err()).Err()
+	}
 	return s.err
 }
 
@@ -47,6 +61,10 @@ type tenantStub struct {
 
 func (s tenantStub) ListTenants(ctx context.Context, _ *adminv1.ListTenantsRequest) (*adminv1.ListTenantsResponse, error) {
 	return &adminv1.ListTenantsResponse{}, s.record(ctx)
+}
+
+func (s tenantStub) GetTenant(ctx context.Context, _ *adminv1.GetTenantRequest) (*adminv1.GetTenantResponse, error) {
+	return &adminv1.GetTenantResponse{}, s.record(ctx)
 }
 
 type userStub struct {

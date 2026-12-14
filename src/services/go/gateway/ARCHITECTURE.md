@@ -17,14 +17,15 @@ Annotate the RPC in `proto/` (spec first), run `scripts/generate-proto.sh`, regi
 
 ## Authorization
 
-The gateway checks nothing; `api` does. **Not real protection yet:** `api` stamps a fixed mock actor on every call, so anyone who can reach the gateway is allowed. It binds to `127.0.0.1` by default; set `GATEWAY_ADDR` deliberately to expose it. The connection to `api` is plaintext.
+The gateway checks nothing; `api` does: it takes the caller from the `Authorization` header, which the gateway forwards. It binds to `127.0.0.1` by default; set `GATEWAY_ADDR` deliberately to expose it. The connection to `api` is plaintext.
 
 ## Run
 
 ```bash
 make -C src/services/go/api run                         # 127.0.0.1:50051
 cd src/services/go/gateway && go run ./cmd/gateway      # 127.0.0.1:8080; GATEWAY_ADDR, API_TARGET
-curl 'http://127.0.0.1:8080/v1/greeting?name=Bo'        # {"message":"hello, Bo"}
+curl -d '{"username":"admin","password":"demo-password"}' http://127.0.0.1:8080/v1/auth/login
+curl -H 'Authorization: Bearer <access_token>' http://127.0.0.1:8080/v1/platform/tenants
 ```
 
 Request bodies are limited to 1 MiB and reading a request to 10 seconds; REST JSON uses the proto field names. Sign-in is rate limited by `api`. Not built yet: SSE, CORS, TLS.

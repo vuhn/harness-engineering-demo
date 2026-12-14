@@ -66,7 +66,6 @@ Routes are `google.api.http` annotations in the protos (googleapis pinned in `pr
 
 | Route | RPC |
 | --- | --- |
-| `GET /v1/greeting?name=` | `GreetingService.SayHello` |
 | `POST /v1/auth/login` | `AuthService.SignIn` |
 | `/v1/platform/...` | the admin services; each route is annotated in `proto/admin/v1` |
 

@@ -39,9 +39,6 @@ func New(ctx context.Context, api *grpc.ClientConn, timeout time.Duration, more 
 		// Without it a form POST also reaches the GET routes.
 		runtime.WithDisablePathLengthFallback(),
 	)
-	if err := apiv1.RegisterGreetingServiceHandler(ctx, routes, api); err != nil {
-		return nil, err
-	}
 	if err := apiv1.RegisterAuthServiceHandler(ctx, routes, api); err != nil {
 		return nil, err
 	}
