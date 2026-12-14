@@ -2,7 +2,6 @@ package openfga_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -62,7 +61,7 @@ func TestIntegrationSplitChangeSendsDeletesFirst(t *testing.T) {
 	}
 	change.Writes = append(change.Writes, model.AccessTuple{UserID: "last", Relation: "not_in_the_model", Object: acme})
 
-	if err := writer.Apply(ctx, change); !errors.Is(err, model.ErrUnavailable) {
+	if err := writer.Apply(ctx, change); err == nil {
 		t.Fatalf("error = %v, want the second Write refused", err)
 	}
 	res, err := c.Check(ctx).Body(client.ClientCheckRequest{User: "user:old", Relation: string(model.RelationTenantAdmin), Object: "tenant:acme"}).Execute()

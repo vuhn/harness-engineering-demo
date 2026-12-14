@@ -37,7 +37,7 @@ func (u *UnitOfWork) Do(ctx context.Context, locks model.Locks, fn func(context.
 	}
 	tx, err := u.pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
-		return unavailable("begin", err)
+		return err
 	}
 	// does nothing after a commit; a cancelled request still releases its locks
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
@@ -49,7 +49,7 @@ func (u *UnitOfWork) Do(ctx context.Context, locks model.Locks, fn func(context.
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return unavailable("commit", err)
+		return err
 	}
 	return nil
 }
@@ -68,7 +68,7 @@ func lock(ctx context.Context, tx pgx.Tx, locks model.Locks) error {
 		return fmt.Errorf("unknown access lock %d", locks.Access)
 	}
 	if err != nil {
-		return unavailable("lock access", err)
+		return err
 	}
 	if locks.TenantID != "" {
 		// NO KEY UPDATE lets rows that only reference the tenant be inserted meanwhile
@@ -78,17 +78,13 @@ func lock(ctx context.Context, tx pgx.Tx, locks model.Locks) error {
 			return fmt.Errorf("tenant: %w", model.ErrNotFound)
 		}
 		if err != nil {
-			return unavailable("lock tenant", err)
+			return err
 		}
 	}
 	if locks.PlatformAdmins {
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", platformAdminsLockKey); err != nil {
-			return unavailable("lock platform admins", err)
+			return err
 		}
 	}
 	return nil
-}
-
-func unavailable(step string, err error) error {
-	return fmt.Errorf("postgres: %s: %w: %w", step, model.ErrUnavailable, err)
 }

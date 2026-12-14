@@ -1,9 +1,13 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import { App } from './App'
 
-afterEach(cleanup)
+beforeEach(() => sessionStorage.setItem('knowledge-hub.access-token', 't'))
+afterEach(() => {
+  cleanup()
+  sessionStorage.clear()
+})
 
 const renderAt = (path: string) =>
   render(

@@ -3,6 +3,8 @@ package service_test
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"reflect"
 	"testing"
 
 	"go.uber.org/mock/gomock"
@@ -22,9 +24,10 @@ func TestAccessLoader(t *testing.T) {
 		records *gatewaymocks.MockAccessRecordRepository
 		writer  *gatewaymocks.MockAccessWriter
 	}
+	boom := errors.New("boom")
 	type loaderCase struct {
 		setup   func(m loaderMocks)
-		want    output.AccessLoader
+		want    *output.AccessLoader
 		wantErr error
 	}
 
@@ -60,11 +63,11 @@ func TestAccessLoader(t *testing.T) {
 					m.writer.EXPECT().Apply(gomock.Any(), writes(helper.TenantTuples(tenant)...)).Return(nil),
 					m.records.EXPECT().ListTenantAccess(gomock.Any(), "t2", 2).Return(nil, nil),
 					m.records.EXPECT().ListMemberships(gomock.Any(), model.MembershipKey{}, 2).Return([]model.Membership{admin, custom}, nil),
-					m.writer.EXPECT().Apply(gomock.Any(), writes(adminTuple, customTuple)).Return(nil),
+					m.writer.EXPECT().Apply(gomock.Any(), writes(*adminTuple, *customTuple)).Return(nil),
 					m.records.EXPECT().ListMemberships(gomock.Any(), model.MembershipKey{TenantID: "t2", UserID: "u3"}, 2).Return(nil, nil),
 				)
 			},
-			want: output.AccessLoader{PlatformAdmins: 1, Tenants: 2, Memberships: 2, Tuples: 4},
+			want: &output.AccessLoader{PlatformAdmins: 1, Tenants: 2, Memberships: 2, Tuples: 4},
 		},
 		"platform admins over two pages": {
 			setup: func(m loaderMocks) {
@@ -78,32 +81,32 @@ func TestAccessLoader(t *testing.T) {
 					m.records.EXPECT().ListMemberships(gomock.Any(), model.MembershipKey{}, 2).Return(nil, nil),
 				)
 			},
-			want: output.AccessLoader{PlatformAdmins: 3, Tuples: 3},
+			want: &output.AccessLoader{PlatformAdmins: 3, Tuples: 3},
 		},
 		"a failed read stops the load": {
 			setup: func(m loaderMocks) {
 				gomock.InOrder(
 					locked(m),
-					m.records.EXPECT().ListPlatformAdminIDs(gomock.Any(), "", 2).Return(nil, model.ErrUnavailable),
+					m.records.EXPECT().ListPlatformAdminIDs(gomock.Any(), "", 2).Return(nil, boom),
 				)
 			},
-			wantErr: model.ErrUnavailable,
+			wantErr: boom,
 		},
 		"a failed write stops the load": {
 			setup: func(m loaderMocks) {
 				gomock.InOrder(
 					locked(m),
 					m.records.EXPECT().ListPlatformAdminIDs(gomock.Any(), "", 2).Return([]string{"u1"}, nil),
-					m.writer.EXPECT().Apply(gomock.Any(), writes(helper.PlatformAdminTuple("u1"))).Return(model.ErrUnavailable),
+					m.writer.EXPECT().Apply(gomock.Any(), writes(helper.PlatformAdminTuple("u1"))).Return(boom),
 				)
 			},
-			wantErr: model.ErrUnavailable,
+			wantErr: boom,
 		},
 		"no lock, no read": {
 			setup: func(m loaderMocks) {
-				m.work.EXPECT().Do(gomock.Any(), model.Locks{Access: model.AccessLockExclusive}, gomock.Any()).Return(model.ErrUnavailable)
+				m.work.EXPECT().Do(gomock.Any(), model.Locks{Access: model.AccessLockExclusive}, gomock.Any()).Return(boom)
 			},
-			wantErr: model.ErrUnavailable,
+			wantErr: boom,
 		},
 	}
 	for name, tc := range tests {
@@ -115,8 +118,9 @@ func TestAccessLoader(t *testing.T) {
 				writer:  gatewaymocks.NewMockAccessWriter(ctrl),
 			}
 			tc.setup(m)
-			got, err := service.NewAccessLoaderService(m.work, m.writer, 2).LoadAccess(context.Background(), input.AccessLoader{})
-			if !errors.Is(err, tc.wantErr) || got != tc.want {
+			got, err := service.NewAccessLoaderService(m.work, m.writer, 2, slog.New(slog.DiscardHandler)).LoadAccess(context.Background(), input.AccessLoader{})
+			// a failure is unavailable and keeps what the store said
+			if !errors.Is(err, tc.wantErr) || errors.Is(err, model.ErrUnavailable) != (tc.wantErr != nil) || !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("LoadAccess = %+v, %v, want %+v, %v", got, err, tc.want, tc.wantErr)
 			}
 		})

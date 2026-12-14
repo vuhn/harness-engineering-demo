@@ -37,10 +37,10 @@ func (m *MockGreetingProvider) EXPECT() *MockGreetingProviderMockRecorder {
 }
 
 // Greeting mocks base method.
-func (m *MockGreetingProvider) Greeting(ctx context.Context) (model.Greeting, error) {
+func (m *MockGreetingProvider) Greeting(ctx context.Context) (*model.Greeting, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "Greeting", ctx)
-	ret0, _ := ret[0].(model.Greeting)
+	ret0, _ := ret[0].(*model.Greeting)
 	ret1, _ := ret[1].(error)
 	return ret0, ret1
 }
@@ -58,19 +58,19 @@ type MockGreetingProviderGreetingCall struct {
 }
 
 // Return rewrite *gomock.Call.Return
-func (c *MockGreetingProviderGreetingCall) Return(arg0 model.Greeting, arg1 error) *MockGreetingProviderGreetingCall {
+func (c *MockGreetingProviderGreetingCall) Return(arg0 *model.Greeting, arg1 error) *MockGreetingProviderGreetingCall {
 	c.Call = c.Call.Return(arg0, arg1)
 	return c
 }
 
 // Do rewrite *gomock.Call.Do
-func (c *MockGreetingProviderGreetingCall) Do(f func(context.Context) (model.Greeting, error)) *MockGreetingProviderGreetingCall {
+func (c *MockGreetingProviderGreetingCall) Do(f func(context.Context) (*model.Greeting, error)) *MockGreetingProviderGreetingCall {
 	c.Call = c.Call.Do(f)
 	return c
 }
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
-func (c *MockGreetingProviderGreetingCall) DoAndReturn(f func(context.Context) (model.Greeting, error)) *MockGreetingProviderGreetingCall {
+func (c *MockGreetingProviderGreetingCall) DoAndReturn(f func(context.Context) (*model.Greeting, error)) *MockGreetingProviderGreetingCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

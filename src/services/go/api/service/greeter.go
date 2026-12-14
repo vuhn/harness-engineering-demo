@@ -27,19 +27,19 @@ func NewGreeterService(authorizer helper.Authorizer, greetings gateway.GreetingP
 
 // SayHello authorizes, then reads the greeting through the gateway. The handler
 // has already validated the input.
-func (s *GreeterService) SayHello(ctx context.Context, in input.SayHello) (output.SayHello, error) {
+func (s *GreeterService) SayHello(ctx context.Context, in input.SayHello) (*output.SayHello, error) {
 	// S3: authorize; any error is a denial (fail closed).
 	if err := s.authorizer.Authorize(ctx, in.Actor, actionSayHello); err != nil {
-		return output.SayHello{}, model.ErrForbidden
+		return nil, model.ErrForbidden
 	}
 	// S4: read through the gateway and build the message.
 	g, err := s.greetings.Greeting(ctx)
 	if err != nil {
-		return output.SayHello{}, fmt.Errorf("read greeting: %w", err)
+		return nil, fmt.Errorf("read greeting: %w", err)
 	}
 	msg := g.Text
 	if in.Name != "" {
 		msg = fmt.Sprintf("%s, %s", g.Text, in.Name)
 	}
-	return output.SayHello{Message: msg}, nil
+	return &output.SayHello{Message: msg}, nil
 }

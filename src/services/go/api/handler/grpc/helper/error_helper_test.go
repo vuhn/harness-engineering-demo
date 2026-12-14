@@ -25,6 +25,9 @@ func TestToStatus(t *testing.T) {
 		"nil":                {err: nil, wantCode: codes.OK, wantMsg: ""},
 		"invalid input":      {err: fmt.Errorf("x: %w", model.ErrInvalidInput), wantCode: codes.InvalidArgument, wantMsg: "x: invalid input"},
 		"forbidden":          {err: model.ErrForbidden, wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"unauthenticated":    {err: fmt.Errorf("token x: %w", model.ErrUnauthenticated), wantCode: codes.Unauthenticated, wantMsg: "unauthenticated"},
+		"too many attempts":  {err: fmt.Errorf("x: %w", model.ErrTooManyAttempts), wantCode: codes.ResourceExhausted, wantMsg: "too many attempts"},
+		"store unavailable":  {err: fmt.Errorf("dial 10.0.0.1: %w", model.ErrUnavailable), wantCode: codes.Unavailable, wantMsg: "unavailable"},
 		"unknown is generic": {err: errors.New("db password leaked"), wantCode: codes.Internal, wantMsg: "internal error"},
 	}
 

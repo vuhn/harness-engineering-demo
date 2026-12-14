@@ -13,6 +13,6 @@ func ToSayHelloInput(actor string, req *apiv1.SayHelloRequest) input.SayHello {
 }
 
 // ToSayHelloResponse maps the usecase output to the response.
-func ToSayHelloResponse(out output.SayHello) *apiv1.SayHelloResponse {
+func ToSayHelloResponse(out *output.SayHello) *apiv1.SayHelloResponse {
 	return &apiv1.SayHelloResponse{Message: out.Message}
 }

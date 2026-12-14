@@ -45,7 +45,7 @@ Besides public sign-in (below), the only entry points not covered by the keys be
 
 ## Public sign-in
 
-`POST /v1/auth/login` (the sign-in RPC of `api`) is public: it runs before the caller is known, so no key can cover it. It answers only with a token, gives the same answer for an unknown user, a wrong password and a deactivated user, and is rate limited. Not built yet.
+`POST /v1/auth/login` (the sign-in RPC of `api`) is public: it runs before the caller is known, so no key can cover it. It answers only with a token, gives the same answer for an unknown user, a wrong password and a deactivated user, and is rate limited.
 
 ## Platform permissions
 

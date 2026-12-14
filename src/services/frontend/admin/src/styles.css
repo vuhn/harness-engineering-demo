@@ -26,3 +26,17 @@ body {
 .admin-topbar {
   padding: 12px 16px 0;
 }
+
+.admin-sign-out {
+  margin: 16px 8px;
+}
+
+.sign-in {
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 15vh 16px 32px;
+}
+
+.sign-in .ant-alert {
+  margin-bottom: 16px;
+}

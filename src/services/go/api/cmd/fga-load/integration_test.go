@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os"
 	"testing"
 	"time"
@@ -96,8 +97,8 @@ func TestIntegrationLoad(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got != want {
-			t.Errorf("run = %+v, want %+v", got, want)
+		if *got != want {
+			t.Errorf("run = %+v, want %+v", *got, want)
 		}
 	}
 
@@ -183,7 +184,7 @@ func TestIntegrationLoadAfterAFailedWrite(t *testing.T) {
 		failing.EXPECT().Apply(gomock.Any(), gomock.Any()).DoAndReturn(real.Apply),
 		failing.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(model.ErrUnavailable),
 	)
-	loader := service.NewAccessLoaderService(postgres.NewUnitOfWork(s.db), failing, s.cfg.pageSize)
+	loader := service.NewAccessLoaderService(postgres.NewUnitOfWork(s.db), failing, s.cfg.pageSize, slog.New(slog.DiscardHandler))
 	if _, err := loader.LoadAccess(ctx, input.AccessLoader{}); !errors.Is(err, model.ErrUnavailable) {
 		t.Fatalf("error = %v, want unavailable", err)
 	}

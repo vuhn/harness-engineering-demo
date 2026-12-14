@@ -35,13 +35,13 @@ func TestToSayHelloInput(t *testing.T) {
 
 func TestToSayHelloResponse(t *testing.T) {
 	type responseCase struct {
-		out  output.SayHello
+		out  *output.SayHello
 		want string
 	}
 
 	tests := map[string]responseCase{
-		"message":       {out: output.SayHello{Message: "hello"}, want: "hello"},
-		"empty message": {out: output.SayHello{}, want: ""},
+		"message":       {out: &output.SayHello{Message: "hello"}, want: "hello"},
+		"empty message": {out: &output.SayHello{}, want: ""},
 	}
 
 	for name, tc := range tests {

@@ -25,11 +25,11 @@ func (r accessRecordRepository) ListPlatformAdminIDs(ctx context.Context, afterU
 		"SELECT a.user_id::text FROM platform_admins a WHERE a.user_id > $1 ORDER BY a.user_id LIMIT $2",
 		idOrFirst(afterUserID), limit)
 	if err != nil {
-		return nil, unavailable("list platform admins", err)
+		return nil, err
 	}
 	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		return nil, unavailable("list platform admins", err)
+		return nil, err
 	}
 	return ids, nil
 }
@@ -41,13 +41,13 @@ func (r accessRecordRepository) ListTenantAccess(ctx context.Context, afterTenan
 		WHERE t.id > $1 ORDER BY t.id LIMIT $2`,
 		idOrFirst(afterTenantID), limit)
 	if err != nil {
-		return nil, unavailable("list tenants", err)
+		return nil, err
 	}
 	tenants, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (t model.TenantAccess, err error) {
 		return t, row.Scan(&t.TenantID, &t.Status, &t.AssistantOn)
 	})
 	if err != nil {
-		return nil, unavailable("list tenants", err)
+		return nil, err
 	}
 	return tenants, nil
 }
@@ -58,13 +58,13 @@ func (r accessRecordRepository) ListMemberships(ctx context.Context, after model
 		WHERE (m.tenant_id, m.user_id) > ($1, $2) ORDER BY m.tenant_id, m.user_id LIMIT $3`,
 		idOrFirst(after.TenantID), idOrFirst(after.UserID), limit)
 	if err != nil {
-		return nil, unavailable("list memberships", err)
+		return nil, err
 	}
 	memberships, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (m model.Membership, err error) {
 		return m, row.Scan(&m.TenantID, &m.UserID, &m.Role)
 	})
 	if err != nil {
-		return nil, unavailable("list memberships", err)
+		return nil, err
 	}
 	return memberships, nil
 }

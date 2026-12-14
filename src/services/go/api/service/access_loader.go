@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 
 	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
@@ -16,18 +18,19 @@ type AccessLoaderService struct {
 	work     gateway.UnitOfWork
 	writer   gateway.AccessWriter
 	pageSize int
+	log      *slog.Logger
 }
 
 var _ usecase.AccessLoader = (*AccessLoaderService)(nil)
 
 // NewAccessLoaderService returns a loader that reads pageSize records at a time.
-func NewAccessLoaderService(work gateway.UnitOfWork, writer gateway.AccessWriter, pageSize int) *AccessLoaderService {
-	return &AccessLoaderService{work: work, writer: writer, pageSize: pageSize}
+func NewAccessLoaderService(work gateway.UnitOfWork, writer gateway.AccessWriter, pageSize int, log *slog.Logger) *AccessLoaderService {
+	return &AccessLoaderService{work: work, writer: writer, pageSize: pageSize, log: log}
 }
 
 // LoadAccess holds the access lock alone from the first read to the last write,
 // so that it cannot put back a tuple that a running change is removing.
-func (s *AccessLoaderService) LoadAccess(ctx context.Context, _ input.AccessLoader) (output.AccessLoader, error) {
+func (s *AccessLoaderService) LoadAccess(ctx context.Context, _ input.AccessLoader) (*output.AccessLoader, error) {
 	var out output.AccessLoader
 	locks := model.Locks{Access: model.AccessLockExclusive}
 	err := s.work.Do(ctx, locks, func(ctx context.Context, repos gateway.Repositories) error {
@@ -41,9 +44,10 @@ func (s *AccessLoaderService) LoadAccess(ctx context.Context, _ input.AccessLoad
 		return nil
 	})
 	if err != nil {
-		return output.AccessLoader{}, err
+		s.log.ErrorContext(ctx, "load access", "error", err)
+		return nil, fmt.Errorf("load access: %w: %w", model.ErrUnavailable, err)
 	}
-	return out, nil
+	return &out, nil
 }
 
 func (s *AccessLoaderService) loadPlatformAdmins(ctx context.Context, records gateway.AccessRecordRepository, out *output.AccessLoader) error {
@@ -100,7 +104,7 @@ func (s *AccessLoaderService) loadMemberships(ctx context.Context, records gatew
 			if err != nil {
 				return err
 			}
-			tuples = append(tuples, tuple)
+			tuples = append(tuples, *tuple)
 		}
 		out.Memberships += len(memberships)
 		if err := s.send(ctx, tuples, out); err != nil {

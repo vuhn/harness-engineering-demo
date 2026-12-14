@@ -18,13 +18,14 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 - **Reason:** it survives a reload, and the token lasts at most 1 hour.
 - **Rejected:** memory only (lost on reload); a cookie (needs CSRF protection and differs from `docs/ARCHITECTURE.md` section 4).
 - **Accepted cost:** an injected script could read it.
-- **Where:** `src/services/frontend/admin` (not built yet).
+- **Where:** `src/services/frontend/admin/src/api/session.ts`.
 
 ## The sign-in rate limit is held in memory
 - **Reason:** the simplest limit that needs no new store.
 - **Rejected:** a limit shared between instances.
+- **Also decided:** a success clears a key's failures. A full table (10,000 keys) evicts the key with the fewest failures, the oldest of those; refusing new keys instead would let one client block everyone's sign-in.
 - **Accepted cost:** it resets on restart and assumes one `api` instance; an attacker on the same address can still slow one account.
-- **Where:** `infrastructure/memory` of `api` (not built yet).
+- **Where:** `infrastructure/memory` of `api`.
 
 ## platform-admin is planned as one PR per feature
 - **Reason:** the user chose it. At this early stage, one task per service and endpoint meant 50 PRs; one PR per feature, through `api`, `gateway` and the web app, can be checked on the web.

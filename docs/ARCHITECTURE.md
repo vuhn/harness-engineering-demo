@@ -1,6 +1,6 @@
 # Knowledge Hub — System Architecture
 
-First system overview. It describes the **target**; today only the `api` gRPC skeleton, the `gateway` REST skeleton (one route, `GET /v1/greeting`; no SSE, CORS or limits yet), the platform admin web app skeleton (sample data, not connected), the `api` database schema (`api/db-schema.md`), the local OpenFGA with the platform and tenant model and its operator commands (`fga-setup`, `fga-load`; no RPC checks it yet), and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
+First system overview. It describes the **target**; today only the `api` gRPC skeleton with sign-in, the `gateway` REST skeleton (`GET /v1/greeting` and `POST /v1/auth/login`; no SSE or CORS yet), the platform admin web app (sign-in and sign-out; its home page shows sample data), the `api` database schema (`api/db-schema.md`), the local OpenFGA with the platform and tenant model and its operator commands (`fga-setup`, `fga-load`; no RPC checks it yet), and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
 
 Contents: [Decisions](#1-decisions) · [Components](#2-components) · [API and streaming](#3-api-and-streaming) · [Identity](#4-identity) · [Authorization](#5-authorization-openfga) · [Data model](#6-data-model) · [File upload](#7-file-upload-and-s3) · [Indexing](#8-indexing-for-ai-when-where-how) · [The agent](#9-the-agent) · [Retrieval and chat](#10-retrieval-and-chat) · [Events](#11-events-sqs) · [Environments](#12-environments) · [Limits and risks](#13-limits-assumptions-and-risks) · [Open questions](#14-open-questions)
 
@@ -79,7 +79,7 @@ flowchart LR
 - `api` stores users with an `argon2id` password hash and issues a stateless JWT access token that expires after 1 hour. There are no refresh tokens: the user logs in again when it expires.
 - The gateway forwards the token; `api` verifies it. No service trusts a user ID sent in a request body.
 - On every request `api` reads the user status and tenant status from Postgres, without cache, so deactivation (PA5) applies at once.
-- Login is rate limited and gives the same answer for an unknown user and a wrong password.
+- Login is rate limited and gives the same answer for an unknown user and a wrong password. The token is HS256; the limit is 5 failures in 15 minutes per username and client address, held in the memory of one `api` instance.
 - `api` to `agent` and `agent` to `api` calls use a service credential. For a chat, `api` also issues a **run token** bound to one user, tenant and conversation, valid for that run. `agent` sends it with every tool call, so tools act exactly as the asking user (AI11).
 
 ## 5. Authorization (OpenFGA)

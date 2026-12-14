@@ -10,5 +10,5 @@ import (
 
 // Greeter greets a caller.
 type Greeter interface {
-	SayHello(ctx context.Context, in input.SayHello) (output.SayHello, error)
+	SayHello(ctx context.Context, in input.SayHello) (*output.SayHello, error)
 }

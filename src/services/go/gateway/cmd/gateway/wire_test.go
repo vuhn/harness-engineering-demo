@@ -41,4 +41,8 @@ func TestBuildSetsReadHeaderTimeout(t *testing.T) {
 	if srv.ReadHeaderTimeout != 5*time.Second {
 		t.Errorf("ReadHeaderTimeout = %v, want 5s", srv.ReadHeaderTimeout)
 	}
+	// bounds a slow body on the public route
+	if srv.ReadTimeout != 10*time.Second {
+		t.Errorf("ReadTimeout = %v, want 10s", srv.ReadTimeout)
+	}
 }
