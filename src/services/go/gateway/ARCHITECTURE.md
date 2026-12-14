@@ -7,9 +7,13 @@ A request runs `handler/http -> generated grpc-gateway handler (proto/go) -> api
 | Layer | Folder | Files |
 | --- | --- | --- |
 | handler | `handler/http` | `router.go` (routes, `/healthz`), `admin/register.go` (the `/v1/platform/...` routes, passed into the router by `cmd/gateway`; the router does not import it), `helper/error_helper.go` (generic 5xx; links `errdetails` so the error code of `api` can be written as JSON), `helper/header_helper.go` (drops headers both ways), `helper/timeout_helper.go` (call deadline), `helper/body_helper.go` (1 MiB body limit) |
-| composition root | `cmd/gateway` | `wire.go` (the connection to `api`, the server), `main.go` (listener); `wire.go` also reads the environment |
+| composition root | `cmd/gateway` | `wire.go` (the connection to `api`, the server), `main.go` (listener, signals), `serve.go` (serving and shutdown); `wire.go` also reads the environment |
 
 `architecture_test.go` fails on any other layer folder, an import of another service, or an import across the `admin/` separation.
+
+## Shutdown
+
+`cmd/gateway` stops on `SIGINT` or `SIGTERM`: it takes no new request, gives those in flight 10 seconds, closes the rest, then closes the connection to `api`. A second signal ends the process at once.
 
 ## Adding a route
 
