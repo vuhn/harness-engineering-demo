@@ -39,3 +39,48 @@ type Membership struct {
 	UserID   string
 	Role     Role
 }
+
+// ObjectType is a kind of thing access is granted on.
+type ObjectType string
+
+// The object types of the access model (openfga/model.fga).
+const (
+	ObjectPlatform ObjectType = "platform"
+	ObjectTenant   ObjectType = "tenant"
+)
+
+// PlatformID is the ID of the single platform object.
+const PlatformID = "main"
+
+// Object is one thing access is granted on.
+type Object struct {
+	Type ObjectType
+	ID   string
+}
+
+// Relation is what a tuple says about its subject and object.
+type Relation string
+
+// The relations that are stored. Permissions are computed from them.
+const (
+	RelationPlatformAdmin Relation = "platform_admin"
+	RelationTenantAdmin   Relation = "tenant_admin"
+	RelationMember        Relation = "member"
+	RelationActive        Relation = "active"
+	RelationAssistantOn   Relation = "assistant_on"
+)
+
+// AccessTuple states one relation of one user, or of every user, to an object.
+type AccessTuple struct {
+	UserID string
+	// EveryUser is set instead of UserID for a switch of the object itself.
+	EveryUser bool
+	Relation  Relation
+	Object    Object
+}
+
+// AccessChange is a set of tuples to add and to remove.
+type AccessChange struct {
+	Writes  []AccessTuple
+	Deletes []AccessTuple
+}

@@ -1,0 +1,73 @@
+package openfga_test
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"testing"
+
+	"github.com/openfga/go-sdk/client"
+
+	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
+	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga/openfgatest"
+)
+
+func TestIntegrationAccessWriter(t *testing.T) {
+	dsl, err := os.ReadFile("../../openfga/model.fga")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := openfga.NewClient(openfgatest.NewStore(t, string(dsl)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer := openfga.NewAccessWriter(c)
+	ctx := context.Background()
+
+	members := func(from, to int) []model.AccessTuple {
+		var tuples []model.AccessTuple
+		for i := from; i < to; i++ {
+			tuples = append(tuples, model.AccessTuple{
+				UserID: fmt.Sprintf("u%d", i), Relation: model.RelationMember,
+				Object: model.Object{Type: model.ObjectTenant, ID: "acme"},
+			})
+		}
+		return tuples
+	}
+	// the steps run in order on one store
+	type applyCase struct {
+		name      string
+		change    model.AccessChange
+		wantCount int
+	}
+	steps := []applyCase{
+		{name: "more than one Write holds", change: model.AccessChange{Writes: members(0, 250)}, wantCount: 250},
+		{name: "tuples already there", change: model.AccessChange{Writes: members(0, 251)}, wantCount: 251},
+		{name: "tuples already gone", change: model.AccessChange{Deletes: members(245, 300)}, wantCount: 245},
+		{name: "both at once", change: model.AccessChange{Writes: members(300, 401), Deletes: members(0, 120)}, wantCount: 226},
+		{name: "nothing", wantCount: 226},
+	}
+	for _, step := range steps {
+		t.Run(step.name, func(t *testing.T) {
+			if err := writer.Apply(ctx, step.change); err != nil {
+				t.Fatal(err)
+			}
+			got, token := 0, ""
+			for {
+				size := int32(100)
+				page, err := c.Read(ctx).Body(client.ClientReadRequest{}).Options(client.ClientReadOptions{PageSize: &size, ContinuationToken: &token}).Execute()
+				if err != nil {
+					t.Fatal(err)
+				}
+				got += len(page.GetTuples())
+				if token = page.GetContinuationToken(); token == "" {
+					break
+				}
+			}
+			if got != step.wantCount {
+				t.Errorf("tuples = %d, want %d", got, step.wantCount)
+			}
+		})
+	}
+}

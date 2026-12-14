@@ -131,7 +131,7 @@ The model itself (who holds which key), tested live on a temporary store (`openf
 | Local environment | `infra/compose.yaml`, root `Makefile` | new services and `fga-up` | `up`, `db-up`, `down`, Terraform targets | run `make up`, `db-up` |
 | `users`, `tenants` | migration `00009` | two indexes | query results | index, up/down and seed tests |
 | All access tables | `fga-load` reads | read only | rows unchanged | seeded counts in the live test |
-| Docs | `CLAUDE.md`, `docs/ARCHITECTURE.md` section 12, `api/ARCHITECTURE.md`, `db-schema.md`, `permissions-list.md`, `decisions.md` | describe what exists | - | review |
+| Docs | `CLAUDE.md`, `docs/ARCHITECTURE.md` sections 5 and 12, `api/ARCHITECTURE.md`, `db-schema.md`, `permissions-list.md`, `decisions.md` | describe what exists | - | review |
 
 ## 5. Risk
 - Merge safety: additive. New commands and indexes; the running server is unchanged.

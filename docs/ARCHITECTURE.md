@@ -128,7 +128,7 @@ There is no queue and no retry job. The accepted risk: OpenFGA can keep a change
 
 - For a new item the tuples point to nothing. For a revoke the result is less access.
 - Extra access can remain after a move, a new member or role assignment, a granted `tenant_admin` or `platform_admin`, or a permission added to a custom role, which Postgres never records at all. A reactivated tenant is still refused by the status read in section 4.
-- Nothing repairs it automatically. OpenFGA by default also rejects a write that adds an existing tuple or deletes a missing one, and one such tuple rejects the whole call. `api` must use the `Write` options that skip them tuple by tuple (`on_duplicate`, `on_missing`; not yet tested on a server), or read first and send only the difference. A rejected call is never treated as success.
+- Nothing repairs it automatically. OpenFGA by default also rejects a write that adds an existing tuple or deletes a missing one, and one such tuple rejects the whole call. `api` must use the `Write` options that skip them tuple by tuple (`on_duplicate`, `on_missing`; tried against OpenFGA v1.23.1), or read first and send only the difference. A rejected call is never treated as success.
 
 **Filtering lists and search (P10).** OpenFGA `ListObjects` returns a bounded result (by count or deadline, depending on server settings), so it is not used to build search filters. Instead:
 

@@ -12,7 +12,7 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 - **Reason:** the seed data, and an emptied OpenFGA store, need the tuples Postgres implies.
 - **Rejected:** also removing extra tuples (the user's choice: enough for a local demo).
 - **Accepted cost:** a stray tuple left by a failed commit stays until someone repeats or reverses the action.
-- **Where:** `cmd/fga-load` of `api` (not built yet), `docs/permissions-list.md`.
+- **Where:** `cmd/fga-load` of `api`, `docs/permissions-list.md`.
 
 ## The web app keeps the login token in `sessionStorage`
 - **Reason:** it survives a reload, and the token lasts at most 1 hour.

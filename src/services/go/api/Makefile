@@ -6,6 +6,7 @@
 MOCK_SOURCES := \
 	domain/gateway/greeting_provider.go \
 	domain/gateway/unit_of_work.go \
+	domain/gateway/access_writer.go \
 	usecase/greeter.go \
 	usecase/helper/authorizer.go \
 	handler/grpc/helper/validator_helper.go
@@ -21,7 +22,7 @@ MIGRATE := $(GOOSE) -dir migrations postgres '$(DB_URL)'
 FGA_URL := http://127.0.0.1:8081
 FGA_KEY := local-fga-key
 
-.PHONY: mock mock-check test db-up migrate-up migrate-down migrate-status migrate-create seed db-test fga-up fga-setup live-test
+.PHONY: mock mock-check test db-up migrate-up migrate-down migrate-status migrate-create seed db-test fga-up fga-setup fga-load live-test
 
 ## mock: regenerate every gomock mock (never edit them by hand)
 mock:
@@ -81,6 +82,11 @@ fga-up:
 ## fga-setup: create the OpenFGA store, write the model and write .env.local (safe to repeat)
 fga-setup: fga-up
 	@DATABASE_URL='$(DB_URL)' FGA_API_URL='$(FGA_URL)' FGA_API_TOKEN='$(FGA_KEY)' go run ./cmd/fga-setup
+
+## fga-load: add to OpenFGA the tuples the database implies (safe to repeat; after fga-setup)
+fga-load: db-up fga-up
+	@test -f .env.local || { echo "no .env.local: run make fga-setup first"; exit 1; }
+	@set -a; . ./.env.local; set +a; go run ./cmd/fga-load
 
 ## live-test: every test, against the local Postgres and OpenFGA, in throwaway databases and stores
 live-test: db-up fga-up
