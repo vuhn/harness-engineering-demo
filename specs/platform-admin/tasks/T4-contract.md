@@ -1,7 +1,7 @@
 # Task T4: Feature: tenant list
 
 Feature: platform-admin | Plan row: T4 (steps T4.1-T4.8) | Deployables: api, gateway, admin, proto | Endpoint: `TenantService.ListTenants`, `GetTenant`; `/v1/platform/...`; tenant list page; removal of `SayHello` | Est: 27 h
-Status: reviewed (task and authz review Accept in round 2, 2026-12-14); the browser check is left to the user. Approved (user, 2026-12-14) with the greeting removal (after the sign-in checks) and a local commit per step
+Status: done (PR #17). Task and authz review Accept in round 2 (2026-12-14); marked done by the user. Approved (user, 2026-12-14) with the greeting removal (after the sign-in checks) and a local commit per step
 Parent docs read: requirements AC1-AC4, AC6, AC9, AC16, AC17; system-design "Home page", "Admin and tenant separation", "Authorization", "API contract", "Removing GreetingService"; db-design Q2-Q5; plan T4, "DB design coverage", "Test plan"
 
 ## 1. Task
@@ -126,4 +126,4 @@ Defaults chosen here, to confirm at approval:
 - The sentence "Nothing here is implemented yet" in `permissions-list.md` now says what code implements (authz review; no key or rule changed).
 
 ## Blockers / Next step
-No blockers. Left: the browser check (`admin` sees three tenants, `alice` sees "not allowed"), then push and open the PR. Open nit from the review: the tenants page loses keyboard focus after "Next page". Added after the reviews (tests, not re-reviewed): health still serves, the loading spinner, the "first 50" link; a loading text that never rendered was removed from `TenantList.tsx`.
+No blockers. Open nit from the review: the tenants page loses keyboard focus after "Next page". Added after the reviews (tests, not re-reviewed): health still serves, the loading spinner, the "first 50" link; a loading text that never rendered was removed from `TenantList.tsx`.
