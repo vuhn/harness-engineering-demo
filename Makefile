@@ -10,7 +10,7 @@ COMPOSE := docker compose -f infra/compose.yaml
 BACKUP := .agents/skills/terraform/scripts/backup-state.sh
 
 .DEFAULT_GOAL := help
-.PHONY: help up down db-up tf-fmt tf-check tf-init tf-plan tf-apply tf-destroy tf-output tf-restore tf-root tf-local
+.PHONY: help up down db-up fga-up tf-fmt tf-check tf-init tf-plan tf-apply tf-destroy tf-output tf-restore tf-root tf-local
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -18,11 +18,14 @@ help: ## List the targets
 up: ## Start the local AWS emulator (Floci)
 	$(COMPOSE) up -d --wait floci
 
-down: ## Stop the emulator and Postgres; their data is kept
+down: ## Stop the emulator, Postgres and OpenFGA; their data is kept
 	$(COMPOSE) down
 
 db-up: ## Start the local Postgres on 127.0.0.1:5433 (migrations: src/services/go/api)
 	$(COMPOSE) up -d --wait postgres
+
+fga-up: ## Start OpenFGA on 127.0.0.1:8081, with its database in the local Postgres
+	$(COMPOSE) up -d --wait openfga
 
 tf-fmt: ## Format all Terraform files
 	terraform fmt -recursive infra/terraform

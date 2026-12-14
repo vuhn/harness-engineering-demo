@@ -23,7 +23,8 @@ scripts/check.sh                 # project check: buf lint/breaking, proto gener
 (cd src/services/go/gateway && go run ./cmd/gateway)   # REST on 127.0.0.1:8080, calls the api service
 (cd src/services/frontend/admin && npm ci && npm run dev)   # admin web app on http://localhost:3000
 make -C src/services/go/api mock # generate gomock mocks into <interface folder>/mocks (mock-check fails on drift)
-make                             # list the targets for the local emulator, Postgres and Terraform
+make                             # list the targets for the local emulator, Postgres, OpenFGA and Terraform
+make fga-up                      # start OpenFGA on 127.0.0.1:8081, keeping its database in the local Postgres
 make -C src/services/go/api migrate-up       # start Postgres (pgvector) on 127.0.0.1:5433 and apply migrations; also migrate-down, migrate-status, seed
 make -C src/services/go/api migrate-create name=<name>      # new migration (goose); committed ones are never edited
 make -C src/services/go/api db-test          # database integration tests (skipped by the project check)

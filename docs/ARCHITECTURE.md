@@ -470,7 +470,7 @@ Events carry IDs only, never content. Permission changes do **not** go through S
 | LLM and embeddings | Ollama | Not decided |
 | Services | gateway, api, agent (server and worker) | Compute not decided |
 
-**Local AWS resources.** `infra/compose.yaml` runs Floci, and `infra/terraform/services/shared/envs/local` creates the resources in it. It also runs Postgres on `127.0.0.1:5433`. OpenFGA and Ollama are not in the compose file yet.
+**Local AWS resources.** `infra/compose.yaml` runs Floci, and `infra/terraform/services/shared/envs/local` creates the resources in it. It also runs Postgres on `127.0.0.1:5433`, and OpenFGA on `127.0.0.1:8081` (preshared key, no playground) with its own `openfga` database in that Postgres (`make fga-up`). Ollama is not in the compose file yet.
 
 | Resource | Name |
 | --- | --- |
