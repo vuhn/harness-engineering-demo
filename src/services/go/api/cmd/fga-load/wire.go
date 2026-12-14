@@ -3,8 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"log/slog"
-	"os"
 
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres"
@@ -53,7 +51,6 @@ func run(ctx context.Context, cfg config) (*output.AccessLoader, error) {
 	if err != nil {
 		return nil, err
 	}
-	loader := service.NewAccessLoaderService(postgres.NewUnitOfWork(pool), openfga.NewAccessWriter(client), cfg.pageSize,
-		slog.New(slog.NewJSONHandler(os.Stderr, nil)))
+	loader := service.NewAccessLoaderService(postgres.NewUnitOfWork(pool), openfga.NewAccessWriter(client), cfg.pageSize)
 	return loader.LoadAccess(ctx, input.AccessLoader{})
 }

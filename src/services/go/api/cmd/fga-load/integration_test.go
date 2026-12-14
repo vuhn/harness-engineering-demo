@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"os"
 	"testing"
 	"time"
@@ -185,7 +184,7 @@ func TestIntegrationLoadAfterAFailedWrite(t *testing.T) {
 		failing.EXPECT().Apply(gomock.Any(), gomock.Any()).DoAndReturn(real.Apply),
 		failing.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(apperror.ErrUnavailable),
 	)
-	loader := service.NewAccessLoaderService(postgres.NewUnitOfWork(s.db), failing, s.cfg.pageSize, slog.New(slog.DiscardHandler))
+	loader := service.NewAccessLoaderService(postgres.NewUnitOfWork(s.db), failing, s.cfg.pageSize)
 	if _, err := loader.LoadAccess(ctx, input.AccessLoader{}); !errors.Is(err, apperror.ErrUnavailable) {
 		t.Fatalf("error = %v, want unavailable", err)
 	}

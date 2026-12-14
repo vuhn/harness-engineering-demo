@@ -1,4 +1,4 @@
-package helper_test
+package interceptor_test
 
 import (
 	"bytes"
@@ -13,7 +13,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/vuhn/harness-engineering-demo/api/handler/grpc/helper"
+	"github.com/vuhn/harness-engineering-demo/api/handler/interceptor"
 	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 )
 
@@ -33,7 +33,11 @@ func TestErrorInterceptor(t *testing.T) {
 		"no error": {method: method, wantCode: codes.OK},
 		"app error": {
 			method: method, err: apperror.ErrUnavailable.WithCause(errors.New("dial 10.0.0.1")),
-			wantCode: codes.Unavailable, wantMsg: "unavailable",
+			wantCode: codes.Unavailable, wantMsg: "unavailable", wantLogged: true,
+		},
+		"app error with a cause is logged": {
+			method: method, err: fmt.Errorf("load: %w", apperror.ErrInternal.WithCause(errors.New("boom"))),
+			wantCode: codes.Internal, wantMsg: "internal error", wantLogged: true,
 		},
 		"wrapped app error drops the wrapper's text": {
 			method: method, err: fmt.Errorf("token x: %w", apperror.ErrInvalidCredentials),
@@ -63,9 +67,9 @@ func TestErrorInterceptor(t *testing.T) {
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			var logs bytes.Buffer
-			interceptor := helper.ErrorInterceptor(slog.New(slog.NewTextHandler(&logs, nil)))
+			intercept := interceptor.ErrorInterceptor(slog.New(slog.NewTextHandler(&logs, nil)))
 
-			_, err := interceptor(context.Background(), nil, &grpc.UnaryServerInfo{FullMethod: tc.method},
+			_, err := intercept(context.Background(), nil, &grpc.UnaryServerInfo{FullMethod: tc.method},
 				func(context.Context, any) (any, error) { return nil, tc.err })
 
 			st := status.Convert(err)

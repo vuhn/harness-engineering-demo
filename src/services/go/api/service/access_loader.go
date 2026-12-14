@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"log/slog"
 
 	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
@@ -19,14 +18,13 @@ type AccessLoaderService struct {
 	work     gateway.UnitOfWork
 	writer   gateway.AccessWriter
 	pageSize int
-	log      *slog.Logger
 }
 
 var _ usecase.AccessLoader = (*AccessLoaderService)(nil)
 
 // NewAccessLoaderService returns a loader that reads pageSize records at a time.
-func NewAccessLoaderService(work gateway.UnitOfWork, writer gateway.AccessWriter, pageSize int, log *slog.Logger) *AccessLoaderService {
-	return &AccessLoaderService{work: work, writer: writer, pageSize: pageSize, log: log}
+func NewAccessLoaderService(work gateway.UnitOfWork, writer gateway.AccessWriter, pageSize int) *AccessLoaderService {
+	return &AccessLoaderService{work: work, writer: writer, pageSize: pageSize}
 }
 
 // LoadAccess holds the access lock alone from the first read to the last write,
@@ -45,7 +43,6 @@ func (s *AccessLoaderService) LoadAccess(ctx context.Context, _ input.AccessLoad
 		return nil
 	})
 	if err != nil {
-		s.log.ErrorContext(ctx, "load access", "error", err)
 		return nil, fmt.Errorf("load access: %w", apperror.ErrUnavailable.WithCause(err))
 	}
 	return &out, nil
