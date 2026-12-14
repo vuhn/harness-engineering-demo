@@ -6,6 +6,8 @@ requires-python = ">=3.11"
 dependencies = [
   "grpcio>=1.76,<2",
   "protobuf>=6.31,<7",
+  # google.api annotations, imported by the generated stubs.
+  "googleapis-common-protos>=1.70,<2",
 ]
 
 [dependency-groups]

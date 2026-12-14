@@ -2,6 +2,12 @@
 
 Why the repo is shaped this way. One entry per decision; add new ones at the top.
 
+## The gateway is an edge proxy without business layers
+- **Reason:** it holds no business rules and decides no access, and `grpc-gateway` generates the decode, call and encode code.
+- **Rejected:** hand-written handlers through `usecase`, `service`, `domain/gateway` and `infrastructure`, which would only pass calls through.
+- **Accepted cost:** REST shapes follow the proto messages; the stubs module, and so `api`, depends on `grpc-gateway`.
+- **Where:** `docs/harness/layer-structure.md` "Edge proxy services", `src/services/go/gateway/`.
+
 ## Knowledge Hub has no teams; tenants define custom roles
 - **Reason:** the user chose it. Each member holds one role, `tenant_admin`, `member` or a custom one. A custom role grants only tenant-wide view or edit of content, never a management permission.
 - **Rejected:** teams; built-in roles only.

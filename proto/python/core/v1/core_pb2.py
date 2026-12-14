@@ -22,9 +22,10 @@ _runtime_version.ValidateProtobufRuntimeVersion(
 _sym_db = _symbol_database.Default()
 
 
+from google.api import annotations_pb2 as google_dot_api_dot_annotations__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x12\x63ore/v1/core.proto\x12\x10vuhn.demo.api.v1\"\x1f\n\x0fSayHelloRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\"#\n\x10SayHelloResponse\x12\x0f\n\x07message\x18\x01 \x01(\t2d\n\x0fGreetingService\x12Q\n\x08SayHello\x12!.vuhn.demo.api.v1.SayHelloRequest\x1a\".vuhn.demo.api.v1.SayHelloResponseBAZ?github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x12\x63ore/v1/core.proto\x12\x10vuhn.demo.api.v1\x1a\x1cgoogle/api/annotations.proto\"\x1f\n\x0fSayHelloRequest\x12\x0c\n\x04name\x18\x01 \x01(\t\"#\n\x10SayHelloResponse\x12\x0f\n\x07message\x18\x01 \x01(\t2z\n\x0fGreetingService\x12g\n\x08SayHello\x12!.vuhn.demo.api.v1.SayHelloRequest\x1a\".vuhn.demo.api.v1.SayHelloResponse\"\x14\x82\xd3\xe4\x93\x02\x0e\x12\x0c/v1/greetingBAZ?github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,10 +33,12 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'core.v1.core_pb2', _globals
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'Z?github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1'
-  _globals['_SAYHELLOREQUEST']._serialized_start=40
-  _globals['_SAYHELLOREQUEST']._serialized_end=71
-  _globals['_SAYHELLORESPONSE']._serialized_start=73
-  _globals['_SAYHELLORESPONSE']._serialized_end=108
-  _globals['_GREETINGSERVICE']._serialized_start=110
-  _globals['_GREETINGSERVICE']._serialized_end=210
+  _globals['_GREETINGSERVICE'].methods_by_name['SayHello']._loaded_options = None
+  _globals['_GREETINGSERVICE'].methods_by_name['SayHello']._serialized_options = b'\202\323\344\223\002\016\022\014/v1/greeting'
+  _globals['_SAYHELLOREQUEST']._serialized_start=70
+  _globals['_SAYHELLOREQUEST']._serialized_end=101
+  _globals['_SAYHELLORESPONSE']._serialized_start=103
+  _globals['_SAYHELLORESPONSE']._serialized_end=138
+  _globals['_GREETINGSERVICE']._serialized_start=140
+  _globals['_GREETINGSERVICE']._serialized_end=262
 # @@protoc_insertion_point(module_scope)

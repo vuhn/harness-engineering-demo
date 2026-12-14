@@ -4,6 +4,9 @@ modules:
     excludes:
       - go
       - python
+deps:
+  # google/api/annotations.proto, for the REST routes the gateway serves. Pinned in buf.lock.
+  - buf.build/googleapis/googleapis
 lint:
   use:
     - STANDARD
