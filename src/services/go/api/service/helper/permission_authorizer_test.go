@@ -24,7 +24,6 @@ func TestPermissionAuthorizer(t *testing.T) {
 		wantID  string
 		wantErr error
 	}
-	platform := model.Object{Type: model.ObjectPlatform, ID: model.PlatformID}
 	const key = model.PermissionPlatformTenantList
 	boom := errors.New("boom")
 	active := &model.User{ID: "u1", Status: model.UserActive}
@@ -34,7 +33,7 @@ func TestPermissionAuthorizer(t *testing.T) {
 			gomock.InOrder(
 				m.tokens.EXPECT().VerifyToken(gomock.Any(), "tok").Return("u1", nil),
 				m.users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(active, nil),
-				m.access.EXPECT().Check(gomock.Any(), "u1", key, platform).Return(true, nil),
+				m.access.EXPECT().Check(gomock.Any(), "u1", key, model.Platform).Return(true, nil),
 			)
 		}},
 		"refused token reads nothing": {wantErr: apperror.ErrUnauthenticated, setup: func(m authorizeMocks) {
@@ -58,12 +57,12 @@ func TestPermissionAuthorizer(t *testing.T) {
 		"not allowed": {wantErr: apperror.ErrPermissionDenied, setup: func(m authorizeMocks) {
 			m.tokens.EXPECT().VerifyToken(gomock.Any(), "tok").Return("u1", nil)
 			m.users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(active, nil)
-			m.access.EXPECT().Check(gomock.Any(), "u1", key, platform).Return(false, nil)
+			m.access.EXPECT().Check(gomock.Any(), "u1", key, model.Platform).Return(false, nil)
 		}},
 		"check fails closed, even with a yes": {wantErr: apperror.ErrUnavailable, setup: func(m authorizeMocks) {
 			m.tokens.EXPECT().VerifyToken(gomock.Any(), "tok").Return("u1", nil)
 			m.users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(active, nil)
-			m.access.EXPECT().Check(gomock.Any(), "u1", key, platform).Return(true, boom)
+			m.access.EXPECT().Check(gomock.Any(), "u1", key, model.Platform).Return(true, boom)
 		}},
 	}
 
@@ -78,7 +77,7 @@ func TestPermissionAuthorizer(t *testing.T) {
 			tc.setup(m)
 
 			id, err := helper.NewPermissionAuthorizer(m.tokens, m.users, m.access).
-				Authorize(context.Background(), "tok", key, platform)
+				Authorize(context.Background(), "tok", key, model.Platform)
 
 			if id != tc.wantID || !errors.Is(err, tc.wantErr) {
 				t.Errorf("Authorize = %q, %v, want %q, %v", id, err, tc.wantID, tc.wantErr)

@@ -19,8 +19,6 @@ import (
 	helpermocks "github.com/vuhn/harness-engineering-demo/api/usecase/helper/mocks"
 )
 
-var platform = model.Object{Type: model.ObjectPlatform, ID: model.PlatformID}
-
 func TestListTenants(t *testing.T) {
 	type listMocks struct {
 		auth    *helpermocks.MockAuthorizer
@@ -47,16 +45,16 @@ func TestListTenants(t *testing.T) {
 	tests := map[string]listCase{
 		"denied reads nothing, not even the token of the page": {in: input.TenantLister{Token: "t", PageToken: "%"},
 			wantErr: apperror.ErrPermissionDenied, setup: func(m listMocks) {
-				m.auth.EXPECT().Authorize(gomock.Any(), "t", key, platform).Return("", apperror.ErrPermissionDenied)
+				m.auth.EXPECT().Authorize(gomock.Any(), "t", key, model.Platform).Return("", apperror.ErrPermissionDenied)
 			}},
 		"a page token it did not make": {in: input.TenantLister{Token: "t", PageToken: "%"},
 			wantErr: apperror.ErrInvalidInput, setup: func(m listMocks) {
-				m.auth.EXPECT().Authorize(gomock.Any(), "t", key, platform).Return("u", nil)
+				m.auth.EXPECT().Authorize(gomock.Any(), "t", key, model.Platform).Return("u", nil)
 			}},
 		"one page of 50 by default, a member-less tenant counts 0": {in: input.TenantLister{Token: "t"},
 			want: &output.TenantLister{Tenants: []output.Tenant{outAcme, outGlobex}}, setup: func(m listMocks) {
 				gomock.InOrder(
-					m.auth.EXPECT().Authorize(gomock.Any(), "t", key, platform).Return("u", nil),
+					m.auth.EXPECT().Authorize(gomock.Any(), "t", key, model.Platform).Return("u", nil),
 					m.tenants.EXPECT().ListTenants(gomock.Any(), model.ListTenantsParams{Limit: 51}).Return([]model.Tenant{acme, globex}, nil),
 					m.tenants.EXPECT().CountMembers(gomock.Any(), []string{id1, id2}).
 						Return(map[string]model.MemberCounts{id1: {Admins: 1, Members: 2}}, nil),
@@ -66,22 +64,22 @@ func TestListTenants(t *testing.T) {
 			in:   input.TenantLister{Token: "t", PageSize: 1, Status: "active", PageToken: helper.EncodePageToken("Aaa", id2)},
 			want: &output.TenantLister{Tenants: []output.Tenant{outAcme}, NextPageToken: helper.EncodePageToken("Acme", id1)},
 			setup: func(m listMocks) {
-				m.auth.EXPECT().Authorize(gomock.Any(), "t", key, platform).Return("u", nil)
+				m.auth.EXPECT().Authorize(gomock.Any(), "t", key, model.Platform).Return("u", nil)
 				m.tenants.EXPECT().ListTenants(gomock.Any(), model.ListTenantsParams{Status: model.TenantActive,
 					After: model.TenantCursor{Name: "Aaa", ID: id2}, Limit: 2}).Return([]model.Tenant{acme, globex}, nil)
 				m.tenants.EXPECT().CountMembers(gomock.Any(), []string{id1}).
 					Return(map[string]model.MemberCounts{id1: {Admins: 1, Members: 2}}, nil)
 			}},
 		"no tenant, no count": {in: input.TenantLister{Token: "t"}, want: &output.TenantLister{}, setup: func(m listMocks) {
-			m.auth.EXPECT().Authorize(gomock.Any(), "t", key, platform).Return("u", nil)
+			m.auth.EXPECT().Authorize(gomock.Any(), "t", key, model.Platform).Return("u", nil)
 			m.tenants.EXPECT().ListTenants(gomock.Any(), model.ListTenantsParams{Limit: 51}).Return(nil, nil)
 		}},
 		"list fails": {in: input.TenantLister{Token: "t"}, wantErr: apperror.ErrUnavailable, setup: func(m listMocks) {
-			m.auth.EXPECT().Authorize(gomock.Any(), "t", key, platform).Return("u", nil)
+			m.auth.EXPECT().Authorize(gomock.Any(), "t", key, model.Platform).Return("u", nil)
 			m.tenants.EXPECT().ListTenants(gomock.Any(), model.ListTenantsParams{Limit: 51}).Return(nil, boom)
 		}},
 		"count fails": {in: input.TenantLister{Token: "t"}, wantErr: apperror.ErrUnavailable, setup: func(m listMocks) {
-			m.auth.EXPECT().Authorize(gomock.Any(), "t", key, platform).Return("u", nil)
+			m.auth.EXPECT().Authorize(gomock.Any(), "t", key, model.Platform).Return("u", nil)
 			m.tenants.EXPECT().ListTenants(gomock.Any(), model.ListTenantsParams{Limit: 51}).Return([]model.Tenant{acme}, nil)
 			m.tenants.EXPECT().CountMembers(gomock.Any(), []string{id1}).Return(nil, boom)
 		}},

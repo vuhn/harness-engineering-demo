@@ -32,18 +32,18 @@ func TestGetTenant(t *testing.T) {
 	acme := &model.Tenant{ID: "t1", Name: "Acme", Status: model.TenantActive}
 	counts := map[string]model.MemberCounts{"t1": {Admins: 1, Members: 2}}
 	allow := func(m viewMocks) {
-		m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, platform).Return("u", nil)
+		m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.Platform).Return("u", nil)
 	}
 
 	tests := map[string]viewCase{
 		"denied reads nothing": {wantErr: apperror.ErrPermissionDenied, setup: func(m viewMocks) {
-			m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, platform).Return("", apperror.ErrPermissionDenied)
+			m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.Platform).Return("", apperror.ErrPermissionDenied)
 		}},
 		"ok": {want: &output.TenantViewer{AssistantEnabled: true, Tenant: output.Tenant{
 			ID: "t1", Name: "Acme", Status: "active", TenantAdminCount: 1, MemberCount: 2}},
 			setup: func(m viewMocks) {
 				gomock.InOrder(
-					m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, platform).Return("u", nil),
+					m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.Platform).Return("u", nil),
 					m.tenants.EXPECT().FindTenant(gomock.Any(), "t1").Return(acme, nil),
 					m.tenants.EXPECT().CountMembers(gomock.Any(), []string{"t1"}).Return(counts, nil),
 					m.tenants.EXPECT().AssistantEnabled(gomock.Any(), "t1").Return(true, nil),

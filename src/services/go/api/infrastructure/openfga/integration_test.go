@@ -144,12 +144,11 @@ func TestIntegrationAccessChecker(t *testing.T) {
 	}
 	ctx := context.Background()
 	writer, checker := openfga.NewAccessWriter(c), openfga.NewAccessChecker(c)
-	platform := model.Object{Type: model.ObjectPlatform, ID: model.PlatformID}
-	admin := model.AccessTuple{UserID: "admin", Relation: model.RelationPlatformAdmin, Object: platform}
+	admin := model.AccessTuple{UserID: "admin", Relation: model.RelationPlatformAdmin, Object: model.Platform}
 	check := func(user string, want bool) {
 		t.Helper()
 		for _, key := range []model.Permission{model.PermissionPlatformTenantList, model.PermissionPlatformTenantView} {
-			got, err := checker.Check(ctx, user, key, platform)
+			got, err := checker.Check(ctx, user, key, model.Platform)
 			if err != nil || got != want {
 				t.Errorf("Check(%s, %s) = %v, %v, want %v", user, key, got, err, want)
 			}

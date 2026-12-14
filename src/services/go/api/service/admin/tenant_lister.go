@@ -18,7 +18,6 @@ import (
 const defaultPageSize = 50
 
 // platform is what every platform permission is checked on.
-var platform = model.Object{Type: model.ObjectPlatform, ID: model.PlatformID}
 
 // TenantListerService implements admin.TenantLister.
 type TenantListerService struct {
@@ -35,7 +34,7 @@ func NewTenantListerService(authorizer usecasehelper.Authorizer, tenants gateway
 
 // ListTenants implements admin.TenantLister.
 func (s *TenantListerService) ListTenants(ctx context.Context, in input.TenantLister) (*output.TenantLister, error) {
-	if _, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformTenantList, platform); err != nil {
+	if _, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformTenantList, model.Platform); err != nil {
 		return nil, fmt.Errorf("list tenants: %w", err)
 	}
 	name, id, err := helper.DecodePageToken(in.PageToken)

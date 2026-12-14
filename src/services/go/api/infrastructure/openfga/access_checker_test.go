@@ -57,7 +57,7 @@ func TestAccessCheckerRequest(t *testing.T) {
 			}
 
 			allowed, err := openfga.NewAccessChecker(client).Check(context.Background(), tc.userID,
-				model.PermissionPlatformTenantList, model.Object{Type: model.ObjectPlatform, ID: model.PlatformID})
+				model.PermissionPlatformTenantList, model.Platform)
 
 			if allowed != tc.wantAllowed || (err != nil) != tc.wantErr || calls != tc.wantCalls {
 				t.Fatalf("Check = %v, %v after %d calls", allowed, err, calls)
@@ -87,7 +87,7 @@ func TestAccessCheckerDeadline(t *testing.T) {
 
 	go func() {
 		_, err := openfga.NewAccessChecker(client).Check(context.Background(), "u1",
-			model.PermissionPlatformTenantList, model.Object{Type: model.ObjectPlatform, ID: model.PlatformID})
+			model.PermissionPlatformTenantList, model.Platform)
 		result <- err
 	}()
 
