@@ -19,8 +19,12 @@ body {
   margin-bottom: 4px;
 }
 
-.page-summary.ant-typography {
-  font-size: 20px;
+.list-filter {
+  margin-bottom: 16px;
+}
+
+.list-pager {
+  margin-top: 16px;
 }
 
 .admin-topbar {

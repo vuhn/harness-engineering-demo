@@ -1,0 +1,82 @@
+import { Alert, Button, Table, Tag, type TableColumnsType } from 'antd'
+import { useEffect, useState, type ReactNode } from 'react'
+import { ApiError } from '../api/client'
+import { listTenants, type Tenant, type TenantPage } from '../api/tenants'
+
+const columns: TableColumnsType<Tenant> = [
+  { title: 'Tenant', dataIndex: 'name' },
+  {
+    title: 'Status',
+    dataIndex: 'status',
+    render: (status: Tenant['status']) =>
+      status === 'active' ? <Tag color="green">Active</Tag> : <Tag color="orange">Suspended</Tag>,
+  },
+  { title: 'Tenant admins', dataIndex: 'tenant_admin_count', align: 'right' },
+  { title: 'Members', dataIndex: 'member_count', align: 'right' },
+]
+
+interface Answer {
+  /** The request this answers, so that a late answer is never shown for another. */
+  asked: string
+  page?: TenantPage
+  error?: unknown
+}
+
+const explain = (error: unknown) => {
+  if (!(error instanceof ApiError)) return 'Tenants could not be loaded.'
+  if (error.status === 403) return 'You are not allowed to see tenants.'
+  return error.message
+}
+
+interface Props {
+  status: '' | Tenant['status']
+  pageToken: string
+  /** Shown under the table, with the token of the next page ('' on the last). */
+  footer?: (nextPageToken: string) => ReactNode
+}
+
+/** One page of tenants from the API, in its loading, failed, empty or filled state. */
+export function TenantList({ status, pageToken, footer }: Props) {
+  const [attempt, setAttempt] = useState(0)
+  const [answer, setAnswer] = useState<Answer>()
+  const asked = `${status}|${pageToken}|${attempt}`
+
+  useEffect(() => {
+    let current = true
+    listTenants(status, pageToken).then(
+      (page) => current && setAnswer({ asked, page }),
+      (error: unknown) => current && setAnswer({ asked, error }),
+    )
+    return () => {
+      current = false
+    }
+  }, [status, pageToken, asked])
+
+  const loading = answer?.asked !== asked
+  if (!loading && answer.error !== undefined) {
+    const forbidden = answer.error instanceof ApiError && answer.error.status === 403
+    return (
+      <Alert
+        type={forbidden ? 'warning' : 'error'}
+        showIcon
+        title={explain(answer.error)}
+        action={!forbidden && <Button onClick={() => setAttempt(attempt + 1)}>Try again</Button>}
+      />
+    )
+  }
+  const page = loading ? undefined : answer.page
+  return (
+    <>
+      <Table
+        rowKey="id"
+        columns={columns}
+        dataSource={page?.tenants}
+        loading={loading}
+        locale={{ emptyText: loading ? 'Loading tenants' : 'No tenants.' }}
+        pagination={false}
+        scroll={{ x: true }}
+      />
+      {page && footer?.(page.next_page_token)}
+    </>
+  )
+}

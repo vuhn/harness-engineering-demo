@@ -4,6 +4,7 @@ import { useToken } from './api/session'
 import { AdminLayout } from './layout/AdminLayout'
 import { HomePage } from './pages/HomePage'
 import { SignInPage } from './pages/SignInPage'
+import { TenantsPage } from './pages/TenantsPage'
 import { theme } from './theme'
 
 export function App() {
@@ -15,6 +16,7 @@ export function App() {
         <Route path="/login" element={signedIn ? <Navigate to="/" replace /> : <SignInPage />} />
         <Route element={signedIn ? <AdminLayout /> : <Navigate to="/login" replace />}>
           <Route index element={<HomePage />} />
+          <Route path="tenants" element={<TenantsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
