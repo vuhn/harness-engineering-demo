@@ -126,4 +126,4 @@ Defaults chosen here, to confirm at approval:
 - The sentence "Nothing here is implemented yet" in `permissions-list.md` now says what code implements (authz review; no key or rule changed).
 
 ## Blockers / Next step
-No blockers. Left: the browser check (`admin` sees three tenants, `alice` sees "not allowed"), then push and open the PR. Open nits from the review: the loading state and the home page's "first 50" link are untested; the tenants page loses keyboard focus after "Next page".
+No blockers. Left: the browser check (`admin` sees three tenants, `alice` sees "not allowed"), then push and open the PR. Open nit from the review: the tenants page loses keyboard focus after "Next page". Added after the reviews (tests, not re-reviewed): health still serves, the loading spinner, the "first 50" link; a loading text that never rendered was removed from `TenantList.tsx`.
