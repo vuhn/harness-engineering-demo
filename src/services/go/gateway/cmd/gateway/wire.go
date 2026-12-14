@@ -43,6 +43,7 @@ func build(ctx context.Context, cfg config) (*http.Server, func() error, error) 
 		_ = api.Close()
 		return nil, nil, err
 	}
-	srv := &http.Server{Addr: cfg.addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second}
+	// ReadTimeout also bounds a slow body, which anyone may send to sign-in.
+	srv := &http.Server{Addr: cfg.addr, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second}
 	return srv, api.Close, nil
 }

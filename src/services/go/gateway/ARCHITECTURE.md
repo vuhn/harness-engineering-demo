@@ -6,7 +6,7 @@ A request runs `handler/http -> generated grpc-gateway handler (proto/go) -> api
 
 | Layer | Folder | Files |
 | --- | --- | --- |
-| handler | `handler/http` | `router.go` (routes, `/healthz`), `helper/error_helper.go` (generic 5xx), `helper/header_helper.go` (drops headers both ways), `helper/timeout_helper.go` (call deadline) |
+| handler | `handler/http` | `router.go` (routes, `/healthz`), `helper/error_helper.go` (generic 5xx), `helper/header_helper.go` (drops headers both ways), `helper/timeout_helper.go` (call deadline), `helper/body_helper.go` (1 MiB body limit) |
 | composition root | `cmd/gateway` | `wire.go` (the connection to `api`, the server), `main.go` (listener); `wire.go` also reads the environment |
 
 `architecture_test.go` fails on any other layer folder or an import of another service.
@@ -22,9 +22,9 @@ The gateway checks nothing; `api` does. **Not real protection yet:** `api` stamp
 ## Run
 
 ```bash
-cd src/services/go/api && go run ./cmd/api              # 127.0.0.1:50051
+make -C src/services/go/api run                         # 127.0.0.1:50051
 cd src/services/go/gateway && go run ./cmd/gateway      # 127.0.0.1:8080; GATEWAY_ADDR, API_TARGET
 curl 'http://127.0.0.1:8080/v1/greeting?name=Bo'        # {"message":"hello, Bo"}
 ```
 
-Not built yet: SSE, CORS, rate and body size limits, TLS.
+Request bodies are limited to 1 MiB and reading a request to 10 seconds; REST JSON uses the proto field names. Sign-in is rate limited by `api`. Not built yet: SSE, CORS, TLS.

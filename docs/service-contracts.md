@@ -10,7 +10,7 @@ Rules around the shared protobuf contracts in `proto/` (see `docs/harness/proto-
 | api (platform admin) | `proto/admin/v1/*.proto` (`TenantService`, `UserService`, `MembershipService`, `PlatformAdminService`) | `vuhn.demo.api.admin.v1` | same server | `gateway` |
 | gateway (Go, `src/services/go/gateway`) | none; serves the REST routes annotated in the protos | | HTTP 8080 on 127.0.0.1 (`GATEWAY_ADDR`); calls `API_TARGET` | clients |
 
-Only `GreetingService` is served today. `AuthService` and the admin services are contracts: nothing registers them yet, so `api` answers `UNIMPLEMENTED` and the gateway `404`.
+`GreetingService` and `AuthService` are served. The admin services are contracts: nothing registers them yet, so `api` answers `UNIMPLEMENTED` and the gateway `404`.
 
 The proto directories (`core`, `admin`) do not match their packages (`vuhn.demo.api.v1`, `vuhn.demo.api.admin.v1`); `PACKAGE_DIRECTORY_MATCH` is excepted in `proto/buf.yaml` (see `docs/harness/decisions.md`).
 
@@ -45,10 +45,10 @@ Routes are `google.api.http` annotations in the protos (googleapis pinned in `pr
 | Route | RPC |
 | --- | --- |
 | `GET /v1/greeting?name=` | `GreetingService.SayHello` |
-| `POST /v1/auth/login` | `AuthService.SignIn` (not served yet) |
+| `POST /v1/auth/login` | `AuthService.SignIn` |
 | `/v1/platform/...` | the admin services (not served yet); each route is annotated in `proto/admin/v1` |
 
-Success is `200`, also for a creation. REST JSON uses the proto field names (`access_token`, `tenant_id`); the gateway is set up for this with the first route that has such a field.
+Success is `200`, also for a creation. REST JSON uses the proto field names (`access_token`, `tenant_id`). A request body over 1 MiB is refused with `413` before `api` is called; reading a request is bounded to 10 seconds.
 
 The gateway maps a gRPC status to HTTP with `grpc-gateway`'s defaults (the HTTP column of the error model, and 504 for a deadline) and replaces the message of every 5xx with the HTTP status text. `GET /healthz` is the gateway's own liveness and does not call `api`.
 
@@ -57,10 +57,10 @@ The gateway maps a gRPC status to HTTP with `grpc-gateway`'s defaults (the HTTP 
 - Client deadline for every unary call: 5 seconds.
 - Maximum message size: the gRPC default (4 MiB).
 - Every server exposes `grpc.health.v1.Health`.
-- The gateway forwards only `Authorization`, plus the `x-forwarded-host` and `x-forwarded-for` that `grpc-gateway` adds; client `Grpc-Metadata-*` headers are dropped. `api` reads none of them yet. No gRPC response header or trailer of `api` reaches the HTTP client.
+- The gateway forwards only `Authorization`, plus the `x-forwarded-host` and `x-forwarded-for` that `grpc-gateway` adds; client `Grpc-Metadata-*` headers are dropped. `api` reads only the last entry of `x-forwarded-for`, the address the gateway saw, to count failed sign-ins (the connection's address when that entry is missing or not an IP address). No gRPC response header or trailer of `api` reaches the HTTP client.
 - The gateway's deadline for a call is 5 seconds.
-- No caller identity crosses yet. The caller identity is a fixed mock actor until authentication exists; the allow-list gives no real protection before then.
-- Once sign-in is built, the caller identity is the token of `AuthService.SignIn`, sent as `Authorization: Bearer <token>`. Every RPC of the admin services needs it and checks the permission key named in its comment.
+- The caller identity is the token of `AuthService.SignIn`, sent as `Authorization: Bearer <token>`. Every RPC of the admin services needs it and checks the permission key named in its comment; no RPC verifies it yet.
+- `SayHello` still uses a fixed mock actor; its allow-list gives no real protection.
 
 ## Rollout order
 
