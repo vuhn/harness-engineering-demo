@@ -1,7 +1,7 @@
 # Task T4: Feature: tenant list
 
 Feature: platform-admin | Plan row: T4 (steps T4.1-T4.8) | Deployables: api, gateway, admin, proto | Endpoint: `TenantService.ListTenants`, `GetTenant`; `/v1/platform/...`; tenant list page; removal of `SayHello` | Est: 27 h
-Status: approved (user, 2026-12-14), with the greeting removal (after the sign-in checks) and a local commit per step
+Status: reviewed (task and authz review Accept in round 2, 2026-12-14); the browser check is left to the user. Approved (user, 2026-12-14) with the greeting removal (after the sign-in checks) and a local commit per step
 Parent docs read: requirements AC1-AC4, AC6, AC9, AC16, AC17; system-design "Home page", "Admin and tenant separation", "Authorization", "API contract", "Removing GreetingService"; db-design Q2-Q5; plan T4, "DB design coverage", "Test plan"
 
 ## 1. Task
@@ -121,5 +121,9 @@ Defaults chosen here, to confirm at approval:
 - The home page shows the first 50 tenants only.
 - `make run` depends on `fga-up`.
 
+## Changed during implementation
+- S5 also refuses a `page_token` over 2048 characters with `400`; a token `api` makes stays under it.
+- The sentence "Nothing here is implemented yet" in `permissions-list.md` now says what code implements (authz review; no key or rule changed).
+
 ## Blockers / Next step
-None.
+No blockers. Left: the browser check (`admin` sees three tenants, `alice` sees "not allowed"), then push and open the PR. Open nits from the review: the loading state and the home page's "first 50" link are untested; the tenants page loses keyboard focus after "Next page".
