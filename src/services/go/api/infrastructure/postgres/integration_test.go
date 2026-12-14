@@ -182,6 +182,61 @@ func TestIntegrationUnitOfWork(t *testing.T) {
 	}
 }
 
+// A begin or a lock that fails is "unavailable", whichever lock it is.
+func TestIntegrationUnitOfWorkFailures(t *testing.T) {
+	uow, pool := newUnitOfWork(t)
+	closed, err := postgres.Open(context.Background(), pool.Config().ConnString())
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed.Close()
+	type failureCase struct {
+		uow     *postgres.UnitOfWork
+		held    model.Locks
+		locks   model.Locks
+		wantErr error
+	}
+	exclusive := model.Locks{Access: model.AccessLockExclusive}
+	admins := model.Locks{PlatformAdmins: true}
+	tests := map[string]failureCase{
+		"begin":           {uow: postgres.NewUnitOfWork(closed), wantErr: model.ErrUnavailable},
+		"access lock":     {uow: uow, held: exclusive, locks: exclusive, wantErr: model.ErrUnavailable},
+		"platform admins": {uow: uow, held: admins, locks: admins, wantErr: model.ErrUnavailable},
+		"tenant lock":     {uow: uow, locks: model.Locks{TenantID: "not-a-uuid"}, wantErr: model.ErrUnavailable},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			release := hold(t, uow, tc.held)
+			defer release()
+			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+			defer cancel()
+			if err := tc.uow.Do(ctx, tc.locks, nothing); !errors.Is(err, tc.wantErr) {
+				t.Errorf("error = %v, want %v", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+// The locks are free after a request is cancelled inside its unit of work. This
+// cannot tell a rollback from pgx closing the connection: either frees them.
+func TestIntegrationCancelledUnitOfWorkReleasesItsLocks(t *testing.T) {
+	uow, _ := newUnitOfWork(t)
+	exclusive := model.Locks{Access: model.AccessLockExclusive}
+	ctx, cancel := context.WithCancel(context.Background())
+	err := uow.Do(ctx, exclusive, func(ctx context.Context, _ gateway.Repositories) error {
+		cancel()
+		return ctx.Err()
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want cancelled", err)
+	}
+	next, stop := context.WithTimeout(context.Background(), 5*time.Second)
+	defer stop()
+	if err := uow.Do(next, exclusive, nothing); err != nil {
+		t.Errorf("the lock was kept: %v", err)
+	}
+}
+
 func TestIntegrationListAccessRecords(t *testing.T) {
 	uow, _ := newUnitOfWork(t)
 	type pageCase struct {

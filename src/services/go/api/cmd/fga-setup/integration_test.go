@@ -49,7 +49,10 @@ func TestIntegrationSetupTwice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"FGA_STORE_ID='" + first.storeID, "FGA_MODEL_ID='" + second.modelID, "AUTH_TOKEN_SECRET='" + secret + "'"} {
+	for _, want := range []string{
+		"DATABASE_URL='" + cfg.databaseURL + "'", "FGA_API_URL='" + cfg.fgaURL + "'", "FGA_API_TOKEN='" + cfg.fgaToken + "'",
+		"FGA_STORE_ID='" + first.storeID, "FGA_MODEL_ID='" + second.modelID, "AUTH_TOKEN_SECRET='" + secret + "'",
+	} {
 		if !strings.Contains(string(content), want) {
 			t.Errorf("env file has no %s", want)
 		}

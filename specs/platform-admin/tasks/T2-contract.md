@@ -101,7 +101,7 @@ Invariant map:
 | failures `WWriteFails`, `WCommitFails` | `TestIntegrationUnitOfWork` (the function's error rolls back; a failed commit is `ErrUnavailable`) |
 | two writers of one tenant serialize (not in the model) | `TestIntegrationTenantWritersSerialize` |
 
-Outside the model, accepted: an OpenFGA `Write` that times out, or a loader that dies mid-call, can still apply later.
+Outside the model, accepted: an OpenFGA `Write` that times out, or a loader that dies mid-call, can still apply later. Added at review: if the loader's database session drops while it is writing a batch, the lock is freed and the rest of that batch is still sent, so it could undo a revoke made meanwhile; look at this again when revoke is built (T9).
 
 ## 3. Access
 | Entry point / data access | Permission key (object) | Who may do it, conditions | Step that checks it | Denied-case test |

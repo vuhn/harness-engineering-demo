@@ -31,7 +31,8 @@ func NewAccessWriter(c *client.OpenFgaClient) *AccessWriter {
 }
 
 // Apply implements gateway.AccessWriter. A change of at most 100 tuples is one
-// Write, so it is applied whole or not at all.
+// Write, so it is applied whole or not at all. A larger one sends its deletes
+// first: stopping part way then leaves less access, not more.
 func (w *AccessWriter) Apply(ctx context.Context, change model.AccessChange) error {
 	writes := make([]client.ClientTupleKey, 0, len(change.Writes))
 	for _, t := range change.Writes {
@@ -51,10 +52,10 @@ func (w *AccessWriter) Apply(ctx context.Context, change model.AccessChange) err
 	}
 	for len(writes)+len(deletes) > 0 {
 		var request client.ClientWriteRequest
-		n := min(len(writes), maxTuplesPerWrite)
-		request.Writes, writes = writes[:n], writes[n:]
-		m := min(len(deletes), maxTuplesPerWrite-n)
-		request.Deletes, deletes = deletes[:m], deletes[m:]
+		n := min(len(deletes), maxTuplesPerWrite)
+		request.Deletes, deletes = deletes[:n], deletes[n:]
+		m := min(len(writes), maxTuplesPerWrite-n)
+		request.Writes, writes = writes[:m], writes[m:]
 		if err := w.write(ctx, request); err != nil {
 			return err
 		}

@@ -66,6 +66,20 @@ func TestAccessLoader(t *testing.T) {
 			},
 			want: output.AccessLoader{PlatformAdmins: 1, Tenants: 2, Memberships: 2, Tuples: 4},
 		},
+		"platform admins over two pages": {
+			setup: func(m loaderMocks) {
+				gomock.InOrder(
+					locked(m),
+					m.records.EXPECT().ListPlatformAdminIDs(gomock.Any(), "", 2).Return([]string{"u1", "u2"}, nil),
+					m.writer.EXPECT().Apply(gomock.Any(), writes(helper.PlatformAdminTuple("u1"), helper.PlatformAdminTuple("u2"))).Return(nil),
+					m.records.EXPECT().ListPlatformAdminIDs(gomock.Any(), "u2", 2).Return([]string{"u3"}, nil),
+					m.writer.EXPECT().Apply(gomock.Any(), writes(helper.PlatformAdminTuple("u3"))).Return(nil),
+					m.records.EXPECT().ListTenantAccess(gomock.Any(), "", 2).Return(nil, nil),
+					m.records.EXPECT().ListMemberships(gomock.Any(), model.MembershipKey{}, 2).Return(nil, nil),
+				)
+			},
+			want: output.AccessLoader{PlatformAdmins: 3, Tuples: 3},
+		},
 		"a failed read stops the load": {
 			setup: func(m loaderMocks) {
 				gomock.InOrder(

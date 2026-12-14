@@ -6,6 +6,7 @@ import (
 	"os"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	openfgav1 "github.com/openfga/api/proto/openfga/v1"
@@ -58,8 +59,14 @@ func TestModelHoldsTheListedKeys(t *testing.T) {
 			}
 			var got []string
 			for relation := range model.GetTypeDefinitions()[i].GetRelations() {
-				if regexp.MustCompile(`\.`).MatchString(relation) {
-					got = append(got, relation)
+				if !strings.Contains(relation, ".") {
+					continue
+				}
+				got = append(got, relation)
+				// a key is computed from roles and switches: no tuple can grant it
+				meta := model.GetTypeDefinitions()[i].GetMetadata().GetRelations()[relation]
+				if n := len(meta.GetDirectlyRelatedUserTypes()); n != 0 {
+					t.Errorf("%s can be granted directly", relation)
 				}
 			}
 			slices.Sort(got)

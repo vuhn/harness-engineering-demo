@@ -97,7 +97,7 @@ func writeEnvFile(path string, values [][2]string) (err error) {
 		fmt.Fprintf(&content, "%s='%s'\n", v[0], v[1])
 	}
 	// CreateTemp makes the file with mode 0600
-	temp, err := os.CreateTemp(filepath.Dir(path), ".env-*")
+	temp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+"-*")
 	if err != nil {
 		return fmt.Errorf("write env file: %w", err)
 	}

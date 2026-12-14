@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/openfga/go-sdk/client"
 
@@ -12,6 +13,28 @@ import (
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga/openfgatest"
 )
+
+func TestIntegrationTwoStoresOfOneName(t *testing.T) {
+	ctx := context.Background()
+	cfg := openfgatest.Server(t)
+	name := fmt.Sprintf("kh-test-%d", time.Now().UnixNano())
+	c, err := openfga.NewClient(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		created, err := c.CreateStore(ctx).Body(client.ClientCreateStoreRequest{Name: name}).Execute()
+		if err != nil {
+			t.Fatal(err)
+		}
+		store := cfg
+		store.StoreID = created.GetId()
+		openfgatest.DeleteStoreAfter(t, store)
+	}
+	if id, err := openfga.EnsureStore(ctx, cfg, name); err == nil {
+		t.Errorf("EnsureStore picked %s of two stores", id)
+	}
+}
 
 func TestIntegrationAccessWriter(t *testing.T) {
 	dsl, err := os.ReadFile("../../openfga/model.fga")

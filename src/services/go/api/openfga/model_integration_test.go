@@ -2,6 +2,7 @@ package openfga_test
 
 import (
 	"context"
+	"net/http"
 	"os"
 	"slices"
 	"testing"
@@ -96,18 +97,29 @@ func TestIntegrationModelChecks(t *testing.T) {
 
 func TestIntegrationRequestWithoutKeyIsRefused(t *testing.T) {
 	type keyCase struct {
-		token string
+		header     string
+		wantStatus int
 	}
 	tests := map[string]keyCase{
-		"no key":    {token: "-"},
-		"wrong key": {token: "not-the-key"},
+		"no key":    {wantStatus: http.StatusUnauthorized},
+		"wrong key": {header: "Bearer not-the-key", wantStatus: http.StatusUnauthorized},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			cfg := openfgatest.Server(t)
-			cfg.APIToken = tc.token
-			if _, err := openfga.EnsureStore(context.Background(), cfg, "kh-test-refused"); err == nil {
-				t.Error("the server accepted the request")
+			req, err := http.NewRequest(http.MethodGet, openfgatest.Server(t).APIURL+"/stores", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.header != "" {
+				req.Header.Set("Authorization", tc.header)
+			}
+			res, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = res.Body.Close()
+			if res.StatusCode != tc.wantStatus {
+				t.Errorf("status = %d, want %d", res.StatusCode, tc.wantStatus)
 			}
 		})
 	}

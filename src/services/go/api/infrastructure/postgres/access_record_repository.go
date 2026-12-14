@@ -21,7 +21,8 @@ var _ gateway.AccessRecordRepository = accessRecordRepository{}
 
 func (r accessRecordRepository) ListPlatformAdminIDs(ctx context.Context, afterUserID string, limit int) ([]string, error) {
 	rows, err := r.tx.Query(ctx,
-		"SELECT user_id::text FROM platform_admins WHERE user_id > $1 ORDER BY user_id LIMIT $2",
+		// qualified, or ORDER BY would take the text column of the output and lose the key order
+		"SELECT a.user_id::text FROM platform_admins a WHERE a.user_id > $1 ORDER BY a.user_id LIMIT $2",
 		idOrFirst(afterUserID), limit)
 	if err != nil {
 		return nil, unavailable("list platform admins", err)
@@ -42,7 +43,9 @@ func (r accessRecordRepository) ListTenantAccess(ctx context.Context, afterTenan
 	if err != nil {
 		return nil, unavailable("list tenants", err)
 	}
-	tenants, err := pgx.CollectRows(rows, pgx.RowToStructByPos[model.TenantAccess])
+	tenants, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (t model.TenantAccess, err error) {
+		return t, row.Scan(&t.TenantID, &t.Status, &t.AssistantOn)
+	})
 	if err != nil {
 		return nil, unavailable("list tenants", err)
 	}
@@ -51,13 +54,15 @@ func (r accessRecordRepository) ListTenantAccess(ctx context.Context, afterTenan
 
 func (r accessRecordRepository) ListMemberships(ctx context.Context, after model.MembershipKey, limit int) ([]model.Membership, error) {
 	rows, err := r.tx.Query(ctx,
-		`SELECT tenant_id::text, user_id::text, role FROM tenant_memberships
-		WHERE (tenant_id, user_id) > ($1, $2) ORDER BY tenant_id, user_id LIMIT $3`,
+		`SELECT m.tenant_id::text, m.user_id::text, m.role FROM tenant_memberships m
+		WHERE (m.tenant_id, m.user_id) > ($1, $2) ORDER BY m.tenant_id, m.user_id LIMIT $3`,
 		idOrFirst(after.TenantID), idOrFirst(after.UserID), limit)
 	if err != nil {
 		return nil, unavailable("list memberships", err)
 	}
-	memberships, err := pgx.CollectRows(rows, pgx.RowToStructByPos[model.Membership])
+	memberships, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (m model.Membership, err error) {
+		return m, row.Scan(&m.TenantID, &m.UserID, &m.Role)
+	})
 	if err != nil {
 		return nil, unavailable("list memberships", err)
 	}

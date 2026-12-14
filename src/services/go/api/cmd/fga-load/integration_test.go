@@ -85,8 +85,12 @@ func TestIntegrationLoad(t *testing.T) {
 	s.exec(t, "UPDATE tenants SET status = 'deleted', deleted_at = now() WHERE name = 'Initech'")
 	s.exec(t, "UPDATE tenant_features SET enabled = false WHERE tenant_id = (SELECT id FROM tenants WHERE name = 'Acme')")
 
-	// 1 admin; 1 active tenant, 2 switches on; 14 memberships
-	want := output.AccessLoader{PlatformAdmins: 1, Tenants: 3, Memberships: 14, Tuples: 18}
+	// more admins than a page holds; a deactivated one keeps the tuple
+	s.exec(t, "INSERT INTO platform_admins (user_id) SELECT id FROM users WHERE username IN ('bob', 'carol')")
+	s.exec(t, "UPDATE users SET status = 'deactivated' WHERE username IN ('admin', 'carol')")
+
+	// 3 admins; 1 active tenant, 2 switches on; 14 memberships
+	want := output.AccessLoader{PlatformAdmins: 3, Tenants: 3, Memberships: 14, Tuples: 20}
 	for range 2 {
 		got, err := run(context.Background(), s.cfg)
 		if err != nil {
@@ -97,6 +101,7 @@ func TestIntegrationLoad(t *testing.T) {
 		}
 	}
 
+	const carol = "00000001-0000-4000-8000-000000000004"
 	type checkCase struct {
 		user   string
 		key    string
@@ -104,7 +109,8 @@ func TestIntegrationLoad(t *testing.T) {
 		want   bool
 	}
 	tests := map[string]checkCase{
-		"the platform admin":                 {user: admin, key: "platform.tenant.create", object: "platform:main", want: true},
+		"a deactivated platform admin":       {user: admin, key: "platform.tenant.create", object: "platform:main", want: true},
+		"an admin on the second page":        {user: carol, key: "platform.tenant.create", object: "platform:main", want: true},
 		"a tenant admin on the platform":     {user: alice, key: "platform.tenant.create", object: "platform:main"},
 		"a tenant admin in their tenant":     {user: alice, key: "tenant.member.invite", object: acme, want: true},
 		"a custom role is a member":          {user: david, key: "tenant.profile.view", object: acme, want: true},

@@ -59,10 +59,13 @@ func (u *UnitOfWork) Do(ctx context.Context, locks model.Locks, fn func(context.
 func lock(ctx context.Context, tx pgx.Tx, locks model.Locks) error {
 	var err error
 	switch locks.Access {
+	case model.AccessLockNone:
 	case model.AccessLockShared:
 		_, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock_shared($1)", accessLockKey)
 	case model.AccessLockExclusive:
 		_, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", accessLockKey)
+	default:
+		return fmt.Errorf("unknown access lock %d", locks.Access)
 	}
 	if err != nil {
 		return unavailable("lock access", err)
