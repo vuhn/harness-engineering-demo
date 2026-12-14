@@ -109,7 +109,7 @@ func TestListTenantsEndToEnd(t *testing.T) {
 	token := issue(t)
 	check := func(m storeMocks, allowed bool, err error) {
 		m.users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(activeUser, nil)
-		m.access.EXPECT().Check(gomock.Any(), "u1", key, model.Platform).Return(allowed, err)
+		m.access.EXPECT().Check(gomock.Any(), "u1", key, model.PlatformObject).Return(allowed, err)
 	}
 	none := func(storeMocks) {}
 	tests := map[string]listCase{
@@ -215,7 +215,7 @@ func startAdminAPI(t *testing.T) adminAPI {
 		t.Fatal(err)
 	}
 	if err := openfga.NewAccessWriter(client).Apply(context.Background(), model.AccessChange{Writes: []model.AccessTuple{{
-		UserID: adminID, Relation: model.RelationPlatformAdmin, Object: model.Platform,
+		UserID: adminID, Relation: model.RelationPlatformAdmin, Object: model.PlatformObject,
 	}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -298,7 +298,7 @@ func TestGetTenantEndToEnd(t *testing.T) {
 	token := issue(t)
 	check := func(m storeMocks, allowed bool, err error) {
 		m.users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(activeUser, nil)
-		m.access.EXPECT().Check(gomock.Any(), "u1", key, model.Platform).Return(allowed, err)
+		m.access.EXPECT().Check(gomock.Any(), "u1", key, model.PlatformObject).Return(allowed, err)
 	}
 	none := func(storeMocks) {}
 	tests := map[string]viewCase{

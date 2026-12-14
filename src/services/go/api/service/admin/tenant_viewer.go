@@ -29,7 +29,7 @@ func NewTenantViewerService(authorizer usecasehelper.Authorizer, tenants gateway
 // GetTenant implements admin.TenantViewer. The permission is checked before the
 // tenant is looked up, so a refused caller learns nothing about it.
 func (s *TenantViewerService) GetTenant(ctx context.Context, in input.TenantViewer) (*output.TenantViewer, error) {
-	if _, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformTenantView, model.Platform); err != nil {
+	if _, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformTenantView, model.PlatformObject); err != nil {
 		return nil, fmt.Errorf("get tenant: %w", err)
 	}
 	tenant, err := s.tenants.FindTenant(ctx, in.TenantID)
