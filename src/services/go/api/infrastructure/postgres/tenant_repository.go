@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -73,4 +74,31 @@ func (r *TenantRepository) CountMembers(ctx context.Context, tenantIDs []string)
 		return nil, err
 	}
 	return counts, nil
+}
+
+// FindTenant implements gateway.TenantRepository (db-design.md Q5).
+func (r *TenantRepository) FindTenant(ctx context.Context, tenantID string) (*model.Tenant, error) {
+	var t model.Tenant
+	var status string
+	err := r.pool.QueryRow(ctx, "SELECT id, name, status, created_at FROM tenants WHERE id = $1 AND deleted_at IS NULL", tenantID).
+		Scan(&t.ID, &t.Name, &status, &t.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	t.Status = model.TenantStatus(status)
+	return &t, nil
+}
+
+// AssistantEnabled implements gateway.TenantRepository (db-design.md Q5).
+func (r *TenantRepository) AssistantEnabled(ctx context.Context, tenantID string) (bool, error) {
+	var enabled bool
+	err := r.pool.QueryRow(ctx, "SELECT enabled FROM tenant_features WHERE tenant_id = $1 AND feature = 'assistant'", tenantID).
+		Scan(&enabled)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return enabled, err
 }

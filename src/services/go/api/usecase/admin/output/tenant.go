@@ -19,3 +19,9 @@ type TenantLister struct {
 	// NextPageToken is empty on the last page.
 	NextPageToken string
 }
+
+// TenantViewer is the output of admin.TenantViewer.GetTenant.
+type TenantViewer struct {
+	Tenant
+	AssistantEnabled bool
+}

@@ -36,6 +36,45 @@ func (m *MockTenantRepository) EXPECT() *MockTenantRepositoryMockRecorder {
 	return m.recorder
 }
 
+// AssistantEnabled mocks base method.
+func (m *MockTenantRepository) AssistantEnabled(ctx context.Context, tenantID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AssistantEnabled", ctx, tenantID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AssistantEnabled indicates an expected call of AssistantEnabled.
+func (mr *MockTenantRepositoryMockRecorder) AssistantEnabled(ctx, tenantID any) *MockTenantRepositoryAssistantEnabledCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AssistantEnabled", reflect.TypeOf((*MockTenantRepository)(nil).AssistantEnabled), ctx, tenantID)
+	return &MockTenantRepositoryAssistantEnabledCall{Call: call}
+}
+
+// MockTenantRepositoryAssistantEnabledCall wrap *gomock.Call
+type MockTenantRepositoryAssistantEnabledCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTenantRepositoryAssistantEnabledCall) Return(arg0 bool, arg1 error) *MockTenantRepositoryAssistantEnabledCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTenantRepositoryAssistantEnabledCall) Do(f func(context.Context, string) (bool, error)) *MockTenantRepositoryAssistantEnabledCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTenantRepositoryAssistantEnabledCall) DoAndReturn(f func(context.Context, string) (bool, error)) *MockTenantRepositoryAssistantEnabledCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // CountMembers mocks base method.
 func (m *MockTenantRepository) CountMembers(ctx context.Context, tenantIDs []string) (map[string]model.MemberCounts, error) {
 	m.ctrl.T.Helper()
@@ -71,6 +110,45 @@ func (c *MockTenantRepositoryCountMembersCall) Do(f func(context.Context, []stri
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockTenantRepositoryCountMembersCall) DoAndReturn(f func(context.Context, []string) (map[string]model.MemberCounts, error)) *MockTenantRepositoryCountMembersCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// FindTenant mocks base method.
+func (m *MockTenantRepository) FindTenant(ctx context.Context, tenantID string) (*model.Tenant, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindTenant", ctx, tenantID)
+	ret0, _ := ret[0].(*model.Tenant)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindTenant indicates an expected call of FindTenant.
+func (mr *MockTenantRepositoryMockRecorder) FindTenant(ctx, tenantID any) *MockTenantRepositoryFindTenantCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindTenant", reflect.TypeOf((*MockTenantRepository)(nil).FindTenant), ctx, tenantID)
+	return &MockTenantRepositoryFindTenantCall{Call: call}
+}
+
+// MockTenantRepositoryFindTenantCall wrap *gomock.Call
+type MockTenantRepositoryFindTenantCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTenantRepositoryFindTenantCall) Return(arg0 *model.Tenant, arg1 error) *MockTenantRepositoryFindTenantCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTenantRepositoryFindTenantCall) Do(f func(context.Context, string) (*model.Tenant, error)) *MockTenantRepositoryFindTenantCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTenantRepositoryFindTenantCall) DoAndReturn(f func(context.Context, string) (*model.Tenant, error)) *MockTenantRepositoryFindTenantCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

@@ -15,12 +15,13 @@ import (
 type TenantHandler struct {
 	adminv1.UnimplementedTenantServiceServer
 	lister    admin.TenantLister
+	viewer    admin.TenantViewer
 	validator helper.Validator
 }
 
 // NewTenantHandler builds the handler.
-func NewTenantHandler(lister admin.TenantLister, validator helper.Validator) *TenantHandler {
-	return &TenantHandler{lister: lister, validator: validator}
+func NewTenantHandler(lister admin.TenantLister, viewer admin.TenantViewer, validator helper.Validator) *TenantHandler {
+	return &TenantHandler{lister: lister, viewer: viewer, validator: validator}
 }
 
 // ListTenants implements adminv1.TenantServiceServer.
@@ -34,4 +35,17 @@ func (h *TenantHandler) ListTenants(ctx context.Context, req *adminv1.ListTenant
 		return nil, err
 	}
 	return mapper.ToListTenantsResponse(out), nil
+}
+
+// GetTenant implements adminv1.TenantServiceServer.
+func (h *TenantHandler) GetTenant(ctx context.Context, req *adminv1.GetTenantRequest) (*adminv1.GetTenantResponse, error) {
+	in := mapper.ToTenantViewerInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.viewer.GetTenant(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToGetTenantResponse(out), nil
 }

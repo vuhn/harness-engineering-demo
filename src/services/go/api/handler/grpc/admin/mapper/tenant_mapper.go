@@ -38,3 +38,13 @@ func toTenant(t output.Tenant) *adminv1.Tenant {
 		CreatedAt:        timestamppb.New(t.CreatedAt),
 	}
 }
+
+// ToTenantViewerInput maps the request and the caller's token to the usecase input.
+func ToTenantViewerInput(token string, req *adminv1.GetTenantRequest) input.TenantViewer {
+	return input.TenantViewer{Token: token, TenantID: req.GetTenantId()}
+}
+
+// ToGetTenantResponse maps the usecase output to the response.
+func ToGetTenantResponse(out *output.TenantViewer) *adminv1.GetTenantResponse {
+	return &adminv1.GetTenantResponse{Tenant: toTenant(out.Tenant), AssistantEnabled: out.AssistantEnabled}
+}

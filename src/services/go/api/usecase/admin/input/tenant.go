@@ -12,3 +12,10 @@ type TenantLister struct {
 	// PageToken of the previous page; empty for the first one.
 	PageToken string `validate:"max=2048"`
 }
+
+// TenantViewer is the input of admin.TenantViewer.GetTenant.
+type TenantViewer struct {
+	// Token of the caller; empty when none was sent.
+	Token    string
+	TenantID string `validate:"required,uuid_rfc4122"`
+}

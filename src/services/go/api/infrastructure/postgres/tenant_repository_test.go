@@ -72,3 +72,50 @@ func TestIntegrationTenantRepository(t *testing.T) {
 		t.Errorf("CountMembers = %v, %v, want %v", counts, err, want)
 	}
 }
+
+func TestIntegrationFindTenant(t *testing.T) {
+	type findCase struct {
+		id            string
+		wantName      string // empty for no tenant
+		wantAssistant bool
+	}
+	url := postgrestest.NewDatabase(t, "../../migrations")
+	postgrestest.Seed(t, url, "../../seeds")
+	pool, err := postgres.Open(context.Background(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	for _, statement := range []string{
+		"UPDATE tenant_features SET enabled = false WHERE tenant_id = '" + globexID + "'",
+		"DELETE FROM tenant_features WHERE tenant_id = '" + initechID + "'",
+		"INSERT INTO tenants (id, name, status, deleted_at) VALUES ('00000002-0000-4000-8000-000000000005', 'Bravo', 'deleted', now())",
+	} {
+		if _, err := pool.Exec(context.Background(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	repository := postgres.NewTenantRepository(pool)
+
+	tests := map[string]findCase{
+		"switched on":  {id: acmeID, wantName: "Acme", wantAssistant: true},
+		"switched off": {id: globexID, wantName: "Globex"},
+		"no switch":    {id: initechID, wantName: "Initech"},
+		"deleted":      {id: "00000002-0000-4000-8000-000000000005"},
+		"unknown":      {id: "00000002-0000-4000-8000-0000000000ff"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			tenant, err := repository.FindTenant(context.Background(), tc.id)
+			assistant, switchErr := repository.AssistantEnabled(context.Background(), tc.id)
+
+			var got string
+			if tenant != nil {
+				got = tenant.Name
+			}
+			if err != nil || switchErr != nil || got != tc.wantName || assistant != tc.wantAssistant {
+				t.Errorf("tenant %q %v, assistant %v %v", got, err, assistant, switchErr)
+			}
+		})
+	}
+}

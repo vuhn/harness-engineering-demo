@@ -221,3 +221,73 @@ func TestIntegrationListTenants(t *testing.T) {
 		t.Errorf("a deactivated admin got %v, want Unauthenticated", err)
 	}
 }
+
+func TestGetTenantEndToEnd(t *testing.T) {
+	type viewCase struct {
+		token    string
+		id       string
+		allowed  bool
+		tenant   *model.Tenant
+		wantCode codes.Code
+		wantName string
+	}
+	issued, err := jwt.NewTokenIssuer([]byte(testSecret), tokenIssuer, time.Hour, time.Now).IssueToken(context.Background(), "u1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id = "00000002-0000-4000-8000-000000000001"
+	acme := &model.Tenant{ID: id, Name: "Acme", Status: model.TenantActive}
+	tests := map[string]viewCase{
+		"a platform admin": {token: issued.Value, id: id, allowed: true, tenant: acme, wantCode: codes.OK, wantName: "Acme"},
+		"unknown":          {token: issued.Value, id: id, allowed: true, wantCode: codes.NotFound},
+		"not an id":        {token: issued.Value, id: "acme", wantCode: codes.InvalidArgument},
+		"no token":         {id: id, wantCode: codes.Unauthenticated},
+		// the same answer whether or not the tenant exists
+		"refused, a real tenant":    {token: issued.Value, id: id, tenant: acme, wantCode: codes.PermissionDenied},
+		"refused, a made-up tenant": {token: issued.Value, id: id, wantCode: codes.PermissionDenied},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			users := gatewaymocks.NewMockUserRepository(ctrl)
+			access := gatewaymocks.NewMockAccessChecker(ctrl)
+			tenants := gatewaymocks.NewMockTenantRepository(ctrl)
+			users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(&model.User{ID: "u1", Status: model.UserActive}, nil).AnyTimes()
+			access.EXPECT().Check(gomock.Any(), "u1", model.PermissionPlatformTenantView,
+				model.Object{Type: model.ObjectPlatform, ID: model.PlatformID}).Return(tc.allowed, nil).AnyTimes()
+			// that a refused call reads no tenant is pinned by the service's test
+			tenants.EXPECT().FindTenant(gomock.Any(), id).Return(tc.tenant, nil).AnyTimes()
+			tenants.EXPECT().CountMembers(gomock.Any(), []string{id}).Return(nil, nil).AnyTimes()
+			tenants.EXPECT().AssistantEnabled(gomock.Any(), id).Return(false, nil).AnyTimes()
+			srv, err := newServer(config{tokenSecret: testSecret}, stores{users: users, access: access, tenants: tenants},
+				slog.New(slog.DiscardHandler))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			res, err := adminv1.NewTenantServiceClient(dial(t, srv)).GetTenant(as(t, tc.token), &adminv1.GetTenantRequest{TenantId: tc.id})
+
+			if status.Code(err) != tc.wantCode || res.GetTenant().GetName() != tc.wantName {
+				t.Errorf("GetTenant = %q, %v, want %q, %v", res.GetTenant().GetName(), err, tc.wantName, tc.wantCode)
+			}
+		})
+	}
+}
+
+func TestIntegrationGetTenant(t *testing.T) {
+	api := startAdminAPI(t)
+	tenants := adminv1.NewTenantServiceClient(api.conn)
+	const acme = "00000002-0000-4000-8000-000000000001"
+
+	res, err := tenants.GetTenant(as(t, api.admin), &adminv1.GetTenantRequest{TenantId: acme})
+
+	if err != nil || res.GetTenant().GetName() != "Acme" || res.GetTenant().GetMemberCount() != 5 || !res.GetAssistantEnabled() {
+		t.Errorf("GetTenant = %v, %v", res, err)
+	}
+	for _, id := range []string{acme, "00000002-0000-4000-8000-0000000000ff"} {
+		if _, err := tenants.GetTenant(as(t, api.tenant), &adminv1.GetTenantRequest{TenantId: id}); status.Code(err) != codes.PermissionDenied {
+			t.Errorf("a tenant admin got %v for %s, want PermissionDenied", err, id)
+		}
+	}
+}

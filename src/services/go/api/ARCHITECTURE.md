@@ -31,7 +31,7 @@ Every operation behind an RPC except sign-in calls `usecase/helper.Authorizer` f
 
 Kept in `admin/` folders of `handler/grpc` (with `admin/mapper/`), `usecase` and `service` (`layer-structure.md` "Separating an audience"). `domain/` and `infrastructure/` are shared.
 
-`handler/grpc/admin.TenantHandler -> usecase/admin.TenantLister -> service/admin -> Authorizer, gateway.TenantRepository -> infrastructure/postgres`.
+`handler/grpc/admin.TenantHandler -> usecase/admin.TenantLister, TenantViewer -> service/admin -> Authorizer, gateway.TenantRepository -> infrastructure/postgres`.
 
 A list is paged by key: `service/helper/page_token.go` makes and reads the opaque token (the last record's sort text and ID). Member counts are read in one query for the whole page. An RPC with no handler method answers `UNIMPLEMENTED`.
 
