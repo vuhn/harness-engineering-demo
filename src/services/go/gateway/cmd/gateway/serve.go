@@ -13,8 +13,8 @@ const shutdownGrace = 10 * time.Second
 
 // serve serves until ctx is done or the listener fails. Once ctx is done it takes
 // no new request, waits up to grace for those in flight and then closes their
-// connections. It returns with the server closed, so what the handlers use can
-// be closed.
+// connections. Closing does not wait for the handlers: after a cut-off some may
+// still be running when serve returns, and their calls to api then fail.
 func serve(ctx context.Context, srv *http.Server, lis net.Listener, grace time.Duration) error {
 	failed := make(chan error, 1) // buffered: the goroutine never blocks
 	go func() { failed <- srv.Serve(lis) }()

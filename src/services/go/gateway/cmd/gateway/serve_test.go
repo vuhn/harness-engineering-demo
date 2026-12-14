@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"testing"
@@ -77,7 +78,12 @@ func TestServeReturnsAListenerFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := serve(t.Context(), &http.Server{}, lis, time.Second); err == nil {
+	srv := &http.Server{}
+
+	if err := serve(t.Context(), srv, lis, time.Second); err == nil {
 		t.Error("serve returned no error for a closed listener")
+	}
+	if err := srv.Serve(lis); !errors.Is(err, http.ErrServerClosed) {
+		t.Errorf("the server was left running: %v", err)
 	}
 }
