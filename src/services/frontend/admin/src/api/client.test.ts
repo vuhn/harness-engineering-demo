@@ -35,6 +35,16 @@ test('turns an error answer into its status and message', async () => {
   await expect(request('GET', '/v1/x')).rejects.toMatchObject({ status: 409, message: 'username taken' })
 })
 
+test('reads the error code from the ErrorInfo detail', async () => {
+  const info = '{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"invalid_credentials","domain":"api"}'
+  answer(401, `{"message":"no","details":[{"@type":"other","reason":"x"},${info}]}`)
+  await expect(request('GET', '/v1/x')).rejects.toMatchObject({ code: 'invalid_credentials' })
+  answer(400, '{"message":"no","details":[]}')
+  await expect(request('GET', '/v1/x')).rejects.toMatchObject({ code: '' })
+  answer(502, '<html>bad gateway</html>')
+  await expect(request('GET', '/v1/x')).rejects.toMatchObject({ code: '' })
+})
+
 test('gives a readable message for a server error or an answer that is not JSON', async () => {
   const unavailable = 'The server is unavailable. Try again in a moment.'
   answer(503, '{"message":"Service Unavailable"}')
