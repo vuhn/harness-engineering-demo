@@ -30,7 +30,7 @@ import (
 // serveInMemory serves newServer in memory and returns a connection to it.
 func serveInMemory(t *testing.T, users gateway.UserRepository, logger *slog.Logger) *grpc.ClientConn {
 	t.Helper()
-	srv, err := newServer(config{tokenSecret: "0123456789012345678901234567890123"}, users, logger)
+	srv, err := newServer(config{tokenSecret: "0123456789012345678901234567890123"}, stores{users: users}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}

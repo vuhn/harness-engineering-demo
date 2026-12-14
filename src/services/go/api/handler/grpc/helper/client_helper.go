@@ -10,6 +10,20 @@ import (
 	"google.golang.org/grpc/peer"
 )
 
+// BearerToken is the token of the "authorization" metadata, or "" when there is
+// no single value of the Bearer scheme.
+func BearerToken(ctx context.Context) string {
+	values := metadata.ValueFromIncomingContext(ctx, "authorization")
+	if len(values) != 1 {
+		return ""
+	}
+	scheme, token, found := strings.Cut(values[0], " ")
+	if !found || !strings.EqualFold(scheme, "Bearer") {
+		return ""
+	}
+	return strings.TrimSpace(token)
+}
+
 // ClientAddress is where the request came from. The gateway appends the address
 // it saw to x-forwarded-for, so the last entry is the one to trust; what comes
 // before it is the client's own word. A direct caller has only its connection.

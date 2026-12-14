@@ -42,3 +42,28 @@ func TestClientAddress(t *testing.T) {
 		})
 	}
 }
+
+func TestBearerToken(t *testing.T) {
+	type tokenCase struct {
+		values []string
+		want   string
+	}
+	tests := map[string]tokenCase{
+		"a bearer token":       {values: []string{"Bearer abc"}, want: "abc"},
+		"the scheme any case":  {values: []string{"bEARER abc"}, want: "abc"},
+		"no header":            {},
+		"another scheme":       {values: []string{"Basic abc"}},
+		"no scheme":            {values: []string{"abc"}},
+		"two headers":          {values: []string{"Bearer a", "Bearer b"}},
+		"a scheme and nothing": {values: []string{"Bearer "}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctx := metadata.NewIncomingContext(context.Background(), metadata.MD{"authorization": tc.values})
+
+			if got := helper.BearerToken(ctx); got != tc.want {
+				t.Errorf("token = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

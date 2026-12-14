@@ -17,6 +17,8 @@ MOCK_SOURCES := \
 	usecase/helper/actor_authorizer.go \
 	domain/gateway/token_verifier.go \
 	domain/gateway/access_checker.go \
+	domain/gateway/tenant_repository.go \
+	usecase/admin/tenant_lister.go \
 	handler/grpc/helper/validator_helper.go
 
 MOCK_DIRS := $(sort $(foreach f,$(MOCK_SOURCES),$(dir $(f))mocks))
@@ -97,7 +99,7 @@ fga-load: db-up fga-up
 	@set -a; . ./.env.local; set +a; go run ./cmd/fga-load
 
 ## run: start the api service with the settings fga-setup wrote
-run: db-up
+run: db-up fga-up
 	@test -f .env.local || { echo "no .env.local: run make fga-setup first"; exit 1; }
 	@set -a; . ./.env.local; set +a; go run ./cmd/api
 

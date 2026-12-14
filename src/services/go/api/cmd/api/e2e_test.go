@@ -27,7 +27,7 @@ func startServer(t *testing.T, cfg config) apiv1.GreetingServiceClient {
 	}
 	cfg.tokenSecret = testSecret
 	// SayHello reads no stored data: a call to the store would fail the test
-	srv, err := newServer(cfg, gatewaymocks.NewMockUserRepository(gomock.NewController(t)), slog.New(slog.DiscardHandler))
+	srv, err := newServer(cfg, stores{users: gatewaymocks.NewMockUserRepository(gomock.NewController(t))}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

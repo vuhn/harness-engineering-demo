@@ -1,0 +1,58 @@
+package mapper_test
+
+import (
+	"testing"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/vuhn/harness-engineering-demo/api/handler/grpc/admin/mapper"
+	"github.com/vuhn/harness-engineering-demo/api/usecase/admin/input"
+	"github.com/vuhn/harness-engineering-demo/api/usecase/admin/output"
+	adminv1 "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1"
+)
+
+func TestToTenantListerInput(t *testing.T) {
+	type inputCase struct {
+		token string
+		req   *adminv1.ListTenantsRequest
+		want  input.TenantLister
+	}
+	tests := map[string]inputCase{
+		"every field": {token: "t", req: &adminv1.ListTenantsRequest{Status: "active", PageSize: 7, PageToken: "p"},
+			want: input.TenantLister{Token: "t", Status: "active", PageSize: 7, PageToken: "p"}},
+		"nil request": {},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToTenantListerInput(tc.token, tc.req); got != tc.want {
+				t.Errorf("input = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToListTenantsResponse(t *testing.T) {
+	type responseCase struct {
+		out  *output.TenantLister
+		want *adminv1.ListTenantsResponse
+	}
+	created := time.Unix(1_800_000_000, 0)
+	tests := map[string]responseCase{
+		"every field": {
+			out: &output.TenantLister{NextPageToken: "n", Tenants: []output.Tenant{
+				{ID: "t1", Name: "Acme", Status: "active", TenantAdminCount: 1, MemberCount: 5, CreatedAt: created}}},
+			want: &adminv1.ListTenantsResponse{NextPageToken: "n", Tenants: []*adminv1.Tenant{
+				{Id: "t1", Name: "Acme", Status: "active", TenantAdminCount: 1, MemberCount: 5, CreatedAt: timestamppb.New(created)}}},
+		},
+		"empty": {out: &output.TenantLister{}, want: &adminv1.ListTenantsResponse{}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToListTenantsResponse(tc.out); !proto.Equal(got, tc.want) {
+				t.Errorf("response = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

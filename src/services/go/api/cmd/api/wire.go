@@ -13,15 +13,19 @@ import (
 
 	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
 	grpchandler "github.com/vuhn/harness-engineering-demo/api/handler/grpc"
+	adminhandler "github.com/vuhn/harness-engineering-demo/api/handler/grpc/admin"
 	grpchelper "github.com/vuhn/harness-engineering-demo/api/handler/grpc/helper"
 	"github.com/vuhn/harness-engineering-demo/api/handler/interceptor"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/argon2"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/jwt"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/memory"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/mock"
+	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres"
 	"github.com/vuhn/harness-engineering-demo/api/service"
+	adminservice "github.com/vuhn/harness-engineering-demo/api/service/admin"
 	servicehelper "github.com/vuhn/harness-engineering-demo/api/service/helper"
+	adminv1 "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1"
 	apiv1 "github.com/vuhn/harness-engineering-demo/proto/go/core/v1"
 )
 
@@ -39,6 +43,7 @@ type config struct {
 	allowedActors []string
 	databaseURL   string
 	tokenSecret   string
+	fga           openfga.Config
 }
 
 // loadConfig applies the environment over the defaults and names the first
@@ -55,18 +60,46 @@ func loadConfig(getenv func(string) string) (*config, error) {
 	if len(cfg.tokenSecret) < minSecretBytes {
 		return nil, fmt.Errorf("AUTH_TOKEN_SECRET needs at least %d bytes: run make fga-setup, then make run", minSecretBytes)
 	}
+	for _, setting := range []struct {
+		name  string
+		value *string
+	}{
+		{"FGA_API_URL", &cfg.fga.APIURL},
+		{"FGA_API_TOKEN", &cfg.fga.APIToken},
+		{"FGA_STORE_ID", &cfg.fga.StoreID},
+		{"FGA_MODEL_ID", &cfg.fga.ModelID},
+	} {
+		if *setting.value = getenv(setting.name); *setting.value == "" {
+			return nil, fmt.Errorf("%s is not set: run make fga-setup, then make run", setting.name)
+		}
+	}
 	return &cfg, nil
 }
 
+// stores is the data the server reads, which tests replace.
+type stores struct {
+	users   gateway.UserRepository
+	tenants gateway.TenantRepository
+	access  gateway.AccessChecker
+}
+
 // build is the composition root: with newServer, the only code that names
-// concrete types. The returned function closes the database pool, which connects
-// on first use.
+// concrete types. The returned function closes the database pool. Neither it nor
+// the OpenFGA client connects before first use.
 func build(ctx context.Context, cfg config) (*grpc.Server, func(), error) {
+	fga, err := openfga.NewClient(cfg.fga)
+	if err != nil {
+		return nil, nil, err
+	}
 	pool, err := postgres.Open(ctx, cfg.databaseURL)
 	if err != nil {
 		return nil, nil, err
 	}
-	srv, err := newServer(cfg, postgres.NewUserRepository(pool), slog.New(slog.NewJSONHandler(os.Stderr, nil)))
+	srv, err := newServer(cfg, stores{
+		users:   postgres.NewUserRepository(pool),
+		tenants: postgres.NewTenantRepository(pool),
+		access:  openfga.NewAccessChecker(fga),
+	}, slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 	if err != nil {
 		pool.Close()
 		return nil, nil, err
@@ -74,8 +107,8 @@ func build(ctx context.Context, cfg config) (*grpc.Server, func(), error) {
 	return srv, pool.Close, nil
 }
 
-// newServer wires the server over the stored data, which tests replace.
-func newServer(cfg config, users gateway.UserRepository, logger *slog.Logger) (*grpc.Server, error) {
+// newServer wires the server over the stores.
+func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, error) {
 	// every layer's records carry the request id of the call
 	logger = slog.New(interceptor.NewRequestIDHandler(logger.Handler()))
 	validator := grpchelper.NewStructValidator()
@@ -89,9 +122,13 @@ func newServer(cfg config, users gateway.UserRepository, logger *slog.Logger) (*
 	}
 	signIn := service.NewPasswordSignInService(
 		memory.NewSignInLimiter(service.SignInFailureLimit, service.SignInFailureWindow, service.SignInTrackedKeys, time.Now),
-		users, passwords,
+		data.users, passwords,
 		jwt.NewTokenIssuer([]byte(cfg.tokenSecret), tokenIssuer, service.TokenLifetime, time.Now),
 	)
+
+	permissions := servicehelper.NewPermissionAuthorizer(
+		jwt.NewTokenVerifier([]byte(cfg.tokenSecret), tokenIssuer, time.Now), data.users, data.access)
+	tenantLister := adminservice.NewTenantListerService(permissions, data.tenants)
 
 	// the order matters: the request id first, and the response log outside the
 	// error interceptor, to see the status the caller gets
@@ -102,6 +139,7 @@ func newServer(cfg config, users gateway.UserRepository, logger *slog.Logger) (*
 	))
 	apiv1.RegisterGreetingServiceServer(srv, grpchandler.NewGreetingHandler(greeter, validator, cfg.actor))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
+	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(tenantLister, validator))
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 	return srv, nil
 }

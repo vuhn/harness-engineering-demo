@@ -21,11 +21,23 @@ A request runs `handler/grpc -> usecase.Greeter -> service.GreeterService -> gat
 
 `handler/grpc.AuthHandler -> usecase.PasswordSignIn -> service.PasswordSignInService -> gateway.SignInLimiter, UserRepository, PasswordVerifier, TokenIssuer -> infrastructure/memory, postgres, argon2, jwt`.
 
-It is public. The service reserves an attempt before it reads anything, so parallel requests cannot pass the limit: 5 failures in 15 minutes per lower-case username and client address, at most 10,000 keys, and at most 4 passwords verified at once (64 MiB each). A full table evicts the key with the fewest failures, the oldest of those, never one with an attempt under way. The limit is in memory: one instance, reset by a restart. An unknown user is verified against a dummy hash. The token is HS256 for 1 hour; **nothing verifies it yet**.
+It is public. The service reserves an attempt before it reads anything, so parallel requests cannot pass the limit: 5 failures in 15 minutes per lower-case username and client address, at most 10,000 keys, and at most 4 passwords verified at once (64 MiB each). A full table evicts the key with the fewest failures, the oldest of those, never one with an attempt under way. The limit is in memory: one instance, reset by a restart. An unknown user is verified against a dummy hash. The token is HS256 for 1 hour.
 
-### Foundation for the admin features (not used by the server yet)
+### The authorizer
 
-`cmd/api` needs the database but no OpenFGA. The operator command `cmd/fga-load` runs `usecase.AccessLoader -> service.AccessLoaderService -> gateway.UnitOfWork + gateway.AccessWriter -> infrastructure/postgres + infrastructure/openfga`.
+Every operation behind an RPC except sign-in calls `usecase/helper.Authorizer` first: `service/helper.PermissionAuthorizer` verifies the token (`infrastructure/jwt`, HS256 only), reads the user's status (`UserRepository.FindUserByID`, on every request) and checks the permission (`infrastructure/openfga.AccessChecker`, `HIGHER_CONSISTENCY`, 2 s, no cache). No valid token or a deactivated user is `401`, a refused check `403`, a store failure `503`. It returns the caller's ID, so no operation learns who calls without being checked.
+
+### Platform admin operations
+
+Kept in `admin/` folders of `handler/grpc` (with `admin/mapper/`), `usecase` and `service` (`layer-structure.md` "Separating an audience"). `domain/` and `infrastructure/` are shared.
+
+`handler/grpc/admin.TenantHandler -> usecase/admin.TenantLister -> service/admin -> Authorizer, gateway.TenantRepository -> infrastructure/postgres`.
+
+A list is paged by key: `service/helper/page_token.go` makes and reads the opaque token (the last record's sort text and ID). Member counts are read in one query for the whole page. An RPC with no handler method answers `UNIMPLEMENTED`.
+
+### Foundation for the admin features
+
+`cmd/api` needs the database and OpenFGA. The operator command `cmd/fga-load` runs `usecase.AccessLoader -> service.AccessLoaderService -> gateway.UnitOfWork + gateway.AccessWriter -> infrastructure/postgres + infrastructure/openfga`.
 
 | Layer | Folder | Files |
 | --- | --- | --- |
@@ -65,7 +77,7 @@ The interceptor is the one place a failure is logged: `request failed` for an `A
 
 ## Database
 
-PostgreSQL with pgvector. Sign-in reads `users`; `cmd/fga-load` reads the access data. Both go through `infrastructure/postgres`.
+PostgreSQL with pgvector. Sign-in and the authorizer read `users`, the admin operations read the tenancy tables, and `cmd/fga-load` reads the access data. Both go through `infrastructure/postgres`.
 
 | Folder | Holds |
 | --- | --- |
@@ -85,10 +97,10 @@ Sign-in is public (`docs/permissions-list.md`). `SayHello` is not public. The ha
 ## Run
 
 ```bash
-make -C src/services/go/api run     # Postgres, .env.local, then 127.0.0.1:50051 or API_ADDR
+make -C src/services/go/api run     # Postgres, OpenFGA, .env.local, then 127.0.0.1:50051 or API_ADDR
 ```
 
-`api` does not start without `DATABASE_URL` or an `AUTH_TOKEN_SECRET` of at least 32 bytes; `make fga-setup` writes both.
+`api` does not start without `DATABASE_URL`, an `AUTH_TOKEN_SECRET` of at least 32 bytes, `FGA_API_URL`, `FGA_API_TOKEN`, `FGA_STORE_ID` and `FGA_MODEL_ID`; `make fga-setup` writes them all.
 
 ## Access data (OpenFGA)
 
