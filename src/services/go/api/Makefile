@@ -5,6 +5,7 @@
 # Add the interface's source file here when a unit test needs to replace it.
 MOCK_SOURCES := \
 	domain/gateway/greeting_provider.go \
+	domain/gateway/unit_of_work.go \
 	usecase/greeter.go \
 	usecase/helper/authorizer.go \
 	handler/grpc/helper/validator_helper.go

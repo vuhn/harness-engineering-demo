@@ -1,0 +1,30 @@
+package gateway
+
+import (
+	"context"
+
+	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+)
+
+// UnitOfWork runs business steps against the stored data as one change.
+type UnitOfWork interface {
+	// Do takes the locks, then runs fn with the repositories of the change. The
+	// change is kept when fn returns nil and discarded otherwise, and fn's error
+	// is returned as it is. A missing locked tenant is model.ErrNotFound and fn
+	// does not run; a store failure is model.ErrUnavailable.
+	Do(ctx context.Context, locks model.Locks, fn func(ctx context.Context, repos Repositories) error) error
+}
+
+// Repositories are the stored data as one unit of work sees it.
+type Repositories struct {
+	AccessRecords AccessRecordRepository
+}
+
+// AccessRecordRepository reads every record that grants access, a page at a
+// time. Each method returns up to limit records after the given key, in key
+// order; an empty key starts at the beginning.
+type AccessRecordRepository interface {
+	ListPlatformAdminIDs(ctx context.Context, afterUserID string, limit int) ([]string, error)
+	ListTenantAccess(ctx context.Context, afterTenantID string, limit int) ([]model.TenantAccess, error)
+	ListMemberships(ctx context.Context, after model.MembershipKey, limit int) ([]model.Membership, error)
+}
