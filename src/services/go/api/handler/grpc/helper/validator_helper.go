@@ -7,13 +7,13 @@ import (
 
 	"github.com/go-playground/validator/v10"
 
-	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 )
 
 // Validator checks the shape of a usecase input before the usecase runs.
 // Handlers hold this interface; the composition root injects the implementation.
 type Validator interface {
-	// Validate returns nil, or an error wrapping model.ErrInvalidInput.
+	// Validate returns nil, or apperror.ErrInvalidInput with the failed rule.
 	Validate(ctx context.Context, v any) error
 }
 
@@ -38,7 +38,7 @@ func (s *StructValidator) Validate(ctx context.Context, v any) error {
 	if errors.As(err, &verrs) {
 		// Report the field and the failed rule, never the submitted value.
 		first := verrs[0]
-		return fmt.Errorf("%s failed %q: %w", first.Field(), first.Tag(), model.ErrInvalidInput)
+		return apperror.ErrInvalidInput.WithMessage(fmt.Sprintf("%s failed %q", first.Field(), first.Tag()))
 	}
 	return fmt.Errorf("validate input: %w", err) // not a rule failure: becomes Internal
 }

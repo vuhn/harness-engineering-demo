@@ -19,6 +19,7 @@ import (
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga/openfgatest"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres/postgrestest"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/service"
 	"github.com/vuhn/harness-engineering-demo/api/service/helper"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/input"
@@ -182,10 +183,10 @@ func TestIntegrationLoadAfterAFailedWrite(t *testing.T) {
 	failing := gatewaymocks.NewMockAccessWriter(gomock.NewController(t))
 	gomock.InOrder(
 		failing.EXPECT().Apply(gomock.Any(), gomock.Any()).DoAndReturn(real.Apply),
-		failing.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(model.ErrUnavailable),
+		failing.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(apperror.ErrUnavailable),
 	)
 	loader := service.NewAccessLoaderService(postgres.NewUnitOfWork(s.db), failing, s.cfg.pageSize, slog.New(slog.DiscardHandler))
-	if _, err := loader.LoadAccess(ctx, input.AccessLoader{}); !errors.Is(err, model.ErrUnavailable) {
+	if _, err := loader.LoadAccess(ctx, input.AccessLoader{}); !errors.Is(err, apperror.ErrUnavailable) {
 		t.Fatalf("error = %v, want unavailable", err)
 	}
 	if !s.allowed(t, admin, "platform.tenant.create", "platform:main") || s.allowed(t, alice, "tenant.profile.view", acme) {
@@ -203,7 +204,7 @@ func TestIntegrationLoadWithWrongKeyFails(t *testing.T) {
 	s := newSystem(t)
 	cfg := s.cfg
 	cfg.fga.APIToken = "not-the-key"
-	if _, err := run(context.Background(), cfg); !errors.Is(err, model.ErrUnavailable) {
+	if _, err := run(context.Background(), cfg); !errors.Is(err, apperror.ErrUnavailable) {
 		t.Errorf("error = %v, want unavailable", err)
 	}
 	if s.allowed(t, admin, "platform.tenant.create", "platform:main") {

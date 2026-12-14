@@ -4,7 +4,7 @@ package helper
 import (
 	"context"
 
-	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 )
 
 // AllowListAuthorizer allows only the listed actors, for every action.
@@ -25,7 +25,7 @@ func NewAllowListAuthorizer(actors ...string) *AllowListAuthorizer {
 // Authorize implements usecase/helper.Authorizer.
 func (a *AllowListAuthorizer) Authorize(_ context.Context, actor string, _ string) error {
 	if _, ok := a.allowed[actor]; !ok || actor == "" { // an empty actor is never allowed (fail closed)
-		return model.ErrForbidden
+		return apperror.ErrPermissionDenied
 	}
 	return nil
 }

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/service/helper"
 )
 
@@ -18,10 +18,10 @@ func TestAllowListAuthorizer(t *testing.T) {
 
 	tests := map[string]authorizeCase{
 		"listed actor is allowed":                {allowed: []string{"mock-user"}, actor: "mock-user"},
-		"unlisted actor is denied":               {allowed: []string{"mock-user"}, actor: "other", wantErr: model.ErrForbidden},
-		"empty actor is denied":                  {allowed: []string{"mock-user"}, actor: "", wantErr: model.ErrForbidden},
-		"empty actor is denied even when listed": {allowed: []string{""}, actor: "", wantErr: model.ErrForbidden},
-		"empty allow list denies everyone":       {allowed: nil, actor: "mock-user", wantErr: model.ErrForbidden},
+		"unlisted actor is denied":               {allowed: []string{"mock-user"}, actor: "other", wantErr: apperror.ErrPermissionDenied},
+		"empty actor is denied":                  {allowed: []string{"mock-user"}, actor: "", wantErr: apperror.ErrPermissionDenied},
+		"empty actor is denied even when listed": {allowed: []string{""}, actor: "", wantErr: apperror.ErrPermissionDenied},
+		"empty allow list denies everyone":       {allowed: nil, actor: "mock-user", wantErr: apperror.ErrPermissionDenied},
 	}
 
 	for name, tc := range tests {

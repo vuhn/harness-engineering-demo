@@ -10,6 +10,7 @@ import (
 
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/memory"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 )
 
 type clock struct{ at time.Time }
@@ -54,7 +55,7 @@ func TestSignInLimiter(t *testing.T) {
 		},
 		"five failures close the key": {
 			history: func(t *testing.T, l *memory.SignInLimiter, _ *clock) { fail(t, l, "a", 5) },
-			user:    "a", wantErr: model.ErrTooManyAttempts,
+			user:    "a", wantErr: apperror.ErrTooManyAttempts,
 		},
 		"another key is open": {
 			history: func(t *testing.T, l *memory.SignInLimiter, _ *clock) { fail(t, l, "a", 5) },
@@ -66,7 +67,7 @@ func TestSignInLimiter(t *testing.T) {
 				c.at = c.at.Add(window - time.Second)
 				attempt(l, "a", model.SignInFailed)
 			},
-			user: "a", wantErr: model.ErrTooManyAttempts,
+			user: "a", wantErr: apperror.ErrTooManyAttempts,
 		},
 		"open when the failures leave the window": {
 			history: func(t *testing.T, l *memory.SignInLimiter, c *clock) {
@@ -98,7 +99,7 @@ func TestSignInLimiter(t *testing.T) {
 					_ = l.Reserve(context.Background(), key("a"))
 				}
 			},
-			user: "a", wantErr: model.ErrTooManyAttempts,
+			user: "a", wantErr: apperror.ErrTooManyAttempts,
 		},
 		// the table holds two keys
 		"a full table keeps the closed key": {
@@ -107,7 +108,7 @@ func TestSignInLimiter(t *testing.T) {
 				fail(t, l, "b", 1)
 				fail(t, l, "c", 1) // evicts b
 			},
-			user: "a", wantErr: model.ErrTooManyAttempts,
+			user: "a", wantErr: apperror.ErrTooManyAttempts,
 		},
 		"a full table evicts the oldest of the fewest": {
 			history: func(t *testing.T, l *memory.SignInLimiter, c *clock) {
@@ -123,7 +124,7 @@ func TestSignInLimiter(t *testing.T) {
 				_ = l.Reserve(context.Background(), key("a"))
 				_ = l.Reserve(context.Background(), key("b"))
 			},
-			user: "c", wantErr: model.ErrTooManyAttempts,
+			user: "c", wantErr: apperror.ErrTooManyAttempts,
 		},
 		"expired keys make room": {
 			history: func(t *testing.T, l *memory.SignInLimiter, c *clock) {

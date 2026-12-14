@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 )
 
 // the hash of "demo-password" in seeds/00001_identity.sql
@@ -57,7 +57,7 @@ func TestPasswordVerifierRefusesWhenBusy(t *testing.T) {
 	v.slots <- struct{}{}
 
 	for _, hash := range []string{seedHash, ""} {
-		if _, err := v.Verify(context.Background(), "demo-password", hash); !errors.Is(err, model.ErrTooManyAttempts) {
+		if _, err := v.Verify(context.Background(), "demo-password", hash); !errors.Is(err, apperror.ErrTooManyAttempts) {
 			t.Errorf("err = %v, want too many attempts", err)
 		}
 	}

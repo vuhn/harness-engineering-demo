@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"reflect"
 	"testing"
@@ -14,6 +15,7 @@ import (
 
 	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/domain/gateway/mocks"
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/service"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/input"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/output"
@@ -31,6 +33,8 @@ func TestPasswordSignIn(t *testing.T) {
 		setup   func(m signInMocks)
 		wantOut *output.PasswordSignIn
 		wantErr error
+		// wantText is the whole error text, so that no two refusals can differ
+		wantText string
 		// wantLog is the step the log names; empty for no log
 		wantLog string
 	}
@@ -51,7 +55,8 @@ func TestPasswordSignIn(t *testing.T) {
 					m.limiter.EXPECT().Finish(gomock.Any(), key, model.SignInSucceeded),
 				)
 			},
-			wantOut: &output.PasswordSignIn{AccessToken: "t", ExpiresIn: time.Hour},
+			wantOut:  &output.PasswordSignIn{AccessToken: "t", ExpiresIn: time.Hour},
+			wantText: "<nil>",
 		},
 		"wrong password": {
 			setup: func(m signInMocks) {
@@ -62,7 +67,8 @@ func TestPasswordSignIn(t *testing.T) {
 					m.limiter.EXPECT().Finish(gomock.Any(), key, model.SignInFailed),
 				)
 			},
-			wantErr: model.ErrUnauthenticated,
+			wantErr:  apperror.ErrInvalidCredentials,
+			wantText: "invalid_credentials: invalid username or password",
 		},
 		"deactivated user: no token": {
 			setup: func(m signInMocks) {
@@ -73,7 +79,8 @@ func TestPasswordSignIn(t *testing.T) {
 					m.limiter.EXPECT().Finish(gomock.Any(), key, model.SignInFailed),
 				)
 			},
-			wantErr: model.ErrUnauthenticated,
+			wantErr:  apperror.ErrInvalidCredentials,
+			wantText: "invalid_credentials: invalid username or password",
 		},
 		"unknown user still costs a verification": {
 			setup: func(m signInMocks) {
@@ -84,7 +91,8 @@ func TestPasswordSignIn(t *testing.T) {
 					m.limiter.EXPECT().Finish(gomock.Any(), key, model.SignInFailed),
 				)
 			},
-			wantErr: model.ErrUnauthenticated,
+			wantErr:  apperror.ErrInvalidCredentials,
+			wantText: "invalid_credentials: invalid username or password",
 		},
 		"no user is never signed in, whatever the verifier says": {
 			setup: func(m signInMocks) {
@@ -95,13 +103,15 @@ func TestPasswordSignIn(t *testing.T) {
 					m.limiter.EXPECT().Finish(gomock.Any(), key, model.SignInFailed),
 				)
 			},
-			wantErr: model.ErrUnauthenticated,
+			wantErr:  apperror.ErrInvalidCredentials,
+			wantText: "invalid_credentials: invalid username or password",
 		},
 		"limited: nothing is read": {
 			setup: func(m signInMocks) {
-				m.limiter.EXPECT().Reserve(gomock.Any(), key).Return(model.ErrTooManyAttempts)
+				m.limiter.EXPECT().Reserve(gomock.Any(), key).Return(apperror.ErrTooManyAttempts)
 			},
-			wantErr: model.ErrTooManyAttempts,
+			wantErr:  apperror.ErrTooManyAttempts,
+			wantText: "sign in: too_many_attempts: too many attempts",
 		},
 		"store down: not counted": {
 			setup: func(m signInMocks) {
@@ -111,19 +121,21 @@ func TestPasswordSignIn(t *testing.T) {
 					m.limiter.EXPECT().Finish(gomock.Any(), key, model.SignInAbandoned),
 				)
 			},
-			wantErr: model.ErrUnavailable,
-			wantLog: "sign in: find user",
+			wantErr:  apperror.ErrUnavailable,
+			wantLog:  "sign in: find user",
+			wantText: "unavailable: unavailable: boom",
 		},
 		"verifier busy: not counted": {
 			setup: func(m signInMocks) {
 				gomock.InOrder(
 					m.limiter.EXPECT().Reserve(gomock.Any(), key).Return(nil),
 					m.users.EXPECT().FindUser(gomock.Any(), "Admin").Return(active, nil),
-					m.passwords.EXPECT().Verify(gomock.Any(), "pw", "h").Return(false, model.ErrTooManyAttempts),
+					m.passwords.EXPECT().Verify(gomock.Any(), "pw", "h").Return(false, apperror.ErrTooManyAttempts),
 					m.limiter.EXPECT().Finish(gomock.Any(), key, model.SignInAbandoned),
 				)
 			},
-			wantErr: model.ErrTooManyAttempts,
+			wantErr:  apperror.ErrTooManyAttempts,
+			wantText: "sign in: too_many_attempts: too many attempts",
 		},
 		"signing fails: not counted": {
 			setup: func(m signInMocks) {
@@ -135,8 +147,9 @@ func TestPasswordSignIn(t *testing.T) {
 					m.limiter.EXPECT().Finish(gomock.Any(), key, model.SignInAbandoned),
 				)
 			},
-			wantErr: boom,
-			wantLog: "sign in: issue token",
+			wantErr:  boom,
+			wantLog:  "sign in: issue token",
+			wantText: "internal_error: internal error: boom",
 		},
 	}
 
@@ -156,8 +169,8 @@ func TestPasswordSignIn(t *testing.T) {
 				slog.New(slog.NewJSONHandler(&logged, nil))).
 				SignIn(context.Background(), input.PasswordSignIn{Username: "Admin", Password: "pw", ClientAddress: "10.0.0.7"})
 
-			if !errors.Is(err, tc.wantErr) {
-				t.Errorf("err = %v, want %v", err, tc.wantErr)
+			if !errors.Is(err, tc.wantErr) || fmt.Sprint(err) != tc.wantText {
+				t.Errorf("err = %v, want %v reading %q", err, tc.wantErr, tc.wantText)
 			}
 			var entry struct{ Msg string }
 			_ = json.Unmarshal(logged.Bytes(), &entry)

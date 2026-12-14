@@ -10,7 +10,7 @@ import (
 type UnitOfWork interface {
 	// Do takes the locks, then runs fn with the repositories of the change. The
 	// change is kept when fn returns nil and discarded otherwise, and fn's error
-	// is returned as it is. A missing locked tenant is model.ErrNotFound and fn
+	// is returned as it is. A missing locked tenant is apperror.ErrNotFound and fn
 	// does not run; a store failure is returned as the store
 	// gave it.
 	Do(ctx context.Context, locks model.Locks, fn func(ctx context.Context, repos Repositories) error) error

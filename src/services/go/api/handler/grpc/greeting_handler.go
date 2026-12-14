@@ -31,11 +31,11 @@ func NewGreetingHandler(greeter usecase.Greeter, validator helper.Validator, act
 func (h *GreetingHandler) SayHello(ctx context.Context, req *apiv1.SayHelloRequest) (*apiv1.SayHelloResponse, error) {
 	in := mapper.ToSayHelloInput(h.actor, req)
 	if err := h.validator.Validate(ctx, in); err != nil {
-		return nil, helper.ToStatus(err)
+		return nil, err
 	}
 	out, err := h.greeter.SayHello(ctx, in)
 	if err != nil {
-		return nil, helper.ToStatus(err)
+		return nil, err
 	}
 	return mapper.ToSayHelloResponse(out), nil
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres/postgrestest"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 )
 
 const (
@@ -173,7 +174,7 @@ func TestIntegrationUnitOfWork(t *testing.T) {
 		"a tenant that does not exist": {
 			locks:   model.Locks{Access: model.AccessLockExclusive, TenantID: "00000002-0000-4000-8000-0000000000ff"},
 			fn:      nothing,
-			wantErr: model.ErrNotFound,
+			wantErr: apperror.ErrNotFound,
 		},
 	}
 	for name, tc := range tests {

@@ -13,6 +13,8 @@ import (
 const (
 	modulePath = "github.com/vuhn/harness-engineering-demo/api"
 	stubPath   = "github.com/vuhn/harness-engineering-demo/proto/go"
+	// appErrors is the one package outside the layers that they share.
+	appErrors = "internal/apperror"
 )
 
 // allowed lists, per layer folder, the module folders it may import. Anything
@@ -25,10 +27,12 @@ var rules = []struct {
 }{
 	{layer: "domain", allowed: []string{"domain"}},
 	{layer: "usecase", allowed: []string{"domain", "usecase"}},
-	{layer: "service", allowed: []string{"domain", "usecase", "service"}},
-	{layer: "infrastructure", allowed: []string{"domain", "infrastructure"}, thirdParty: true},
-	{layer: "handler", allowed: []string{"domain/model", "usecase", "handler"}, thirdParty: true, stubs: true},
-	{layer: "cmd", allowed: []string{"domain", "usecase", "service", "infrastructure", "handler", "cmd"}, thirdParty: true, stubs: true},
+	{layer: "service", allowed: []string{"domain", "usecase", "service", appErrors}},
+	{layer: "infrastructure", allowed: []string{"domain", "infrastructure", appErrors}, thirdParty: true},
+	{layer: "handler", allowed: []string{"domain/model", "usecase", "handler", appErrors}, thirdParty: true, stubs: true},
+	{layer: "cmd", allowed: []string{"domain", "usecase", "service", "infrastructure", "handler", "cmd", appErrors}, thirdParty: true, stubs: true},
+	// the shared application errors import no layer of the service
+	{layer: "internal", allowed: nil, thirdParty: true},
 }
 
 func layerOf(rel string) string { return strings.SplitN(filepath.ToSlash(rel), "/", 2)[0] }
@@ -109,6 +113,8 @@ func TestCheckRejectsViolations(t *testing.T) {
 		"business layer imports infrastructure": {allowed: []string{"domain"}, importPath: modulePath + "/infrastructure/mock"},
 		"business layer imports third party":    {allowed: []string{"domain"}, importPath: "google.golang.org/grpc"},
 		"business layer imports stubs":          {allowed: []string{"domain"}, importPath: stubPath + "/core/v1"},
+		"application errors import a layer":     {thirdParty: true, importPath: modulePath + "/domain/model"},
+		"domain imports application errors":     {allowed: []string{"domain"}, importPath: modulePath + "/" + appErrors},
 		"handler imports service":               {allowed: handlerAllowed, thirdParty: true, stubs: true, importPath: modulePath + "/service"},
 		"handler imports gateway":               {allowed: handlerAllowed, thirdParty: true, stubs: true, importPath: modulePath + "/domain/gateway"},
 	}

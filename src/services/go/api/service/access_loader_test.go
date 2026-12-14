@@ -12,6 +12,7 @@ import (
 	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
 	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/domain/gateway/mocks"
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/service"
 	"github.com/vuhn/harness-engineering-demo/api/service/helper"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/input"
@@ -120,7 +121,7 @@ func TestAccessLoader(t *testing.T) {
 			tc.setup(m)
 			got, err := service.NewAccessLoaderService(m.work, m.writer, 2, slog.New(slog.DiscardHandler)).LoadAccess(context.Background(), input.AccessLoader{})
 			// a failure is unavailable and keeps what the store said
-			if !errors.Is(err, tc.wantErr) || errors.Is(err, model.ErrUnavailable) != (tc.wantErr != nil) || !reflect.DeepEqual(got, tc.want) {
+			if !errors.Is(err, tc.wantErr) || errors.Is(err, apperror.ErrUnavailable) != (tc.wantErr != nil) || !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("LoadAccess = %+v, %v, want %+v, %v", got, err, tc.want, tc.wantErr)
 			}
 		})

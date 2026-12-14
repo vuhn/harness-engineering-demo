@@ -10,6 +10,7 @@ Dependencies point inward. Outer layers know inner ones, never the reverse.
 handler        ->  usecase (interfaces)  ->  domain/model
 service        ->  usecase, usecase/helper, domain/gateway, domain/model
 infrastructure ->  domain/gateway, domain/model
+service, handler, infrastructure -> internal/apperror (see "Application errors")
 composition root builds infrastructure, services and handlers and injects them
 ```
 
@@ -21,12 +22,12 @@ Folder names below are relative to the service's source root. File names and cas
 
 | Layer | Responsibility | Typical content |
 | --- | --- | --- |
-| `domain/model` | Business data: entities, value types, domain errors. Data only, standard library only. | One file per concept |
+| `domain/model` | Business data: entities and value types. Data only, standard library only. Domain errors too, in a service without an application error package. | One file per concept |
 | `domain/gateway` | What the business asks of the outside, as interfaces named for the collaborator, with business-named methods (not RPC or SQL names). | One interface per collaborator |
 | `usecase` | The operations the service offers, as interfaces with signatures only. Shared rule interfaces (not operations) live in `usecase/helper`. | Operation interfaces, their input and output types, `helper/` |
 | `service` | Implements the usecases; all business logic (authorize, orchestrate, order writes, rules that need stored data). It receives input the handler already validated. | One file per operation, `helper/` |
 | `infrastructure` | Adapts one technology and implements gateways. The only place an SDK, a driver or a wire format appears. | One folder per technology |
-| `handler` | Delivery: decode the request, validate its shape, call ONE usecase, encode the response, map errors. No business rules. | One folder per transport (HTTP, RPC, queue, CLI), `mapper/` |
+| `handler` | Delivery: decode the request, validate its shape, call ONE usecase, encode the response. Errors are mapped to the transport in one place for all handlers. No business rules. | One folder per transport (HTTP, RPC, queue, CLI), `mapper/` |
 | composition root | The only code that names concrete types and builds the graph. No layer imports it. | The wiring and entry point |
 
 Fixtures and tooling that are not a layer (seed data, scripts, command entry points) are not imported by the business layer.
@@ -37,11 +38,11 @@ A service with a database keeps its schema in `migrations/` and its demo data in
 
 ## Rules (every service)
 
-1. **Business layer independence.** `domain`, `usecase` and `service` import only the standard library and each other. No transport or storage SDK, no web framework, no third-party package, and never `infrastructure/`, `handler/` or the composition root. Needing one means a gateway interface in `domain/gateway` implemented in `infrastructure/`.
+1. **Business layer independence.** `domain`, `usecase` and `service` import only the standard library and each other; the one exception is that `service` imports the application error package. No transport or storage SDK, no web framework, no third-party package, and never `infrastructure/`, `handler/` or the composition root. Needing one means a gateway interface in `domain/gateway` implemented in `infrastructure/`.
 2. **Dependency injection.** Constructors take interfaces. Services hold no concrete types. Only the composition root builds the graph.
 3. **One operation, one usecase, one service file.** A new operation is a usecase interface, a service file with the same name, and wiring. Operations are named for the business (`OrderCreator`, `ReportBuilder`), not the mechanism.
 4. **Each domain is separate in every layer** (its own models, gateways, repositories, usecases, services, handlers and routes). Do not merge domains behind a shared `Kind`-style abstraction or a generic service or handler; shared code is only cross-domain rules in `service/helper` and plumbing inside `infrastructure/`.
-5. **Handlers are thin.** Decode, validate the input, call one usecase method, encode, map errors. Validation is the check of the input's shape (required, length, range, format) and is done in the handler, through a validator that the composition root builds and injects as an interface (rule 2); the handler calls it before the usecase and a failure is an invalid-input error mapped to the transport's status. The rules are declared on the usecase input type, and the validator is never reached from `domain`, `usecase` or `service` code. DTOs (request and response shapes, protocol messages) are converted only in `mapper/`, one mapper per domain, both directions.
+5. **Handlers are thin.** Decode, validate the input, call one usecase method, encode, and return the error as it is: the transport's error interceptor maps it. Validation is the check of the input's shape (required, length, range, format) and is done in the handler, through a validator that the composition root builds and injects as an interface (rule 2); the handler calls it before the usecase and a failure is an invalid-input application error. The rules are declared on the usecase input type, and the validator is never reached from `domain`, `usecase` or `service` code. DTOs (request and response shapes, protocol messages) are converted only in `mapper/`, one mapper per domain, both directions.
 6. **Wire shapes stay out of the business layer.** A technology's own row or wire shape is an `entity` inside `infrastructure/`; `model` is the business data (the word `entity` is reserved for the technology's shape).
 7. **Business content is business behavior.** Rules, defaults, scoring, templates and prompts live in `service/`; `infrastructure/` only adapts the technology and its tuning.
 8. **Folder names are singular** (`model`, `entity`, `mapper`, `gateway`, `helper`). No catch-all modules (`utils`, `common`, a growing index file). Exceptions: `mocks/`, the generated test doubles of the interfaces beside it (rule 13), and `migrations/` and `seeds/`, which are data beside the layers.
@@ -51,7 +52,16 @@ A service with a database keeps its schema in `migrations/` and its demo data in
 12. **A service reads as business logic**, in this order: authorize through the shared authorizer helper (fail closed), read and write through gateways, order writes that must succeed together through a shared write helper. Technology formatting (query text, permission tuples, wire payloads) stays in `infrastructure/`, behind the gateway.
 13. **Test doubles are generated and sit beside their interface.** A mock of an interface lives in a `mocks/` folder next to it (`usecase/mocks`, `domain/gateway/mocks`), generated by the service's build tool (Go: gomock, `make mock`), never edited by hand and never imported by non-test code. Rule 1 does not apply to `mocks/` folders: they are test tooling and may import the mocking library. The layer test skips them.
 
-14. **Errors are passed up by `infrastructure/` and handled in `service/`.** An adapter returns a dependency's error as it is: it does not wrap, classify or log it. A read of one record that finds none returns `nil, nil` (a list returns an empty list), and the service decides what that means, such as not found. The service logs a failure through the logger the composition root injects and turns it into a domain error. An adapter still returns a domain error for its own refusal (a limit reached, a locked record that is missing), because no dependency error stands behind it.
+14. **Errors are passed up by `infrastructure/` and handled in `service/`.** An adapter returns a dependency's error as it is: it does not wrap, classify or log it. A read of one record that finds none returns `nil, nil` (a list returns an empty list), and the service decides what that means, such as not found. The service logs a failure through the logger the composition root injects and turns it into an application error. An adapter still returns one for its own refusal (a limit reached, a locked record that is missing), because no dependency error stands behind it.
+
+## Application errors
+
+A service with a gRPC transport keeps its errors in `internal/apperror/`, outside the layers. An `AppError` holds a kind (which decides the status), a business error code for the client, an optional message that is safe to show, and the cause, which is only logged. It implements `error` and `GRPCStatus()`.
+
+- `service`, `handler`, `infrastructure` and the composition root import it. `domain` and `usecase` do not.
+- It imports no layer. It is the one package the business layer uses that imports a transport library: the error carries its own status, so no handler converts errors. The layer test checks only direct imports, so this is the allowed indirect one; nothing else may be added to the package.
+- One server interceptor, in `handler/<transport>/helper/error_helper`, answers with the status of the `AppError` inside the error, so wrapping one never adds text to the answer. It logs any other error, a gRPC status of a dependency included, and answers internal; only the health service keeps its own statuses, and an unimplemented method stays unimplemented.
+- A server must register that interceptor, and a test of the composition root checks it through a real client. A streaming RPC needs a stream interceptor, added with the first one.
 
 ## Separating an audience (`admin/`)
 
@@ -81,6 +91,7 @@ The separation is structural and grants nothing: every admin operation still cal
 | --- | --- |
 | A new outside dependency (a database, a third-party API, another service) | An interface in `domain/gateway`, named for what the domain asks of it; the adapter in `infrastructure/<technology>/` |
 | A concept the services pass around | `domain/model` |
+| A new error a caller has to tell apart | `internal/apperror`, and its code in the service contract |
 | A business operation | A usecase interface, a service file of the same name, wiring in the composition root |
 | A rule shared by several operations | An interface in `usecase/helper` implemented in `service/helper` |
 | Input validation (required, length, range, format) | Rules on the usecase input type; checked in the handler by the injected validator (`handler/<transport>/helper/validator_helper`). A rule that needs stored data (uniqueness, a state) is a service rule. |
@@ -88,7 +99,7 @@ The separation is structural and grants nothing: every admin operation still cal
 | Converting a DTO | `mapper/` in the handler, or in the infrastructure client for a response it reads |
 | A technology's wire shape | `entity` inside that technology's folder in `infrastructure/` |
 | A shared schema (protobuf, OpenAPI, events) | The schema folder named in `CLAUDE.md`; generated code goes to the shared generated folder, never into a service (rule 11) |
-| A helper shared by the handlers of one transport (streaming, error mapping) | `handler/<transport>/helper/<kind>_helper` |
+| A helper shared by the handlers of one transport (streaming, the error interceptor) | `handler/<transport>/helper/<kind>_helper` |
 
 ## Edge proxy services
 
