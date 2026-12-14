@@ -1,6 +1,6 @@
 # Knowledge Hub — System Architecture
 
-First system overview. It describes the **target**; today only the `api` gRPC skeleton, the `gateway` REST skeleton (one route, `GET /v1/greeting`; no SSE, CORS or limits yet), the `api` database schema (`api/db-schema.md`) and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
+First system overview. It describes the **target**; today only the `api` gRPC skeleton, the `gateway` REST skeleton (one route, `GET /v1/greeting`; no SSE, CORS or limits yet), the platform admin web app skeleton (sample data, not connected), the `api` database schema (`api/db-schema.md`) and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
 
 Contents: [Decisions](#1-decisions) · [Components](#2-components) · [API and streaming](#3-api-and-streaming) · [Identity](#4-identity) · [Authorization](#5-authorization-openfga) · [Data model](#6-data-model) · [File upload](#7-file-upload-and-s3) · [Indexing](#8-indexing-for-ai-when-where-how) · [The agent](#9-the-agent) · [Retrieval and chat](#10-retrieval-and-chat) · [Events](#11-events-sqs) · [Environments](#12-environments) · [Limits and risks](#13-limits-assumptions-and-risks) · [Open questions](#14-open-questions)
 
@@ -57,6 +57,7 @@ flowchart LR
 
 | Component | Folder | Owns | Must not |
 | --- | --- | --- | --- |
+| `admin` | `src/services/frontend/admin` | The platform admin web app (React) | Decide access, or call anything but `gateway` |
 | `gateway` | `src/services/go/gateway` | Routing, REST to gRPC, SSE, CORS, request size and rate limits | Hold business rules or data, or decide access |
 | `api` | `src/services/go/api` | All domain data and the database, OpenFGA, login, S3 URLs, search, conversations, outbox | Call an LLM |
 | `agent` | `src/services/python/agent` | The agent (prompts, tool loop, external tools), and the index worker (extraction, chunking, embeddings) | Access Postgres or OpenFGA, decide access, or write anything other than the index |
@@ -508,4 +509,4 @@ Build order follows the slices S0–S5 in `features-list.md`.
 Other:
 
 5. Where will the LLM and embeddings run outside the local demo, and on what compute?
-6. Is there a web frontend in this repo, and with which stack?
+6. The platform admin app is in `src/services/frontend/admin` (`harness/decisions.md`). Will tenant users get a web app in this repo too?

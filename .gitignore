@@ -11,5 +11,9 @@ __pycache__/
 # the Go workspace file is tracked (a global ignore may hide it)
 !go.work
 
+# frontend dependencies and build output
+node_modules/
+dist/
+
 # uv virtualenv of the proto generator
 .venv/
