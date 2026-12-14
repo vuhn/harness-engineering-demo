@@ -9,6 +9,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	httphandler "github.com/vuhn/harness-engineering-demo/gateway/handler/http"
+	"github.com/vuhn/harness-engineering-demo/gateway/handler/http/admin"
 )
 
 // config is the gateway's configuration.
@@ -38,7 +39,7 @@ func build(ctx context.Context, cfg config) (*http.Server, func() error, error) 
 	if err != nil {
 		return nil, nil, err
 	}
-	handler, err := httphandler.New(ctx, api, cfg.timeout)
+	handler, err := httphandler.New(ctx, api, cfg.timeout, admin.Register)
 	if err != nil {
 		_ = api.Close()
 		return nil, nil, err

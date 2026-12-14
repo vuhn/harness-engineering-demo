@@ -1,6 +1,6 @@
 # Knowledge Hub — Permissions List
 
-This is the permission source: what actions exist and who may do them. Features are in `features-list.md`. Change this file first when permissions change. Nothing here is implemented yet.
+This is the permission source: what actions exist and who may do them. Features are in `features-list.md`. Change this file first when permissions change. So far code implements public sign-in, `platform.tenant.list` and `platform.tenant.view`, with their rules; no other key is checked yet.
 
 ## Key format
 
@@ -41,7 +41,6 @@ Besides public sign-in (below), the only entry points not covered by the keys be
 
 - `GET /healthz` on the gateway is public. It reports that the gateway is running, returns no data and calls no service.
 - The standard gRPC health service (`grpc.health.v1.Health`) of `api` is public. It reports serving status and returns no data.
-- `GreetingService.SayHello` of `api` (`GET /v1/greeting` on the gateway) is a temporary demo endpoint that returns a greeting and no stored data. `api` checks a mock allow-list, with the unlisted key `greeting.say_hello` and a fixed mock caller, so anyone who can reach the gateway or `api` is allowed. Remove the endpoint, or give it a real rule, when real authentication is built.
 
 ## Public sign-in
 

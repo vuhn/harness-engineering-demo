@@ -15,7 +15,7 @@ func PlatformAdminTuple(userID string) model.AccessTuple {
 	return model.AccessTuple{
 		UserID:   userID,
 		Relation: model.RelationPlatformAdmin,
-		Object:   model.Object{Type: model.ObjectPlatform, ID: model.PlatformID},
+		Object:   model.PlatformObject,
 	}
 }
 

@@ -43,3 +43,18 @@ func (r *UserRepository) FindUser(ctx context.Context, username string) (*model.
 	u.Status = model.UserStatus(status)
 	return &u, nil
 }
+
+// FindUserByID implements gateway.UserRepository (db-design.md Q2).
+func (r *UserRepository) FindUserByID(ctx context.Context, userID string) (*model.User, error) {
+	var u model.User
+	var status string
+	err := r.pool.QueryRow(ctx, "SELECT id, status FROM users WHERE id = $1", userID).Scan(&u.ID, &status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	u.Status = model.UserStatus(status)
+	return &u, nil
+}

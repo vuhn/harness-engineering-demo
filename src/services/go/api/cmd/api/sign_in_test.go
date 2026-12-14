@@ -100,7 +100,7 @@ func mockedSignIn(t *testing.T, find func(ctx context.Context, username string) 
 	t.Helper()
 	users := gatewaymocks.NewMockUserRepository(gomock.NewController(t))
 	users.EXPECT().FindUser(gomock.Any(), gomock.Any()).DoAndReturn(find).AnyTimes()
-	srv, err := newServer(config{tokenSecret: testSecret}, users, slog.New(slog.DiscardHandler))
+	srv, err := newServer(config{tokenSecret: testSecret}, stores{users: users}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,10 @@ func TestIntegrationSignIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, err := loadConfig(func(k string) string {
-		return map[string]string{"DATABASE_URL": url, "AUTH_TOKEN_SECRET": testSecret}[k]
+		return map[string]string{"DATABASE_URL": url, "AUTH_TOKEN_SECRET": testSecret,
+			// sign-in asks OpenFGA nothing, so nothing listens here
+			"FGA_API_URL": "http://127.0.0.1:1", "FGA_API_TOKEN": "k",
+			"FGA_STORE_ID": "01ARZ3NDEKTSV4RRFFQ69G5FAV", "FGA_MODEL_ID": "01ARZ3NDEKTSV4RRFFQ69G5FAW"}[k]
 	})
 	if err != nil {
 		t.Fatal(err)

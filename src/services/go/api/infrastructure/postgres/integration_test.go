@@ -3,6 +3,7 @@ package postgres_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -295,6 +296,34 @@ func TestIntegrationListAccessRecords(t *testing.T) {
 			}
 			if admins != 1 || tenants != 3 || memberships != 14 {
 				t.Errorf("admins, tenants, memberships = %d, %d, %d, want 1, 3, 14", admins, tenants, memberships)
+			}
+		})
+	}
+}
+
+func TestIntegrationFindUserByID(t *testing.T) {
+	type findCase struct {
+		id   string
+		want *model.User
+	}
+	url := postgrestest.NewDatabase(t, "../../migrations")
+	postgrestest.Seed(t, url, "../../seeds")
+	pool, err := postgres.Open(context.Background(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	const admin = "00000001-0000-4000-8000-000000000001"
+	tests := map[string]findCase{
+		"a user, without the hash": {id: admin, want: &model.User{ID: admin, Status: model.UserActive}},
+		"unknown":                  {id: "00000001-0000-4000-8000-0000000000ff"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			got, err := postgres.NewUserRepository(pool).FindUserByID(context.Background(), tc.id)
+
+			if err != nil || !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("FindUserByID = %+v, %v, want %+v", got, err, tc.want)
 			}
 		})
 	}

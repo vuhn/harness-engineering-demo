@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -19,7 +20,14 @@ const (
 // violation returns why a source file at path may not import p, or "".
 func violation(path, p string) string {
 	layer := strings.SplitN(filepath.ToSlash(path), "/", 2)[0]
+	source := strings.Split(filepath.ToSlash(filepath.Dir(path)), "/")
+	rel, ours := strings.CutPrefix(p, modulePath+"/")
+	target := strings.Split(rel, "/")
 	switch {
+	case ours && slices.Contains(source, "admin") && !slices.Contains(target, "admin") && !slices.Contains(target, "helper"):
+		return "admin code imports only admin/ and helper/ packages"
+	case ours && slices.Contains(target, "admin") && !slices.Contains(source, "admin") && layer != "cmd":
+		return "only the composition root imports admin/"
 	case layer != "handler" && layer != "cmd":
 		return "an edge proxy has only handler/ and cmd/"
 	case !strings.HasPrefix(p, repoPath+"/"), strings.HasPrefix(p, stubPath+"/"):
@@ -67,9 +75,11 @@ func TestViolationRejects(t *testing.T) {
 	}
 
 	tests := map[string]violationCase{
-		"a business layer":        {path: "service/x.go", importPath: "context"},
-		"the api service":         {path: "handler/http/x.go", importPath: repoPath + "/api/domain/model"},
-		"handler imports the cmd": {path: "handler/http/x.go", importPath: modulePath + "/cmd/gateway"},
+		"a business layer":         {path: "service/x.go", importPath: "context"},
+		"the api service":          {path: "handler/http/x.go", importPath: repoPath + "/api/domain/model"},
+		"handler imports the cmd":  {path: "handler/http/x.go", importPath: modulePath + "/cmd/gateway"},
+		"the router imports admin": {path: "handler/http/router.go", importPath: modulePath + "/handler/http/admin"},
+		"admin imports the router": {path: "handler/http/admin/x.go", importPath: modulePath + "/handler/http"},
 	}
 
 	for name, tc := range tests {

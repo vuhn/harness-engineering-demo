@@ -35,7 +35,7 @@ func TestHandleError(t *testing.T) {
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			req := httptest.NewRequest(http.MethodGet, "/v1/greeting", nil)
+			req := httptest.NewRequest(http.MethodGet, "/v1/platform/tenants", nil)
 
 			helper.HandleError(context.Background(), runtime.NewServeMux(), &runtime.JSONPb{}, rec, req, tc.err)
 

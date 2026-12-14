@@ -7,7 +7,7 @@ import { clearToken } from '../api/session'
 // Each key is the path of its section. Sections without a page yet stay disabled.
 const menu = [
   { key: '/', icon: <HomeOutlined />, label: <Link to="/">Home</Link> },
-  { key: '/tenants', icon: <TeamOutlined />, label: 'Tenants', disabled: true },
+  { key: '/tenants', icon: <TeamOutlined />, label: <Link to="/tenants">Tenants</Link> },
   { key: '/users', icon: <UserOutlined />, label: 'Users', disabled: true },
   { key: '/admins', icon: <SafetyOutlined />, label: 'Platform admins', disabled: true },
 ]

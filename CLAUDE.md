@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-Harness engineering demo: a harness for building software with coding agents, plus two backend services and a web app. `src/services/go/api` is a Go gRPC service (layered per `docs/harness/layer-structure.md`) that implements the shared contract in `proto/`; `src/services/go/gateway` is the REST edge in front of it (`grpc-gateway`, no business layers); `src/services/frontend/admin` is the platform admin web app (React, Vite, Ant Design; sign-in works, the home page still shows sample data); generated stubs live in `proto/go` and `proto/python` and are shared, never copied into a service.
+Harness engineering demo: a harness for building software with coding agents, plus two backend services and a web app. `src/services/go/api` is a Go gRPC service (layered per `docs/harness/layer-structure.md`) that implements the shared contract in `proto/`; `src/services/go/gateway` is the REST edge in front of it (`grpc-gateway`, no business layers); `src/services/frontend/admin` is the platform admin web app (React, Vite, Ant Design; sign-in and the tenant list work); generated stubs live in `proto/go` and `proto/python` and are shared, never copied into a service.
 
-> Sections still holding `<...>` are not adopted yet (no Python service exists; the permission model is in `src/services/go/api/openfga/`, but no RPC checks it yet; only sign-in and the `fga-load` command read the database).
+> Sections still holding `<...>` are not adopted yet (no Python service exists; the permission model is in `src/services/go/api/openfga/`, and `api`'s admin RPCs check it).
 
 ## Source of truth
 
@@ -21,7 +21,7 @@ scripts/check.sh                 # project check: buf lint/breaking, proto gener
 make -C src/services/go/api live-test   # live tests against local Postgres and OpenFGA (skipped by the project check)
 make -C src/services/go/api fga-setup   # create the OpenFGA store, write openfga/model.fga and the git-ignored .env.local
 make -C src/services/go/api fga-load    # add the OpenFGA tuples the database implies (after seed and fga-setup)
-make -C src/services/go/api run   # start the api service on 127.0.0.1:50051 (needs fga-setup once, for .env.local)
+make -C src/services/go/api run   # start Postgres, OpenFGA and the api service on 127.0.0.1:50051 (needs fga-setup once, for .env.local; fga-load for access data)
 (cd src/services/go/gateway && go run ./cmd/gateway)   # REST on 127.0.0.1:8080, calls the api service
 (cd src/services/frontend/admin && npm ci && npm run dev)   # admin web app on http://localhost:3000
 make -C src/services/go/api mock # generate gomock mocks into <interface folder>/mocks (mock-check fails on drift)

@@ -131,3 +131,37 @@ func TestIntegrationAccessWriter(t *testing.T) {
 		})
 	}
 }
+
+// The permission follows its tuple, at once.
+func TestIntegrationAccessChecker(t *testing.T) {
+	dsl, err := os.ReadFile("../../openfga/model.fga")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := openfga.NewClient(openfgatest.NewStore(t, string(dsl)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	writer, checker := openfga.NewAccessWriter(c), openfga.NewAccessChecker(c)
+	admin := model.AccessTuple{UserID: "admin", Relation: model.RelationPlatformAdmin, Object: model.PlatformObject}
+	check := func(user string, want bool) {
+		t.Helper()
+		for _, key := range []model.Permission{model.PermissionPlatformTenantList, model.PermissionPlatformTenantView} {
+			got, err := checker.Check(ctx, user, key, model.PlatformObject)
+			if err != nil || got != want {
+				t.Errorf("Check(%s, %s) = %v, %v, want %v", user, key, got, err, want)
+			}
+		}
+	}
+
+	if err := writer.Apply(ctx, model.AccessChange{Writes: []model.AccessTuple{admin}}); err != nil {
+		t.Fatal(err)
+	}
+	check("admin", true)
+	check("alice", false)
+	if err := writer.Apply(ctx, model.AccessChange{Deletes: []model.AccessTuple{admin}}); err != nil {
+		t.Fatal(err)
+	}
+	check("admin", false)
+}

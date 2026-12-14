@@ -18,9 +18,13 @@ import (
 // the largest request body accepted
 const maxBodyBytes = 1 << 20
 
+// Registration adds a set of routes that forward to the api service.
+type Registration func(ctx context.Context, routes *runtime.ServeMux, api *grpc.ClientConn) error
+
 // New returns the gateway's HTTP handler. api is the connection to the api
-// service and timeout bounds every call made to it.
-func New(ctx context.Context, api *grpc.ClientConn, timeout time.Duration) (http.Handler, error) {
+// service and timeout bounds every call made to it. more adds the routes the
+// router does not know of itself.
+func New(ctx context.Context, api *grpc.ClientConn, timeout time.Duration, more ...Registration) (http.Handler, error) {
 	routes := runtime.NewServeMux(
 		// REST JSON uses the proto field names; the rest are grpc-gateway's defaults.
 		runtime.WithMarshalerOption(runtime.MIMEWildcard, &runtime.HTTPBodyMarshaler{Marshaler: &runtime.JSONPb{
@@ -35,11 +39,14 @@ func New(ctx context.Context, api *grpc.ClientConn, timeout time.Duration) (http
 		// Without it a form POST also reaches the GET routes.
 		runtime.WithDisablePathLengthFallback(),
 	)
-	if err := apiv1.RegisterGreetingServiceHandler(ctx, routes, api); err != nil {
-		return nil, err
-	}
 	if err := apiv1.RegisterAuthServiceHandler(ctx, routes, api); err != nil {
 		return nil, err
+	}
+
+	for _, register := range more {
+		if err := register(ctx, routes, api); err != nil {
+			return nil, err
+		}
 	}
 
 	mux := http.NewServeMux()

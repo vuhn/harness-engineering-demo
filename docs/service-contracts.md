@@ -6,11 +6,11 @@ Rules around the shared protobuf contracts in `proto/` (see `docs/harness/proto-
 
 | Service | Proto file | Package | Port | Called by |
 | --- | --- | --- | --- | --- |
-| api (Go, `src/services/go/api`) | `proto/core/v1/core.proto` (`GreetingService`), `proto/core/v1/auth.proto` (`AuthService`) | `vuhn.demo.api.v1` | 50051 on 127.0.0.1 (`API_ADDR`) | `gateway` |
+| api (Go, `src/services/go/api`) | `proto/core/v1/auth.proto` (`AuthService`) | `vuhn.demo.api.v1` | 50051 on 127.0.0.1 (`API_ADDR`) | `gateway` |
 | api (platform admin) | `proto/admin/v1/*.proto` (`TenantService`, `UserService`, `MembershipService`, `PlatformAdminService`) | `vuhn.demo.api.admin.v1` | same server | `gateway` |
 | gateway (Go, `src/services/go/gateway`) | none; serves the REST routes annotated in the protos | | HTTP 8080 on 127.0.0.1 (`GATEWAY_ADDR`); calls `API_TARGET` | clients |
 
-`GreetingService` and `AuthService` are served. The admin services are contracts: nothing registers them yet, so `api` answers `UNIMPLEMENTED` and the gateway `404`.
+`api` serves `AuthService` and, of the admin services, `TenantService.ListTenants` and `GetTenant`. The gateway routes to every admin service; an admin RPC that `api` does not serve yet answers `UNIMPLEMENTED` (`501` at the gateway).
 
 The proto directories (`core`, `admin`) do not match their packages (`vuhn.demo.api.v1`, `vuhn.demo.api.admin.v1`); `PACKAGE_DIRECTORY_MATCH` is excepted in `proto/buf.yaml` (see `docs/harness/decisions.md`).
 
@@ -27,7 +27,7 @@ Python imports follow the proto directory (`core.v1`, `admin.v1`), not the packa
 
 | Status | HTTP | Meaning |
 | --- | --- | --- |
-| `INVALID_ARGUMENT` | 400 | The input is invalid (for example a name over 100 characters, or a `page_size` above 100). |
+| `INVALID_ARGUMENT` | 400 | The input is invalid (for example a name over 200 characters, a `page_size` above 100 or an unknown page token). |
 | `FAILED_PRECONDITION` | 400 | A referenced user is deactivated. |
 | `UNAUTHENTICATED` | 401 | No valid token, or a bad sign-in. |
 | `PERMISSION_DENIED` | 403 | The actor is not allowed. The message never says why. |
@@ -51,6 +51,7 @@ An error of `api` carries one `google.rpc.ErrorInfo` detail: `reason` is the err
 | Code | Status | Meaning |
 | --- | --- | --- |
 | `invalid_input` | `INVALID_ARGUMENT` | The input is invalid; the message names the field and the rule. |
+| `unauthenticated` | `UNAUTHENTICATED` | No valid token, or the user is deactivated. |
 | `invalid_credentials` | `UNAUTHENTICATED` | A refused sign-in. It never says why. |
 | `permission_denied` | `PERMISSION_DENIED` | The actor is not allowed. |
 | `not_found` | `NOT_FOUND` | No such record. |
@@ -66,9 +67,8 @@ Routes are `google.api.http` annotations in the protos (googleapis pinned in `pr
 
 | Route | RPC |
 | --- | --- |
-| `GET /v1/greeting?name=` | `GreetingService.SayHello` |
 | `POST /v1/auth/login` | `AuthService.SignIn` |
-| `/v1/platform/...` | the admin services (not served yet); each route is annotated in `proto/admin/v1` |
+| `/v1/platform/...` | the admin services; each route is annotated in `proto/admin/v1` |
 
 Success is `200`, also for a creation. REST JSON uses the proto field names (`access_token`, `tenant_id`). A request body over 1 MiB is refused with `413` before `api` is called; reading a request is bounded to 10 seconds.
 
@@ -82,8 +82,7 @@ The gateway maps a gRPC status to HTTP with `grpc-gateway`'s defaults (the HTTP 
 - The gateway forwards only `Authorization`, plus the `x-forwarded-host` and `x-forwarded-for` that `grpc-gateway` adds; client `Grpc-Metadata-*` headers are dropped. `api` reads only the last entry of `x-forwarded-for`, the address the gateway saw, to count failed sign-ins (the connection's address when that entry is missing or not an IP address). No gRPC response header or trailer of `api` reaches the HTTP client.
 - `api` reads the optional metadata `x-request-id`, `x-tenant-id`, `x-user-id` and `x-item-id` for its logs only (`src/services/go/api/ARCHITECTURE.md` "Request logging") and answers `x-request-id` in a header. The gateway forwards none of them, so a REST call gets a new request id and no claimed ids.
 - The gateway's deadline for a call is 5 seconds.
-- The caller identity is the token of `AuthService.SignIn`, sent as `Authorization: Bearer <token>`. Every RPC of the admin services needs it and checks the permission key named in its comment; no RPC verifies it yet.
-- `SayHello` still uses a fixed mock actor; its allow-list gives no real protection.
+- The caller identity is the token of `AuthService.SignIn`, sent as `Authorization: Bearer <token>`. Every RPC of the admin services needs it and checks the permission key named in its comment. `api` verifies it and reads the user's status on each call, then asks OpenFGA (2 s deadline, fail closed).
 
 ## Rollout order
 

@@ -262,7 +262,7 @@ func TestIntegrationQueriesUseIndexes(t *testing.T) {
 	tests := map[string]planCase{
 		// db-design.md Q3, Q6 and Q8, with their keyset and order
 		"tenant list": {
-			query: "SELECT id, name, status, created_at FROM tenants WHERE deleted_at IS NULL AND (lower(name), id) > ('b', " + id + ") " +
+			query: "SELECT id, name, status, created_at FROM tenants WHERE deleted_at IS NULL AND (lower(name), id) > (lower('B'), " + id + ") " +
 				"ORDER BY lower(name), id LIMIT 51",
 			wantIndex: "tenants_name_idx",
 		},

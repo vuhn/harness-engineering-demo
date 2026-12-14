@@ -1,0 +1,43 @@
+package helper_test
+
+import (
+	"encoding/base64"
+	"errors"
+	"testing"
+
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
+	"github.com/vuhn/harness-engineering-demo/api/service/helper"
+)
+
+func TestDecodePageToken(t *testing.T) {
+	type tokenCase struct {
+		token    string
+		wantText string
+		wantID   string
+		wantErr  error
+	}
+	const id = "00000002-0000-4000-8000-000000000001"
+	raw := func(s string) string { return base64.RawURLEncoding.EncodeToString([]byte(s)) }
+	invalid := tokenCase{wantErr: apperror.ErrInvalidInput}
+	refused := func(token string) tokenCase { c := invalid; c.token = token; return c }
+
+	tests := map[string]tokenCase{
+		"the first page":    {},
+		"an encoded key":    {token: helper.EncodePageToken(`Ünï "quoted" <name>`, id), wantText: `Ünï "quoted" <name>`, wantID: id},
+		"not base64":        refused("%%%"),
+		"not json":          refused(raw("acme")),
+		"one value":         refused(raw(`["acme"]`)),
+		"three values":      refused(raw(`["acme","` + id + `","x"]`)),
+		"not an id":         refused(raw(`["acme","1"]`)),
+		"a NUL in the text": refused(raw(`["a\u0000","` + id + `"]`)),
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			text, gotID, err := helper.DecodePageToken(tc.token)
+
+			if text != tc.wantText || gotID != tc.wantID || !errors.Is(err, tc.wantErr) {
+				t.Errorf("DecodePageToken = %q, %q, %v", text, gotID, err)
+			}
+		})
+	}
+}

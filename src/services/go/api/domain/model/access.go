@@ -52,6 +52,9 @@ const (
 // PlatformID is the ID of the single platform object.
 const PlatformID = "main"
 
+// PlatformObject is that object, on which the platform permissions are checked.
+var PlatformObject = Object{Type: ObjectPlatform, ID: PlatformID}
+
 // Object is one thing access is granted on.
 type Object struct {
 	Type ObjectType

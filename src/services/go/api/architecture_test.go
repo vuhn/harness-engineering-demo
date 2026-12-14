@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -64,6 +65,9 @@ func TestLayerImports(t *testing.T) {
 				if msg := check(r.allowed, r.thirdParty, r.stubs, p); msg != "" {
 					t.Errorf("%s imports %s: %s", path, p, msg)
 				}
+				if msg := adminViolation(path, p); msg != "" {
+					t.Errorf("%s imports %s: %s", path, p, msg)
+				}
 			}
 		}
 		return nil
@@ -100,6 +104,53 @@ func check(allowed []string, thirdParty, stubs bool, p string) string {
 	return ""
 }
 
+// adminViolation returns why the source file at path may not import p under the
+// audience rule of layer-structure.md "Separating an audience", or "".
+func adminViolation(path, p string) string {
+	rel, ours := strings.CutPrefix(p, modulePath+"/")
+	if !ours {
+		return ""
+	}
+	target := strings.Split(rel, "/")
+	source := strings.Split(filepath.ToSlash(filepath.Dir(path)), "/")
+	switch {
+	case slices.Contains(source, "admin"):
+		delivery := target[0] == "handler" || target[0] == "usecase" || target[0] == "service"
+		if delivery && !slices.Contains(target, "admin") && !slices.Contains(target, "helper") {
+			return "admin code imports only admin/ and helper/ packages of handler, usecase and service"
+		}
+	case slices.Contains(target, "admin") && source[0] != "cmd":
+		return "only admin code and the composition root import admin/"
+	}
+	return ""
+}
+
+func TestAdminRule(t *testing.T) {
+	type adminCase struct {
+		path       string
+		importPath string
+		refused    bool
+	}
+	in := func(p string) string { return modulePath + "/" + p }
+	tests := map[string]adminCase{
+		"admin imports admin":                {path: "service/admin/x.go", importPath: in("usecase/admin/input")},
+		"admin imports a helper":             {path: "handler/grpc/admin/x.go", importPath: in("handler/grpc/helper")},
+		"admin imports the domain":           {path: "service/admin/x.go", importPath: in("domain/model")},
+		"the composition root imports admin": {path: "cmd/api/wire.go", importPath: in("service/admin")},
+		"admin imports a shared usecase":     {path: "service/admin/x.go", importPath: in("usecase/input"), refused: true},
+		"admin imports the shared handler":   {path: "handler/grpc/admin/x.go", importPath: in("handler/grpc"), refused: true},
+		"shared code imports admin":          {path: "service/x.go", importPath: in("usecase/admin"), refused: true},
+		"a shared helper imports admin":      {path: "service/helper/x.go", importPath: in("usecase/admin/output"), refused: true},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if msg := adminViolation(tc.path, tc.importPath); (msg != "") != tc.refused {
+				t.Errorf("%s -> %s: %q", tc.path, tc.importPath, msg)
+			}
+		})
+	}
+}
+
 func TestCheckRejectsViolations(t *testing.T) {
 	type violationCase struct {
 		allowed    []string
@@ -110,7 +161,7 @@ func TestCheckRejectsViolations(t *testing.T) {
 
 	handlerAllowed := []string{"domain/model", "usecase", "handler"}
 	tests := map[string]violationCase{
-		"business layer imports infrastructure": {allowed: []string{"domain"}, importPath: modulePath + "/infrastructure/mock"},
+		"business layer imports infrastructure": {allowed: []string{"domain"}, importPath: modulePath + "/infrastructure/postgres"},
 		"business layer imports third party":    {allowed: []string{"domain"}, importPath: "google.golang.org/grpc"},
 		"business layer imports stubs":          {allowed: []string{"domain"}, importPath: stubPath + "/core/v1"},
 		"application errors import a layer":     {thirdParty: true, importPath: modulePath + "/domain/model"},
