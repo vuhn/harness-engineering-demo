@@ -1,0 +1,229 @@
+syntax = "proto3";
+
+package vuhn.demo.api.admin.v1;
+
+import "admin/v1/membership.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1;adminv1";
+
+// TenantService manages tenants for the platform admin. It is owned by the api
+// service. Every RPC needs a bearer token and checks the permission it names on
+// the platform, before it looks up any target. A deleted tenant is NOT_FOUND.
+service TenantService {
+  // CreateTenant creates a tenant with its first tenant_admin, who must be an
+  // existing active user. Permission: `platform.tenant.create`.
+  rpc CreateTenant(CreateTenantRequest) returns (CreateTenantResponse) {
+    option (google.api.http) = {
+      post: "/v1/platform/tenants"
+      body: "*"
+    };
+  }
+
+  // ListTenants lists tenants that are not deleted, ordered by name.
+  // Permission: `platform.tenant.list`.
+  rpc ListTenants(ListTenantsRequest) returns (ListTenantsResponse) {
+    option (google.api.http) = {get: "/v1/platform/tenants"};
+  }
+
+  // GetTenant returns one tenant and its AI assistant switch.
+  // Permission: `platform.tenant.view`.
+  rpc GetTenant(GetTenantRequest) returns (GetTenantResponse) {
+    option (google.api.http) = {get: "/v1/platform/tenants/{tenant_id}"};
+  }
+
+  // ListTenantMembers lists the members of a tenant, ordered by username.
+  // Permission: `platform.tenant.view`.
+  rpc ListTenantMembers(ListTenantMembersRequest) returns (ListTenantMembersResponse) {
+    option (google.api.http) = {get: "/v1/platform/tenants/{tenant_id}/members"};
+  }
+
+  // RenameTenant changes the name of a tenant. Names may repeat.
+  // Permission: `platform.tenant.edit`.
+  rpc RenameTenant(RenameTenantRequest) returns (RenameTenantResponse) {
+    option (google.api.http) = {
+      patch: "/v1/platform/tenants/{tenant_id}"
+      body: "*"
+    };
+  }
+
+  // SuspendTenant suspends a tenant: every tenant permission in it is denied.
+  // Repeating succeeds. Permission: `platform.tenant.suspend`.
+  rpc SuspendTenant(SuspendTenantRequest) returns (SuspendTenantResponse) {
+    option (google.api.http) = {
+      post: "/v1/platform/tenants/{tenant_id}:suspend"
+      body: "*"
+    };
+  }
+
+  // ReactivateTenant makes a suspended tenant active again. Repeating succeeds.
+  // Permission: `platform.tenant.reactivate`.
+  rpc ReactivateTenant(ReactivateTenantRequest) returns (ReactivateTenantResponse) {
+    option (google.api.http) = {
+      post: "/v1/platform/tenants/{tenant_id}:reactivate"
+      body: "*"
+    };
+  }
+
+  // DeleteTenant soft-deletes a tenant. It cannot be restored. The caller must
+  // repeat the tenant name. Permission: `platform.tenant.delete`.
+  rpc DeleteTenant(DeleteTenantRequest) returns (DeleteTenantResponse) {
+    option (google.api.http) = {
+      post: "/v1/platform/tenants/{tenant_id}:delete"
+      body: "*"
+    };
+  }
+
+  // SetTenantAssistant switches the AI assistant of a tenant on or off.
+  // Permission: `platform.tenant.assistant.edit`.
+  rpc SetTenantAssistant(SetTenantAssistantRequest) returns (SetTenantAssistantResponse) {
+    option (google.api.http) = {
+      put: "/v1/platform/tenants/{tenant_id}/assistant"
+      body: "*"
+    };
+  }
+}
+
+// Tenant is a tenant as the platform admin sees it.
+message Tenant {
+  // UUID of the tenant.
+  string id = 1;
+  // Name, 1 to 200 characters.
+  string name = 2;
+  // "active" or "suspended".
+  string status = 3;
+  // Number of members with the role tenant_admin.
+  int32 tenant_admin_count = 4;
+  // Number of members of every role, tenant_admin and custom included.
+  int32 member_count = 5;
+  // When the tenant was created.
+  google.protobuf.Timestamp created_at = 6;
+}
+
+// CreateTenantRequest is the input of CreateTenant.
+message CreateTenantRequest {
+  // Name of the tenant. Required; 1 to 200 characters.
+  string name = 1;
+  // UUID of the active user who becomes the first tenant_admin. Required.
+  string admin_user_id = 2;
+}
+
+// CreateTenantResponse is the output of CreateTenant.
+message CreateTenantResponse {
+  // The new tenant.
+  Tenant tenant = 1;
+}
+
+// ListTenantsRequest is the input of ListTenants.
+message ListTenantsRequest {
+  // "active" or "suspended"; empty lists both.
+  string status = 1;
+  // Page size: 0 means 50; above 100 is INVALID_ARGUMENT.
+  int32 page_size = 2;
+  // next_page_token of the previous page; empty for the first page.
+  string page_token = 3;
+}
+
+// ListTenantsResponse is the output of ListTenants.
+message ListTenantsResponse {
+  // One page of tenants.
+  repeated Tenant tenants = 1;
+  // Token of the next page; empty on the last one.
+  string next_page_token = 2;
+}
+
+// GetTenantRequest is the input of GetTenant.
+message GetTenantRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+}
+
+// GetTenantResponse is the output of GetTenant.
+message GetTenantResponse {
+  // The tenant.
+  Tenant tenant = 1;
+  // Whether the AI assistant is on for the tenant.
+  bool assistant_enabled = 2;
+}
+
+// ListTenantMembersRequest is the input of ListTenantMembers.
+message ListTenantMembersRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // Page size: 0 means 50; above 100 is INVALID_ARGUMENT.
+  int32 page_size = 2;
+  // next_page_token of the previous page; empty for the first page.
+  string page_token = 3;
+}
+
+// ListTenantMembersResponse is the output of ListTenantMembers.
+message ListTenantMembersResponse {
+  // One page of members.
+  repeated Member members = 1;
+  // Token of the next page; empty on the last one.
+  string next_page_token = 2;
+}
+
+// RenameTenantRequest is the input of RenameTenant.
+message RenameTenantRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // New name. Required; 1 to 200 characters.
+  string name = 2;
+}
+
+// RenameTenantResponse is the output of RenameTenant.
+message RenameTenantResponse {
+  // The renamed tenant.
+  Tenant tenant = 1;
+}
+
+// SuspendTenantRequest is the input of SuspendTenant.
+message SuspendTenantRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+}
+
+// SuspendTenantResponse is the output of SuspendTenant.
+message SuspendTenantResponse {
+  // The suspended tenant.
+  Tenant tenant = 1;
+}
+
+// ReactivateTenantRequest is the input of ReactivateTenant.
+message ReactivateTenantRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+}
+
+// ReactivateTenantResponse is the output of ReactivateTenant.
+message ReactivateTenantResponse {
+  // The reactivated tenant.
+  Tenant tenant = 1;
+}
+
+// DeleteTenantRequest is the input of DeleteTenant.
+message DeleteTenantRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // Must equal the tenant name exactly. Required.
+  string confirm_name = 2;
+}
+
+// DeleteTenantResponse is the output of DeleteTenant.
+message DeleteTenantResponse {}
+
+// SetTenantAssistantRequest is the input of SetTenantAssistant.
+message SetTenantAssistantRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // true switches the assistant on, false off.
+  bool enabled = 2;
+}
+
+// SetTenantAssistantResponse is the output of SetTenantAssistant.
+message SetTenantAssistantResponse {
+  // The tenant.
+  Tenant tenant = 1;
+}

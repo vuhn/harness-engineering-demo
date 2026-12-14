@@ -2,6 +2,36 @@
 
 Why the repo is shaped this way. One entry per decision; add new ones at the top.
 
+## Admin endpoints are kept apart from tenant endpoints
+- **Reason:** the user asked for it. Platform admin schemas, handlers, usecases and services are in their own folders, so tenant code cannot reach them by accident.
+- **Rejected:** a separate admin deployable; separating only the proto files.
+- **Accepted cost:** two proto folders for `api` and one more import rule. The separation grants nothing: every operation still calls the authorizer.
+- **Where:** `proto/admin/v1`, `docs/harness/layer-structure.md` "Separating an audience", `specs/platform-admin/system-design.md`.
+
+## Access tuples are loaded by an operator command that only adds
+- **Reason:** the seed data, and an emptied OpenFGA store, need the tuples Postgres implies.
+- **Rejected:** also removing extra tuples (the user's choice: enough for a local demo).
+- **Accepted cost:** a stray tuple left by a failed commit stays until someone repeats or reverses the action.
+- **Where:** `cmd/fga-load` of `api` (not built yet), `docs/permissions-list.md`.
+
+## The web app keeps the login token in `sessionStorage`
+- **Reason:** it survives a reload, and the token lasts at most 1 hour.
+- **Rejected:** memory only (lost on reload); a cookie (needs CSRF protection and differs from `docs/ARCHITECTURE.md` section 4).
+- **Accepted cost:** an injected script could read it.
+- **Where:** `src/services/frontend/admin` (not built yet).
+
+## The sign-in rate limit is held in memory
+- **Reason:** the simplest limit that needs no new store.
+- **Rejected:** a limit shared between instances.
+- **Accepted cost:** it resets on restart and assumes one `api` instance; an attacker on the same address can still slow one account.
+- **Where:** `infrastructure/memory` of `api` (not built yet).
+
+## platform-admin is planned as one PR per feature
+- **Reason:** the user chose it. At this early stage, one task per service and endpoint meant 50 PRs; one PR per feature, through `api`, `gateway` and the web app, can be checked on the web.
+- **Rejected:** the default "one task = one deployable x one endpoint" of the `plan-tasks` and `build-task` skills, which stays for other features.
+- **Accepted cost:** large PRs that are harder to review and revert. Kept: a commit per endpoint, one approved contract per task, both reviewers.
+- **Where:** `specs/platform-admin/plan.md`.
+
 ## The platform admin web app uses React, Vite and Ant Design
 - **Reason:** the user asked for React with a common, easy to use UI framework; Ant Design ships the tables, forms and layout that admin screens need.
 - **Rejected:** MUI and Mantine, which are also sound but were judged to need more assembly for data-heavy screens; `services/fe/admin`, the folder in the earlier scratch ask.
@@ -136,9 +166,10 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 - **Rejected:** hand-written fakes (drift, each test file redefines them); `mockery` (not pinned by the repo); one central `mock/` package and a generate script (the user chose a Makefile in the service and mocks beside their interfaces). Cost accepted: `mocks/` folders sit inside the business layers, so `layer-structure.md` rules 1 and 8 get an explicit exception (rule 13) and the layer test skips them.
 - **Where:** `src/services/go/api/Makefile` (`mock`, `mock-check`), `mockgen` as a `tool` in `go.mod`, `*_mock.go` in `.agents/generated-paths`, `go-api` skill "Unit tests", `layer-checklist.md` G3, `layer-structure.md` rule 13.
 
-## Proto file `proto/core/v1/core.proto` declares package `vuhn.demo.api.v1`
-- **Reason:** the user chose a short directory name (`core`) and a package named after the owning service (`api`).
-- **Rejected:** `proto/vuhn/demo/api/v1/`, the layout `proto-conventions.md` rule 1 prescribes. It would keep buf's `PACKAGE_DIRECTORY_MATCH` and make the import path say whose schema it is. Accepted risk: a second schema also under `proto/core/v1` would collide, and the path does not show the package owner.
+## Proto directories `proto/core/v1` and `proto/admin/v1` do not match their packages
+- **Reason:** the user chose short directory names: `core` (package `vuhn.demo.api.v1`) and `admin` (package `vuhn.demo.api.admin.v1`), both owned by `api`.
+- **Rejected:** `proto/vuhn/demo/api/...`, the layout `proto-conventions.md` rule 1 prescribes. It would keep buf's `PACKAGE_DIRECTORY_MATCH` and make the import path say whose schema it is.
+- **Accepted cost:** this departs from rule 1 and, with two folders for one service, from rule 2. Another schema under either folder would collide, and the path does not show the owner.
 - **Where:** `proto/buf.yaml` (the one lint exception, with its reason), `docs/service-contracts.md`.
 
 ## <Decision title>

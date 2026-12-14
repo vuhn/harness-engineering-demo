@@ -2,4 +2,5 @@
 # One path per line, relative to the repo root. A folder ends with "/"; anything else is a glob.
 proto/go/
 proto/python/core/
+proto/python/admin/
 *_mock.go

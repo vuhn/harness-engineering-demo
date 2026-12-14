@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package vuhn.demo.api.admin.v1;
+
+import "admin/v1/user.proto";
+import "google/api/annotations.proto";
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1;adminv1";
+
+// PlatformAdminService grants and revokes the platform admin role. It is owned
+// by the api service. Every RPC needs a bearer token and checks the permission
+// it names on the platform, before it looks up any target. Platform admins are
+// listed with UserService.ListUsers.
+service PlatformAdminService {
+  // GrantPlatformAdmin makes an active user a platform admin. Repeating
+  // succeeds. Permission: `platform.admin.grant`.
+  rpc GrantPlatformAdmin(GrantPlatformAdminRequest) returns (GrantPlatformAdminResponse) {
+    option (google.api.http) = {put: "/v1/platform/admins/{user_id}"};
+  }
+
+  // RevokePlatformAdmin takes the role away; a user who is not a platform admin
+  // is answered with success. Revoking the last active one is ABORTED.
+  // Permission: `platform.admin.revoke`.
+  rpc RevokePlatformAdmin(RevokePlatformAdminRequest) returns (RevokePlatformAdminResponse) {
+    option (google.api.http) = {delete: "/v1/platform/admins/{user_id}"};
+  }
+}
+
+// GrantPlatformAdminRequest is the input of GrantPlatformAdmin.
+message GrantPlatformAdminRequest {
+  // UUID of the user. Required.
+  string user_id = 1;
+}
+
+// GrantPlatformAdminResponse is the output of GrantPlatformAdmin.
+message GrantPlatformAdminResponse {
+  // The user, now a platform admin.
+  User user = 1;
+}
+
+// RevokePlatformAdminRequest is the input of RevokePlatformAdmin.
+message RevokePlatformAdminRequest {
+  // UUID of the user. Required.
+  string user_id = 1;
+}
+
+// RevokePlatformAdminResponse is the output of RevokePlatformAdmin.
+message RevokePlatformAdminResponse {
+  // The user, no longer a platform admin.
+  User user = 1;
+}

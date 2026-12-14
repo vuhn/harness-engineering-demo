@@ -20,6 +20,7 @@ Used by `task-reviewer` (item 3) for the rules of `layer-structure.md` that a sc
 | 12 | Is generated code edited by hand, copied into the service, or generated into the service tree? Was the schema changed first? | 11 |
 | 13 | Does the service authorize first (input already validated by the handler), then use gateways? Any permission tuple, query text or payload formatting in it? | 12 |
 | 14 | Does a usecase method take `ctx` plus one input only, and return an output with its own fields (no model type)? Is a gateway method with more than 3 parameters grouped? | Operation signatures |
+| 15 | Is an admin operation in the `admin/` folders, and nothing shared placed there? Does an admin operation still call the authorizer? | Separating an audience |
 
 ## Proto contract (when the diff touches `.proto` files)
 

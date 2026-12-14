@@ -11,8 +11,8 @@ lint:
   use:
     - STANDARD
   except:
-    # Decision (docs/harness/decisions.md): the file lives in proto/core/v1 but declares
-    # package vuhn.demo.api.v1, so the directory does not match the package.
+    # Decision (docs/harness/decisions.md): proto/core/v1 declares package vuhn.demo.api.v1
+    # and proto/admin/v1 declares vuhn.demo.api.admin.v1, so directories do not match packages.
     - PACKAGE_DIRECTORY_MATCH
 breaking:
   use:
