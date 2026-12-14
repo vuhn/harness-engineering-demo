@@ -1,7 +1,7 @@
 # Task T3: Feature: sign-in
 
 Feature: platform-admin | Plan row: T3 (steps T3.1-T3.5) | Deployables: api, gateway, admin | Endpoint: `AuthService.SignIn`, `POST /v1/auth/login`, sign-in page | Est: 20 h
-Status: implemented and reviewed (2026-12-14): task and authz review Accept in round 2; project check and live tests pass. S2, S9, S18 and section 5 changed at review; the changes listed under "Changed after review" were not re-reviewed
+Status: merged (PR #14, 2026-12-14), project check and live tests pass on `main`; the browser check is not recorded. Task and authz review Accept in round 2. S2, S9, S18 and section 5 changed at review; the changes listed under "Changed after review" were not re-reviewed
 Parent docs read: requirements AC1, AC16; system-design "Sign-in", "Login and tokens", "Configuration", "API contract"; db-design Q1; plan T3, "DB design coverage", "Test plan"
 
 ## 1. Task
@@ -145,4 +145,4 @@ Defaults chosen here, to confirm at approval:
 - `iss` is `knowledge-hub-api`.
 
 ## Blockers / Next step
-No blockers. Left: confirm the browser check of "Done when", then merge the PR. For T4: nothing verifies the token yet, and the authorizer must read the user status on each request.
+No blockers. For T4: nothing verifies the token yet, and the authorizer must read the user status on each request.
