@@ -97,9 +97,6 @@ func TestContractRoutes(t *testing.T) {
 	got := map[string]string{}
 	for _, f := range contractFiles() {
 		for i := range f.Services().Len() {
-			if f.Services().Get(i).FullName() == "vuhn.demo.api.v1.GreetingService" {
-				continue // its schema is deleted next
-			}
 			methods := f.Services().Get(i).Methods()
 			for j := range methods.Len() {
 				got[string(methods.Get(j).FullName())] = routeOf(methods.Get(j))
