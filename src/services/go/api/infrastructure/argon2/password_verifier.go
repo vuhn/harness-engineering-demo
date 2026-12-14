@@ -13,7 +13,7 @@ import (
 	"golang.org/x/crypto/argon2"
 
 	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
-	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 )
 
 // The cost of a hash, as the seed data has it. A stored hash may not ask for
@@ -74,7 +74,7 @@ func (v *PasswordVerifier) Verify(ctx context.Context, password, encoded string)
 	select {
 	case v.slots <- struct{}{}:
 	default:
-		return false, model.ErrTooManyAttempts
+		return false, apperror.ErrTooManyAttempts
 	}
 	defer func() { <-v.slots }()
 	if err := ctx.Err(); err != nil {

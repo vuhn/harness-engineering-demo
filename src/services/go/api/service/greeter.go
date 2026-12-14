@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
-	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/helper"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/input"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/output"
@@ -30,7 +30,7 @@ func NewGreeterService(authorizer helper.Authorizer, greetings gateway.GreetingP
 func (s *GreeterService) SayHello(ctx context.Context, in input.SayHello) (*output.SayHello, error) {
 	// S3: authorize; any error is a denial (fail closed).
 	if err := s.authorizer.Authorize(ctx, in.Actor, actionSayHello); err != nil {
-		return nil, model.ErrForbidden
+		return nil, apperror.ErrPermissionDenied
 	}
 	// S4: read through the gateway and build the message.
 	g, err := s.greetings.Greeting(ctx)

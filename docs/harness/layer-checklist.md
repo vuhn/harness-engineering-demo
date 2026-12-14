@@ -6,11 +6,11 @@ Used by `task-reviewer` (item 3) for the rules of `layer-structure.md` that a sc
 
 | # | Question | Rule |
 | --- | --- | --- |
-| 1 | Does any `domain`, `usecase` or `service` file import an SDK, framework, driver, generated message type or third-party package? Does an inner layer import an outer one? | 1 |
+| 1 | Does any `domain`, `usecase` or `service` file import an SDK, framework, driver, generated message type or third-party package (`service` may import the application error package)? Does an inner layer import an outer one? | 1 |
 | 2 | Is a concrete type built anywhere except the composition root? Does a service hold a concrete type? | 2 |
 | 3 | Is each new operation a usecase interface, a service file of the same name and wiring? Is it named for the business, not the mechanism? | 3 |
 | 4 | Was a domain merged behind a shared abstraction, or a generic service or handler added? | 4 |
-| 5 | Is each handler method thin: decode, validate through the injected validator, ONE usecase call, encode, map errors? Any business rule, loop over data or second usecase call in it? Is input validation done in the handler and not repeated in the service? | 5 |
+| 5 | Is each handler method thin: decode, validate through the injected validator, ONE usecase call, encode, return the error as it is for the interceptor to map? Any business rule, loop over data or second usecase call in it? Is input validation done in the handler and not repeated in the service? | 5 |
 | 6 | Are DTOs and generated messages converted only in `mapper/`, both directions? Does every mapper function have its own unit test, checking every field? A handler test does not replace it. | 5 |
 | 7 | Is a technology's row or wire shape typed inside `infrastructure/` (`entity`), not a loose dict and not in `domain/model`? | 6 |
 | 8 | Do rules, defaults, scoring, templates and prompts live in `service/`, with `infrastructure/` only adapting the technology? | 7 |
@@ -20,7 +20,7 @@ Used by `task-reviewer` (item 3) for the rules of `layer-structure.md` that a sc
 | 12 | Is generated code edited by hand, copied into the service, or generated into the service tree? Was the schema changed first? | 11 |
 | 13 | Does the service authorize first (input already validated by the handler), then use gateways? Any permission tuple, query text or payload formatting in it? | 12 |
 | 14 | Does a usecase method take `ctx` plus one input only, and return an output with its own fields (no model type)? Is a gateway method with more than 3 parameters grouped? | Operation signatures |
-| 16 | Does `infrastructure/` wrap, classify or log a dependency's error, or turn a missing record into an error? Does the service log the failure and map it? | 14 |
+| 16 | Does `infrastructure/` wrap, classify or log a dependency's error, or turn a missing record into an error? Does the service log the failure and turn it into an application error? | 14 |
 | 15 | Is an admin operation in the `admin/` folders, and nothing shared placed there? Does an admin operation still call the authorizer? | Separating an audience |
 
 ## Proto contract (when the diff touches `.proto` files)

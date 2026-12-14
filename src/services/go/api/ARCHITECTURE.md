@@ -6,7 +6,8 @@ A request runs `handler/grpc -> usecase.Greeter -> service.GreeterService -> gat
 
 | Layer | Folder | Files |
 | --- | --- | --- |
-| model | `domain/model` | `greeting.go`, `errors.go` |
+| model | `domain/model` | `greeting.go` |
+| errors | `internal/apperror` | `app_error.go` (`AppError` and its gRPC status), `errors.go` (the errors and their codes) |
 | gateway | `domain/gateway` | `greeting_provider.go` |
 | usecase | `usecase` | `greeter.go`, `input/greeting.go`, `output/greeting.go`, `helper/authorizer.go` |
 | service | `service` | `greeter.go`, `helper/authorizer.go` (allow-list rule) |
@@ -41,7 +42,7 @@ It is public. The service reserves an attempt before it reads anything, so paral
 
 Rules checked by `architecture_test.go`: business layers import only the standard library and inner layers; generated stubs are imported only by `handler/` and `cmd/`; messages are converted only in `mapper/`.
 
-Errors: `infrastructure/` passes a dependency's error up as it is, and a missing single record is `nil` with no error. `service/` logs the failure (a JSON `slog` logger injected by the composition root) and names it, `ErrUnavailable` for a store (`layer-structure.md` rule 14).
+Errors: `infrastructure/` passes a dependency's error up as it is, and a missing single record is `nil` with no error. `service/` logs the failure (a JSON `slog` logger injected by the composition root) and names it, `apperror.ErrUnavailable.WithCause(err)` for a store (`layer-structure.md` rule 14). Handlers return errors as they are; `helper.ErrorInterceptor`, registered in `cmd/api`, answers with the status, message and code of the `AppError`, and logs anything else as internal (`layer-structure.md` "Application errors").
 
 ## Database
 

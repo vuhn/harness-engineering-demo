@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vuhn/harness-engineering-demo/api/domain/model"
 	"github.com/vuhn/harness-engineering-demo/api/handler/grpc/helper"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/input"
 )
 
@@ -20,7 +20,7 @@ func TestStructValidator(t *testing.T) {
 	tests := map[string]validateCase{
 		"empty name":                 {in: input.SayHello{Actor: "a"}},
 		"100 characters (200 bytes)": {in: input.SayHello{Actor: "a", Name: strings.Repeat("é", 100)}},
-		"101 characters":             {in: input.SayHello{Actor: "a", Name: strings.Repeat("x", 101)}, wantErr: model.ErrInvalidInput},
+		"101 characters":             {in: input.SayHello{Actor: "a", Name: strings.Repeat("x", 101)}, wantErr: apperror.ErrInvalidInput},
 	}
 
 	for name, tc := range tests {
@@ -49,7 +49,7 @@ func TestStructValidator_ErrorDoesNotEchoValue(t *testing.T) {
 func TestStructValidator_NonStructIsNotInvalidInput(t *testing.T) {
 	err := helper.NewStructValidator().Validate(context.Background(), 42)
 
-	if err == nil || errors.Is(err, model.ErrInvalidInput) {
+	if err == nil || errors.Is(err, apperror.ErrInvalidInput) {
 		t.Fatalf("err = %v, want a non-ErrInvalidInput error", err)
 	}
 }

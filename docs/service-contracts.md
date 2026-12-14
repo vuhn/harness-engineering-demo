@@ -35,8 +35,29 @@ Python imports follow the proto directory (`core.v1`, `admin.v1`), not the packa
 | `ALREADY_EXISTS` | 409 | Username taken, or already a member. |
 | `ABORTED` | 409 | The change would leave no `tenant_admin` or no platform admin; the message names the rule. |
 | `RESOURCE_EXHAUSTED` | 429 | Too many sign-in attempts. |
-| `INTERNAL` | 500 | Anything else. The message is generic; the server does not log the cause yet. |
+| `INTERNAL` | 500 | Anything else. The message is generic; `api` logs the cause. |
 | `UNAVAILABLE` | 503 | A dependency (Postgres, OpenFGA) is unavailable. |
+
+### Error codes
+
+An error of `api` carries one `google.rpc.ErrorInfo` detail: `reason` is the error code (lower snake case) and `domain` is `api`. A client decides by the code, never by the message. A code does not change or get reused once a client reads it.
+
+```json
+{"code": 16, "message": "invalid username or password",
+ "details": [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "invalid_credentials", "domain": "api"}]}
+```
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `invalid_input` | `INVALID_ARGUMENT` | The input is invalid; the message names the field and the rule. |
+| `invalid_credentials` | `UNAUTHENTICATED` | A refused sign-in. It never says why. |
+| `permission_denied` | `PERMISSION_DENIED` | The actor is not allowed. |
+| `not_found` | `NOT_FOUND` | No such record. |
+| `too_many_attempts` | `RESOURCE_EXHAUSTED` | Too many sign-in attempts. |
+| `unavailable` | `UNAVAILABLE` | A dependency is unavailable. |
+| `internal_error` | `INTERNAL` | Anything else. |
+
+An answer that `api` did not make (`UNIMPLEMENTED`, a deadline, a gateway error) has no code, and the gateway drops the detail of every 5xx.
 
 ## REST
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/usecase"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/input"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/output"
@@ -59,7 +60,7 @@ func (s *PasswordSignInService) SignIn(ctx context.Context, in input.PasswordSig
 	user, err := s.users.FindUser(ctx, in.Username)
 	if err != nil {
 		s.log.ErrorContext(ctx, "sign in: find user", "error", err)
-		return nil, fmt.Errorf("sign in: %w: %w", model.ErrUnavailable, err)
+		return nil, apperror.ErrUnavailable.WithCause(err)
 	}
 	var hash string // none for no user: verified against nobody
 	if user != nil {
@@ -68,19 +69,20 @@ func (s *PasswordSignInService) SignIn(ctx context.Context, in input.PasswordSig
 	matches, err := s.passwords.Verify(ctx, in.Password, hash)
 	if err != nil {
 		// being busy is a refusal, not a failure
-		if !errors.Is(err, model.ErrTooManyAttempts) {
-			s.log.ErrorContext(ctx, "sign in: verify password", "error", err)
+		if errors.Is(err, apperror.ErrTooManyAttempts) {
+			return nil, fmt.Errorf("sign in: %w", err)
 		}
-		return nil, fmt.Errorf("sign in: %w", err)
+		s.log.ErrorContext(ctx, "sign in: verify password", "error", err)
+		return nil, apperror.ErrInternal.WithCause(err)
 	}
 	if user == nil || !matches || user.Status != model.UserActive {
 		outcome = model.SignInFailed
-		return nil, fmt.Errorf("sign in: %w", model.ErrUnauthenticated)
+		return nil, apperror.ErrInvalidCredentials
 	}
 	token, err := s.tokens.IssueToken(ctx, user.ID)
 	if err != nil {
 		s.log.ErrorContext(ctx, "sign in: issue token", "error", err)
-		return nil, fmt.Errorf("sign in: %w", err)
+		return nil, apperror.ErrInternal.WithCause(err)
 	}
 	outcome = model.SignInSucceeded
 	return &output.PasswordSignIn{AccessToken: token.Value, ExpiresIn: token.ExpiresIn}, nil

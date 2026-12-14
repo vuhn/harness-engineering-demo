@@ -91,7 +91,7 @@ func newServer(cfg config, users gateway.UserRepository, logger *slog.Logger) (*
 		logger,
 	)
 
-	srv := grpc.NewServer()
+	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(grpchelper.ErrorInterceptor(logger)))
 	apiv1.RegisterGreetingServiceServer(srv, grpchandler.NewGreetingHandler(greeter, validator, cfg.actor))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
 	healthpb.RegisterHealthServer(srv, health.NewServer())

@@ -1,7 +1,6 @@
 package grpchandler_test
 
 import (
-	"context"
 	"errors"
 	"testing"
 
@@ -9,9 +8,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/vuhn/harness-engineering-demo/api/domain/model"
 	grpchandler "github.com/vuhn/harness-engineering-demo/api/handler/grpc"
 	validatormocks "github.com/vuhn/harness-engineering-demo/api/handler/grpc/helper/mocks"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/input"
 	usecasemocks "github.com/vuhn/harness-engineering-demo/api/usecase/mocks"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/output"
@@ -51,7 +50,7 @@ func TestSayHello(t *testing.T) {
 		"invalid input: usecase not called": {
 			req: &apiv1.SayHelloRequest{Name: "x"},
 			setup: func(m sayHelloMocks) {
-				m.validator.EXPECT().Validate(gomock.Any(), input.SayHello{Actor: "mock-user", Name: "x"}).Return(model.ErrInvalidInput)
+				m.validator.EXPECT().Validate(gomock.Any(), input.SayHello{Actor: "mock-user", Name: "x"}).Return(apperror.ErrInvalidInput)
 			},
 			wantCode:   codes.InvalidArgument,
 			wantErrMsg: "invalid input",
@@ -62,7 +61,7 @@ func TestSayHello(t *testing.T) {
 				in := input.SayHello{Actor: "mock-user", Name: "Bo"}
 				gomock.InOrder(
 					m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
-					m.greeter.EXPECT().SayHello(gomock.Any(), in).Return(nil, model.ErrForbidden),
+					m.greeter.EXPECT().SayHello(gomock.Any(), in).Return(nil, apperror.ErrPermissionDenied),
 				)
 			},
 			wantCode:   codes.PermissionDenied,
@@ -91,7 +90,8 @@ func TestSayHello(t *testing.T) {
 			}
 			tc.setup(m)
 
-			resp, err := grpchandler.NewGreetingHandler(m.greeter, m.validator, "mock-user").SayHello(context.Background(), tc.req)
+			h := grpchandler.NewGreetingHandler(m.greeter, m.validator, "mock-user")
+			resp, err := answered(tc.req, h.SayHello)
 
 			if got := status.Code(err); got != tc.wantCode {
 				t.Fatalf("code = %v, want %v (err: %v)", got, tc.wantCode, err)

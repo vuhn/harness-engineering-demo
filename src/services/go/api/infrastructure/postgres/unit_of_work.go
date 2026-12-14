@@ -10,6 +10,7 @@ import (
 
 	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 )
 
 // The advisory lock keys of the database. Every writer must use these.
@@ -75,7 +76,7 @@ func lock(ctx context.Context, tx pgx.Tx, locks model.Locks) error {
 		var id string
 		err := tx.QueryRow(ctx, "SELECT id FROM tenants WHERE id = $1 FOR NO KEY UPDATE", locks.TenantID).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("tenant: %w", model.ErrNotFound)
+			return fmt.Errorf("tenant: %w", apperror.ErrNotFound)
 		}
 		if err != nil {
 			return err

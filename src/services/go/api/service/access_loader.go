@@ -7,6 +7,7 @@ import (
 
 	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/service/helper"
 	"github.com/vuhn/harness-engineering-demo/api/usecase"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/input"
@@ -45,7 +46,7 @@ func (s *AccessLoaderService) LoadAccess(ctx context.Context, _ input.AccessLoad
 	})
 	if err != nil {
 		s.log.ErrorContext(ctx, "load access", "error", err)
-		return nil, fmt.Errorf("load access: %w: %w", model.ErrUnavailable, err)
+		return nil, fmt.Errorf("load access: %w", apperror.ErrUnavailable.WithCause(err))
 	}
 	return &out, nil
 }

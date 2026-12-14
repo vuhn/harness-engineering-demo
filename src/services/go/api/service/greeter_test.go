@@ -9,6 +9,7 @@ import (
 
 	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/domain/gateway/mocks"
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/service"
 	helpermocks "github.com/vuhn/harness-engineering-demo/api/usecase/helper/mocks"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/input"
@@ -58,16 +59,16 @@ func TestSayHello(t *testing.T) {
 		"denied: gateway not called": {
 			in: input.SayHello{Actor: "a"},
 			setup: func(m sayHelloMocks) {
-				m.auth.EXPECT().Authorize(gomock.Any(), "a", action).Return(model.ErrForbidden)
+				m.auth.EXPECT().Authorize(gomock.Any(), "a", action).Return(apperror.ErrPermissionDenied)
 			},
-			wantErr: model.ErrForbidden,
+			wantErr: apperror.ErrPermissionDenied,
 		},
 		"authorizer error fails closed: gateway not called": {
 			in: input.SayHello{Actor: "a"},
 			setup: func(m sayHelloMocks) {
 				m.auth.EXPECT().Authorize(gomock.Any(), "a", action).Return(boom)
 			},
-			wantErr: model.ErrForbidden,
+			wantErr: apperror.ErrPermissionDenied,
 		},
 		"provider error": {
 			in: input.SayHello{Actor: "a"},

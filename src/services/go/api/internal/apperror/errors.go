@@ -1,0 +1,20 @@
+package apperror
+
+// The errors of the service. Add one here when a caller has to tell a new case
+// apart, and list its code in docs/service-contracts.md "Error codes".
+var (
+	// ErrInvalidInput means the caller supplied input the service rejects.
+	ErrInvalidInput = New(KindInvalidInput, "invalid_input").WithMessage("invalid input")
+	// ErrInvalidCredentials means a sign-in was refused. It never says why.
+	ErrInvalidCredentials = New(KindUnauthenticated, "invalid_credentials").WithMessage("invalid username or password")
+	// ErrPermissionDenied means the actor may not do the operation.
+	ErrPermissionDenied = New(KindPermissionDenied, "permission_denied").WithMessage("permission denied")
+	// ErrNotFound means the record asked for does not exist.
+	ErrNotFound = New(KindNotFound, "not_found").WithMessage("not found")
+	// ErrTooManyAttempts means the caller must wait before trying again.
+	ErrTooManyAttempts = New(KindTooManyAttempts, "too_many_attempts").WithMessage("too many attempts")
+	// ErrUnavailable means a system the operation needs failed or could not be reached.
+	ErrUnavailable = New(KindUnavailable, "unavailable").WithMessage("unavailable")
+	// ErrInternal is any other failure.
+	ErrInternal = New(KindInternal, "internal_error").WithMessage("internal error")
+)

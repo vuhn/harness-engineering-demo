@@ -10,6 +10,7 @@ import (
 
 	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 )
 
 type signInRecord struct {
@@ -45,14 +46,14 @@ func (l *SignInLimiter) Reserve(_ context.Context, key model.SignInKey) error {
 	r := l.records[key]
 	if r == nil {
 		if len(l.records) >= l.maxKeys && !l.makeRoom() {
-			return model.ErrTooManyAttempts
+			return apperror.ErrTooManyAttempts
 		}
 		r = &signInRecord{}
 		l.records[key] = r
 	}
 	l.expire(r)
 	if len(r.failures)+r.pending >= l.limit {
-		return model.ErrTooManyAttempts
+		return apperror.ErrTooManyAttempts
 	}
 	r.pending++
 	return nil

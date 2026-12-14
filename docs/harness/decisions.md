@@ -173,6 +173,12 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 - **Accepted cost:** this departs from rule 1 and, with two folders for one service, from rule 2. Another schema under either folder would collide, and the path does not show the owner.
 - **Where:** `proto/buf.yaml` (the one lint exception, with its reason), `docs/service-contracts.md`.
 
+## `api` errors are `AppError`, in `internal/apperror`, and carry their own gRPC status
+- **Reason:** the user wants one error type with a business code for the frontend, the cause for logs and no conversion in handlers. The type implements `GRPCStatus()`; an interceptor answers with it, because grpc-go replaces the message of a wrapped status error with the whole error text.
+- **Rejected:** `domain/model` (would import gRPC into the domain); a pure type with all the mapping in the interceptor (the user wants the method on the type); `GRPCStatus()` without an interceptor (one `fmt.Errorf` would leak the cause).
+- **Accepted cost:** `service` depends on gRPC through this package; the layer test sees only direct imports.
+- **Where:** `src/services/go/api/internal/apperror`, `handler/grpc/helper/error_helper.go`, `layer-structure.md` "Application errors", `service-contracts.md` "Error codes".
+
 ## <Decision title>
 - **Reason:** why this was chosen.
 - **Rejected:** the alternatives and why they lost.

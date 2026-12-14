@@ -1,7 +1,6 @@
 package grpchandler_test
 
 import (
-	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -10,9 +9,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/vuhn/harness-engineering-demo/api/domain/model"
 	grpchandler "github.com/vuhn/harness-engineering-demo/api/handler/grpc"
 	validatormocks "github.com/vuhn/harness-engineering-demo/api/handler/grpc/helper/mocks"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/input"
 	usecasemocks "github.com/vuhn/harness-engineering-demo/api/usecase/mocks"
 	"github.com/vuhn/harness-engineering-demo/api/usecase/output"
@@ -52,20 +51,20 @@ func TestSignIn(t *testing.T) {
 		},
 		"invalid input: usecase not called": {
 			setup: func(m signInMocks, in input.PasswordSignIn) {
-				m.validator.EXPECT().Validate(gomock.Any(), in).Return(model.ErrInvalidInput)
+				m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
 			},
 			wantCode: codes.InvalidArgument, wantErrMsg: "invalid input",
 		},
 		"refused": {
-			setup:    answer(fmt.Errorf("sign in: %w", model.ErrUnauthenticated)),
+			setup:    answer(fmt.Errorf("sign in: %w", apperror.ErrInvalidCredentials)),
 			wantCode: codes.Unauthenticated, wantErrMsg: "invalid username or password",
 		},
 		"limited": {
-			setup:    answer(fmt.Errorf("sign in: %w", model.ErrTooManyAttempts)),
+			setup:    answer(fmt.Errorf("sign in: %w", apperror.ErrTooManyAttempts)),
 			wantCode: codes.ResourceExhausted, wantErrMsg: "too many attempts",
 		},
 		"store down": {
-			setup:    answer(fmt.Errorf("sign in: %w", model.ErrUnavailable)),
+			setup:    answer(fmt.Errorf("sign in: %w", apperror.ErrUnavailable)),
 			wantCode: codes.Unavailable, wantErrMsg: "unavailable",
 		},
 	}
@@ -77,8 +76,8 @@ func TestSignIn(t *testing.T) {
 			// no gateway and no connection in this context: the address is empty
 			tc.setup(m, input.PasswordSignIn{Username: "Admin", Password: "pw"})
 
-			resp, err := grpchandler.NewAuthHandler(m.signIn, m.validator).
-				SignIn(context.Background(), &apiv1.SignInRequest{Username: "Admin", Password: "pw"})
+			h := grpchandler.NewAuthHandler(m.signIn, m.validator)
+			resp, err := answered(&apiv1.SignInRequest{Username: "Admin", Password: "pw"}, h.SignIn)
 
 			if got := status.Code(err); got != tc.wantCode {
 				t.Errorf("code = %v, want %v", got, tc.wantCode)
