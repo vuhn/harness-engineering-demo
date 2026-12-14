@@ -9,20 +9,28 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"syscall"
 )
 
 func main() {
-	cfg, err := loadConfig(os.Getenv)
-	if err != nil {
+	if err := run(); err != nil {
 		log.Fatal(err)
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	out, err := run(ctx, *cfg)
+}
+
+// run loads once, stopping early on SIGINT or SIGTERM.
+func run() error {
+	cfg, err := loadConfig(os.Getenv)
 	if err != nil {
-		stop()
-		log.Fatal(err)
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	out, err := load(ctx, *cfg)
+	if err != nil {
+		return err
 	}
 	fmt.Printf("loaded %d tuples: %d platform admins, %d tenants, %d memberships\n",
 		out.Tuples, out.PlatformAdmins, out.Tenants, out.Memberships)
+	return nil
 }

@@ -40,8 +40,8 @@ func loadConfig(getenv func(string) string) (*config, error) {
 	return &cfg, nil
 }
 
-// run is the composition root: it builds the loader and runs it once.
-func run(ctx context.Context, cfg config) (*output.AccessLoader, error) {
+// load is the composition root: it builds the loader and runs it once.
+func load(ctx context.Context, cfg config) (*output.AccessLoader, error) {
 	pool, err := postgres.Open(ctx, cfg.databaseURL)
 	if err != nil {
 		return nil, err
