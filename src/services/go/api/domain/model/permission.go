@@ -11,4 +11,5 @@ const (
 	PermissionPlatformUserList   Permission = "platform.user.list"
 	PermissionPlatformUserView   Permission = "platform.user.view"
 	PermissionPlatformUserCreate Permission = "platform.user.create"
+	PermissionPlatformUserEdit   Permission = "platform.user.edit"
 )

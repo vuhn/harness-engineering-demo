@@ -32,3 +32,11 @@ type UserCreator struct {
 	DisplayName string `validate:"required,max=200,excludesall=\x00"`
 	Password    string `validate:"required,min=12,max=128,excludesall=\x00"`
 }
+
+// UserEditor is the input of admin.UserEditor.EditUser.
+type UserEditor struct {
+	// Token of the caller; empty when none was sent.
+	Token       string
+	UserID      string `validate:"required,uuid_rfc4122"`
+	DisplayName string `validate:"required,max=200,excludesall=\x00"`
+}

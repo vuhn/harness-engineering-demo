@@ -24,6 +24,7 @@ type userMocks struct {
 	lister    *usecasemocks.MockUserLister
 	viewer    *usecasemocks.MockUserViewer
 	creator   *usecasemocks.MockUserCreator
+	editor    *usecasemocks.MockUserEditor
 }
 
 func newUserHandler(t *testing.T) (userMocks, *admin.UserHandler) {
@@ -33,8 +34,9 @@ func newUserHandler(t *testing.T) (userMocks, *admin.UserHandler) {
 		lister:    usecasemocks.NewMockUserLister(ctrl),
 		viewer:    usecasemocks.NewMockUserViewer(ctrl),
 		creator:   usecasemocks.NewMockUserCreator(ctrl),
+		editor:    usecasemocks.NewMockUserEditor(ctrl),
 	}
-	return m, admin.NewUserHandler(m.lister, m.viewer, m.creator, m.validator)
+	return m, admin.NewUserHandler(m.lister, m.viewer, m.creator, m.editor, m.validator)
 }
 
 func TestListUsersHandler(t *testing.T) {
@@ -142,6 +144,43 @@ func TestCreateUserHandler(t *testing.T) {
 
 			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
 				t.Errorf("CreateUser = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestEditUserHandler(t *testing.T) {
+	type editCase struct {
+		setup   func(m userMocks)
+		want    *adminv1.EditUserResponse
+		wantErr error
+	}
+	in := input.UserEditor{Token: "tok", UserID: "u1", DisplayName: "New"}
+	tests := map[string]editCase{
+		"ok": {want: &adminv1.EditUserResponse{User: &adminv1.User{Id: "u1", CreatedAt: timestamppb.New(time.Time{})}},
+			setup: func(m userMocks) {
+				gomock.InOrder(
+					m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+					m.editor.EXPECT().EditUser(gomock.Any(), in).Return(&output.UserEditor{User: output.User{ID: "u1"}}, nil),
+				)
+			}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m userMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrNotFound, setup: func(m userMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.editor.EXPECT().EditUser(gomock.Any(), in).Return(nil, apperror.ErrNotFound)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			m, handler := newUserHandler(t)
+			tc.setup(m)
+
+			res, err := handler.EditUser(bearer(), &adminv1.EditUserRequest{UserId: "u1", DisplayName: "New"})
+
+			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
+				t.Errorf("EditUser = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
 			}
 		})
 	}

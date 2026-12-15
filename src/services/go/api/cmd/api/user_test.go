@@ -261,3 +261,66 @@ func TestIntegrationCreateUser(t *testing.T) {
 		t.Errorf("the new user cannot sign in: %v", err)
 	}
 }
+
+func TestEditUserEndToEnd(t *testing.T) {
+	type editCase struct {
+		token    string
+		setup    func(m storeMocks)
+		wantCode codes.Code
+		wantName string
+	}
+	const (
+		key = model.PermissionPlatformUserEdit
+		id  = "00000001-0000-4000-8000-000000000002"
+	)
+	token := issue(t)
+	none := func(storeMocks) {}
+	tests := map[string]editCase{
+		"a platform admin": {token: token, wantCode: codes.OK, wantName: "New", setup: func(m storeMocks) {
+			check(m, key, true)
+			m.users.EXPECT().RenameUser(gomock.Any(), id, "New").Return(&model.User{ID: id, DisplayName: "New"}, nil)
+		}},
+		"unknown": {token: token, wantCode: codes.NotFound, setup: func(m storeMocks) {
+			check(m, key, true)
+			m.users.EXPECT().RenameUser(gomock.Any(), id, "New").Return(nil, nil)
+		}},
+		"no token": {wantCode: codes.Unauthenticated, setup: none},
+		"refused":  {token: token, wantCode: codes.PermissionDenied, setup: func(m storeMocks) { check(m, key, false) }},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			m, client := serveUsers(t)
+			tc.setup(m)
+
+			res, err := client.EditUser(as(t, tc.token), &adminv1.EditUserRequest{UserId: id, DisplayName: "New"})
+
+			if status.Code(err) != tc.wantCode || res.GetUser().GetDisplayName() != tc.wantName {
+				t.Errorf("EditUser = %q, %v, want %q, %v", res.GetUser().GetDisplayName(), err, tc.wantName, tc.wantCode)
+			}
+		})
+	}
+}
+
+func TestIntegrationEditUser(t *testing.T) {
+	api := startAdminAPI(t)
+	users := adminv1.NewUserServiceClient(api.conn)
+	const alice = "00000001-0000-4000-8000-000000000002"
+	for _, token := range []string{api.tenant, api.member} {
+		for _, id := range []string{alice, "00000001-0000-4000-8000-0000000000ff"} {
+			_, err := users.EditUser(as(t, token), &adminv1.EditUserRequest{UserId: id, DisplayName: "Mallory"})
+			if status.Code(err) != codes.PermissionDenied {
+				t.Errorf("a tenant user got %v for %s, want PermissionDenied", err, id)
+			}
+		}
+	}
+
+	res, err := users.EditUser(as(t, api.admin), &adminv1.EditUserRequest{UserId: alice, DisplayName: "Alice A"})
+
+	if err != nil || res.GetUser().GetDisplayName() != "Alice A" || res.GetUser().GetUsername() != "alice" {
+		t.Errorf("EditUser = %v, %v", res, err)
+	}
+	var name string
+	if err := api.db.QueryRow("SELECT display_name FROM users WHERE id = $1", alice).Scan(&name); err != nil || name != "Alice A" {
+		t.Errorf("display_name = %q, %v", name, err)
+	}
+}

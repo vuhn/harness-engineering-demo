@@ -37,3 +37,8 @@ type UserViewer struct {
 type UserCreator struct {
 	User
 }
+
+// UserEditor is the output of admin.UserEditor.EditUser.
+type UserEditor struct {
+	User
+}

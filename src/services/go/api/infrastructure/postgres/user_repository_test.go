@@ -134,3 +134,22 @@ func TestIntegrationCreateUser(t *testing.T) {
 		}
 	}
 }
+
+func TestIntegrationRenameUser(t *testing.T) {
+	repository := newUserRepository(t)
+	ctx := context.Background()
+	const admin = "00000001-0000-4000-8000-000000000001"
+
+	renamed, err := repository.RenameUser(ctx, admin, "Root")
+	if err != nil || renamed == nil || renamed.Username != "admin" || renamed.DisplayName != "Root" ||
+		renamed.Status != model.UserActive || !renamed.PlatformAdmin || renamed.PasswordHash != "" {
+		t.Fatalf("RenameUser = %+v, %v", renamed, err)
+	}
+	found, err := repository.FindUserProfile(ctx, admin)
+	if err != nil || found == nil || found.DisplayName != "Root" {
+		t.Errorf("FindUserProfile = %+v, %v", found, err)
+	}
+	if user, err := repository.RenameUser(ctx, "00000001-0000-4000-8000-0000000000ff", "X"); user != nil || err != nil {
+		t.Errorf("unknown = %+v, %v, want nil, nil", user, err)
+	}
+}

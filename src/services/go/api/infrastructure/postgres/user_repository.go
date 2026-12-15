@@ -161,3 +161,21 @@ func (r *UserRepository) CreateUser(ctx context.Context, params model.CreateUser
 	u.Status = model.UserStatus(status)
 	return &u, nil
 }
+
+// RenameUser implements gateway.UserRepository (db-design.md Q15).
+func (r *UserRepository) RenameUser(ctx context.Context, userID, displayName string) (*model.User, error) {
+	var u model.User
+	var status string
+	err := r.pool.QueryRow(ctx, "UPDATE users SET display_name = $2, updated_at = now() WHERE id = $1 "+
+		"RETURNING id, username, display_name, status, created_at, "+
+		"EXISTS (SELECT 1 FROM platform_admins pa WHERE pa.user_id = users.id)", userID, displayName).
+		Scan(&u.ID, &u.Username, &u.DisplayName, &status, &u.CreatedAt, &u.PlatformAdmin)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	u.Status = model.UserStatus(status)
+	return &u, nil
+}

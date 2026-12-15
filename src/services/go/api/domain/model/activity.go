@@ -6,6 +6,7 @@ type Action string
 // The actions.
 const (
 	ActionUserCreate Action = "user.create"
+	ActionUserEdit   Action = "user.edit"
 )
 
 // Activity is one successful change: who did what to which record. It carries no

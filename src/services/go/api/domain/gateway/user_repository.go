@@ -28,4 +28,7 @@ type UserRepository interface {
 	// CreateUser adds an active user and returns it. A username already taken,
 	// ignoring case, is nil with no error, and nothing is written.
 	CreateUser(ctx context.Context, params model.CreateUserParams) (*model.User, error)
+	// RenameUser sets the display name and returns the user. No such user is nil
+	// with no error.
+	RenameUser(ctx context.Context, userID, displayName string) (*model.User, error)
 }

@@ -75,3 +75,13 @@ func ToUserCreatorInput(token string, req *adminv1.CreateUserRequest) input.User
 func ToCreateUserResponse(out *output.UserCreator) *adminv1.CreateUserResponse {
 	return &adminv1.CreateUserResponse{User: toUser(out.User)}
 }
+
+// ToUserEditorInput maps the request and the caller's token to the usecase input.
+func ToUserEditorInput(token string, req *adminv1.EditUserRequest) input.UserEditor {
+	return input.UserEditor{Token: token, UserID: req.GetUserId(), DisplayName: req.GetDisplayName()}
+}
+
+// ToEditUserResponse maps the usecase output to the response.
+func ToEditUserResponse(out *output.UserEditor) *adminv1.EditUserResponse {
+	return &adminv1.EditUserResponse{User: toUser(out.User)}
+}

@@ -20,6 +20,7 @@ MOCK_SOURCES := \
 	usecase/admin/user_lister.go \
 	usecase/admin/user_viewer.go \
 	usecase/admin/user_creator.go \
+	usecase/admin/user_editor.go \
 	domain/gateway/password_hasher.go \
 	domain/gateway/activity_recorder.go \
 	handler/grpc/helper/validator_helper.go

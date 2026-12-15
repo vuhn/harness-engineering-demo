@@ -150,3 +150,46 @@ func TestToCreateUserResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestToUserEditorInput(t *testing.T) {
+	type mapCase struct {
+		req  *adminv1.EditUserRequest
+		want input.UserEditor
+	}
+	tests := map[string]mapCase{
+		"every field": {req: &adminv1.EditUserRequest{UserId: "u1", DisplayName: "Ann"},
+			want: input.UserEditor{Token: "tok", UserID: "u1", DisplayName: "Ann"}},
+		"nil": {want: input.UserEditor{Token: "tok"}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToUserEditorInput("tok", tc.req); got != tc.want {
+				t.Errorf("ToUserEditorInput = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToEditUserResponse(t *testing.T) {
+	type mapCase struct {
+		out  *output.UserEditor
+		want *adminv1.EditUserResponse
+	}
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	tests := map[string]mapCase{
+		"every field": {
+			out: &output.UserEditor{User: output.User{ID: "u1", Username: "ann", DisplayName: "Ann", Status: "active", PlatformAdmin: true, CreatedAt: at}},
+			want: &adminv1.EditUserResponse{User: &adminv1.User{Id: "u1", Username: "ann", DisplayName: "Ann", Status: "active",
+				PlatformAdmin: true, CreatedAt: timestamppb.New(at)}},
+		},
+		"empty": {out: &output.UserEditor{User: output.User{CreatedAt: at}},
+			want: &adminv1.EditUserResponse{User: &adminv1.User{CreatedAt: timestamppb.New(at)}}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToEditUserResponse(tc.out); !proto.Equal(got, tc.want) {
+				t.Errorf("ToEditUserResponse = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
