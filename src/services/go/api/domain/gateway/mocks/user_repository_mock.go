@@ -36,6 +36,45 @@ func (m *MockUserRepository) EXPECT() *MockUserRepositoryMockRecorder {
 	return m.recorder
 }
 
+// CreateUser mocks base method.
+func (m *MockUserRepository) CreateUser(ctx context.Context, params model.CreateUserParams) (*model.User, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateUser", ctx, params)
+	ret0, _ := ret[0].(*model.User)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateUser indicates an expected call of CreateUser.
+func (mr *MockUserRepositoryMockRecorder) CreateUser(ctx, params any) *MockUserRepositoryCreateUserCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateUser", reflect.TypeOf((*MockUserRepository)(nil).CreateUser), ctx, params)
+	return &MockUserRepositoryCreateUserCall{Call: call}
+}
+
+// MockUserRepositoryCreateUserCall wrap *gomock.Call
+type MockUserRepositoryCreateUserCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockUserRepositoryCreateUserCall) Return(arg0 *model.User, arg1 error) *MockUserRepositoryCreateUserCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockUserRepositoryCreateUserCall) Do(f func(context.Context, model.CreateUserParams) (*model.User, error)) *MockUserRepositoryCreateUserCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockUserRepositoryCreateUserCall) DoAndReturn(f func(context.Context, model.CreateUserParams) (*model.User, error)) *MockUserRepositoryCreateUserCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // FindUser mocks base method.
 func (m *MockUserRepository) FindUser(ctx context.Context, username string) (*model.User, error) {
 	m.ctrl.T.Helper()
@@ -110,6 +149,162 @@ func (c *MockUserRepositoryFindUserByIDCall) Do(f func(context.Context, string) 
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockUserRepositoryFindUserByIDCall) DoAndReturn(f func(context.Context, string) (*model.User, error)) *MockUserRepositoryFindUserByIDCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// FindUserProfile mocks base method.
+func (m *MockUserRepository) FindUserProfile(ctx context.Context, userID string) (*model.User, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindUserProfile", ctx, userID)
+	ret0, _ := ret[0].(*model.User)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindUserProfile indicates an expected call of FindUserProfile.
+func (mr *MockUserRepositoryMockRecorder) FindUserProfile(ctx, userID any) *MockUserRepositoryFindUserProfileCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindUserProfile", reflect.TypeOf((*MockUserRepository)(nil).FindUserProfile), ctx, userID)
+	return &MockUserRepositoryFindUserProfileCall{Call: call}
+}
+
+// MockUserRepositoryFindUserProfileCall wrap *gomock.Call
+type MockUserRepositoryFindUserProfileCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockUserRepositoryFindUserProfileCall) Return(arg0 *model.User, arg1 error) *MockUserRepositoryFindUserProfileCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockUserRepositoryFindUserProfileCall) Do(f func(context.Context, string) (*model.User, error)) *MockUserRepositoryFindUserProfileCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockUserRepositoryFindUserProfileCall) DoAndReturn(f func(context.Context, string) (*model.User, error)) *MockUserRepositoryFindUserProfileCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListUserMemberships mocks base method.
+func (m *MockUserRepository) ListUserMemberships(ctx context.Context, userID string) ([]model.UserMembership, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUserMemberships", ctx, userID)
+	ret0, _ := ret[0].([]model.UserMembership)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUserMemberships indicates an expected call of ListUserMemberships.
+func (mr *MockUserRepositoryMockRecorder) ListUserMemberships(ctx, userID any) *MockUserRepositoryListUserMembershipsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUserMemberships", reflect.TypeOf((*MockUserRepository)(nil).ListUserMemberships), ctx, userID)
+	return &MockUserRepositoryListUserMembershipsCall{Call: call}
+}
+
+// MockUserRepositoryListUserMembershipsCall wrap *gomock.Call
+type MockUserRepositoryListUserMembershipsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockUserRepositoryListUserMembershipsCall) Return(arg0 []model.UserMembership, arg1 error) *MockUserRepositoryListUserMembershipsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockUserRepositoryListUserMembershipsCall) Do(f func(context.Context, string) ([]model.UserMembership, error)) *MockUserRepositoryListUserMembershipsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockUserRepositoryListUserMembershipsCall) DoAndReturn(f func(context.Context, string) ([]model.UserMembership, error)) *MockUserRepositoryListUserMembershipsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListUsers mocks base method.
+func (m *MockUserRepository) ListUsers(ctx context.Context, params model.ListUsersParams) ([]model.User, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListUsers", ctx, params)
+	ret0, _ := ret[0].([]model.User)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListUsers indicates an expected call of ListUsers.
+func (mr *MockUserRepositoryMockRecorder) ListUsers(ctx, params any) *MockUserRepositoryListUsersCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListUsers", reflect.TypeOf((*MockUserRepository)(nil).ListUsers), ctx, params)
+	return &MockUserRepositoryListUsersCall{Call: call}
+}
+
+// MockUserRepositoryListUsersCall wrap *gomock.Call
+type MockUserRepositoryListUsersCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockUserRepositoryListUsersCall) Return(arg0 []model.User, arg1 error) *MockUserRepositoryListUsersCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockUserRepositoryListUsersCall) Do(f func(context.Context, model.ListUsersParams) ([]model.User, error)) *MockUserRepositoryListUsersCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockUserRepositoryListUsersCall) DoAndReturn(f func(context.Context, model.ListUsersParams) ([]model.User, error)) *MockUserRepositoryListUsersCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// RenameUser mocks base method.
+func (m *MockUserRepository) RenameUser(ctx context.Context, userID, displayName string) (*model.User, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RenameUser", ctx, userID, displayName)
+	ret0, _ := ret[0].(*model.User)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RenameUser indicates an expected call of RenameUser.
+func (mr *MockUserRepositoryMockRecorder) RenameUser(ctx, userID, displayName any) *MockUserRepositoryRenameUserCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RenameUser", reflect.TypeOf((*MockUserRepository)(nil).RenameUser), ctx, userID, displayName)
+	return &MockUserRepositoryRenameUserCall{Call: call}
+}
+
+// MockUserRepositoryRenameUserCall wrap *gomock.Call
+type MockUserRepositoryRenameUserCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockUserRepositoryRenameUserCall) Return(arg0 *model.User, arg1 error) *MockUserRepositoryRenameUserCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockUserRepositoryRenameUserCall) Do(f func(context.Context, string, string) (*model.User, error)) *MockUserRepositoryRenameUserCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockUserRepositoryRenameUserCall) DoAndReturn(f func(context.Context, string, string) (*model.User, error)) *MockUserRepositoryRenameUserCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

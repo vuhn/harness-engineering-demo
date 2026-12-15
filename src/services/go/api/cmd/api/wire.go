@@ -21,6 +21,7 @@ import (
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/memory"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres"
+	activitylog "github.com/vuhn/harness-engineering-demo/api/infrastructure/slog"
 	"github.com/vuhn/harness-engineering-demo/api/service"
 	adminservice "github.com/vuhn/harness-engineering-demo/api/service/admin"
 	servicehelper "github.com/vuhn/harness-engineering-demo/api/service/helper"
@@ -124,6 +125,12 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	tenantLister := adminservice.NewTenantListerService(permissions, data.tenants)
 	tenantViewer := adminservice.NewTenantViewerService(permissions, data.tenants)
 
+	userLister := adminservice.NewUserListerService(permissions, data.users)
+	userViewer := adminservice.NewUserViewerService(permissions, data.users)
+	activities := activitylog.NewActivityRecorder(logger)
+	userCreator := adminservice.NewUserCreatorService(permissions, passwords, data.users, activities)
+	userEditor := adminservice.NewUserEditorService(permissions, data.users, activities)
+
 	// the order matters: the request id first, and the response log outside the
 	// error interceptor, to see the status the caller gets
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(
@@ -133,6 +140,7 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
 	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(tenantLister, tenantViewer, validator))
+	adminv1.RegisterUserServiceServer(srv, adminhandler.NewUserHandler(userLister, userViewer, userCreator, userEditor, validator))
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 	return srv, nil
 }

@@ -10,7 +10,7 @@ Rules around the shared protobuf contracts in `proto/` (see `docs/harness/proto-
 | api (platform admin) | `proto/admin/v1/*.proto` (`TenantService`, `UserService`, `MembershipService`, `PlatformAdminService`) | `vuhn.demo.api.admin.v1` | same server | `gateway` |
 | gateway (Go, `src/services/go/gateway`) | none; serves the REST routes annotated in the protos | | HTTP 8080 on 127.0.0.1 (`GATEWAY_ADDR`); calls `API_TARGET` | clients |
 
-`api` serves `AuthService` and, of the admin services, `TenantService.ListTenants` and `GetTenant`. The gateway routes to every admin service; an admin RPC that `api` does not serve yet answers `UNIMPLEMENTED` (`501` at the gateway).
+`api` serves `AuthService` and, of the admin services, `TenantService.ListTenants` and `GetTenant`, and `UserService.ListUsers`, `GetUser`, `CreateUser` and `EditUser`. The gateway routes to every admin service; an admin RPC that `api` does not serve yet answers `UNIMPLEMENTED` (`501` at the gateway).
 
 The proto directories (`core`, `admin`) do not match their packages (`vuhn.demo.api.v1`, `vuhn.demo.api.admin.v1`); `PACKAGE_DIRECTORY_MATCH` is excepted in `proto/buf.yaml` (see `docs/harness/decisions.md`).
 
@@ -55,6 +55,7 @@ An error of `api` carries one `google.rpc.ErrorInfo` detail: `reason` is the err
 | `invalid_credentials` | `UNAUTHENTICATED` | A refused sign-in. It never says why. |
 | `permission_denied` | `PERMISSION_DENIED` | The actor is not allowed. |
 | `not_found` | `NOT_FOUND` | No such record. |
+| `already_exists` | `ALREADY_EXISTS` | The name is taken; the message says which. |
 | `too_many_attempts` | `RESOURCE_EXHAUSTED` | Too many sign-in attempts. |
 | `unavailable` | `UNAVAILABLE` | A dependency is unavailable. |
 | `internal_error` | `INTERNAL` | Anything else. |

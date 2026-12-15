@@ -3,7 +3,9 @@ package argon2
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 )
@@ -87,5 +89,51 @@ func TestPasswordVerifierDummyHashCost(t *testing.T) {
 	if nobody.memory != seed.memory || nobody.iterations != seed.iterations || nobody.threads != seed.threads ||
 		len(nobody.key) != len(seed.key) {
 		t.Errorf("dummy cost differs from the seed hashes")
+	}
+}
+
+func TestPasswordHash(t *testing.T) {
+	v := newVerifier(t, 1)
+
+	first, err := v.Hash(context.Background(), "correct horse battery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := v.Hash(context.Background(), "correct horse battery")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// the parameters of the seed users, a salt of its own each time
+	if !strings.HasPrefix(first, "$argon2id$v=19$m=65536,t=3,p=2$") || first == second ||
+		strings.Contains(first, "horse") || len(v.slots) != 0 {
+		t.Errorf("hashes %q and %q, %d slots taken", first, second, len(v.slots))
+	}
+	for password, want := range map[string]bool{"correct horse battery": true, "correct horse batter": false} {
+		if match, err := v.Verify(context.Background(), password, first); err != nil || match != want {
+			t.Errorf("Verify(%q) = %v, %v, want %v", password, match, err, want)
+		}
+	}
+}
+
+// With every slot taken a hash waits, and gives up only when its context ends.
+func TestPasswordHashWaitsForASlot(t *testing.T) {
+	v := newVerifier(t, 1)
+	v.slots <- struct{}{}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+
+	if hash, err := v.Hash(ctx, "correct horse battery"); hash != "" || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("Hash = %q, %v, want a deadline", hash, err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := v.Hash(context.Background(), "correct horse battery")
+		done <- err
+	}()
+	<-v.slots
+	if err := <-done; err != nil || len(v.slots) != 0 {
+		t.Errorf("err = %v, %d slots taken", err, len(v.slots))
 	}
 }

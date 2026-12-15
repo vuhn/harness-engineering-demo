@@ -31,6 +31,31 @@ func TestInputRules(t *testing.T) {
 		"a tenant id":      {in: input.TenantViewer{TenantID: "00000002-0000-4000-8000-00000000000A"}},
 		"no tenant id":     {in: input.TenantViewer{}, wantErr: invalid},
 		"not a tenant id":  {in: input.TenantViewer{TenantID: "acme"}, wantErr: invalid},
+		"a user id":        {in: input.UserViewer{UserID: "00000001-0000-4000-8000-00000000000A"}},
+		"no user id":       {in: input.UserViewer{}, wantErr: invalid},
+		"not a user id":    {in: input.UserViewer{UserID: "ann"}, wantErr: invalid},
+		"shortest user":    {in: newUser("abc", "A", strings.Repeat("p", 12))},
+		"longest user":     {in: newUser(strings.Repeat("é", 64), strings.Repeat("é", 200), strings.Repeat("é", 128))},
+		"username 2":       {in: newUser("ab", "A", strings.Repeat("p", 12)), wantErr: invalid},
+		"username 65":      {in: newUser(strings.Repeat("a", 65), "A", strings.Repeat("p", 12)), wantErr: invalid},
+		"username NUL":     {in: newUser("abc\x00", "A", strings.Repeat("p", 12)), wantErr: invalid},
+		"no display name":  {in: newUser("abc", "", strings.Repeat("p", 12)), wantErr: invalid},
+		"display 201":      {in: newUser("abc", strings.Repeat("a", 201), strings.Repeat("p", 12)), wantErr: invalid},
+		"display NUL":      {in: newUser("abc", "A\x00", strings.Repeat("p", 12)), wantErr: invalid},
+		"password 11":      {in: newUser("abc", "A", strings.Repeat("p", 11)), wantErr: invalid},
+		"password 129":     {in: newUser("abc", "A", strings.Repeat("p", 129)), wantErr: invalid},
+		"password NUL":     {in: newUser("abc", "A", strings.Repeat("p", 12)+"\x00"), wantErr: invalid},
+		"a rename":         {in: input.UserEditor{UserID: "00000001-0000-4000-8000-00000000000A", DisplayName: strings.Repeat("é", 200)}},
+		"rename to empty":  {in: input.UserEditor{UserID: "00000001-0000-4000-8000-00000000000A"}, wantErr: invalid},
+		"rename to 201":    {in: input.UserEditor{UserID: "00000001-0000-4000-8000-00000000000A", DisplayName: strings.Repeat("a", 201)}, wantErr: invalid},
+		"rename with NUL":  {in: input.UserEditor{UserID: "00000001-0000-4000-8000-00000000000A", DisplayName: "A\x00"}, wantErr: invalid},
+		"rename of no id":  {in: input.UserEditor{UserID: "ann", DisplayName: "A"}, wantErr: invalid},
+		"no user filter":   {in: input.UserLister{}},
+		"query 200":        {in: input.UserLister{Query: strings.Repeat("é", 200)}},
+		"query 201":        {in: input.UserLister{Query: strings.Repeat("a", 201)}, wantErr: invalid},
+		"query with NUL":   {in: input.UserLister{Query: "a\x00"}, wantErr: invalid},
+		"user page 101":    {in: input.UserLister{PageSize: 101}, wantErr: invalid},
+		"user token 2049":  {in: input.UserLister{PageToken: strings.Repeat("a", 2049)}, wantErr: invalid},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -41,4 +66,8 @@ func TestInputRules(t *testing.T) {
 			}
 		})
 	}
+}
+
+func newUser(username, displayName, password string) input.UserCreator {
+	return input.UserCreator{Username: username, DisplayName: displayName, Password: password}
 }
