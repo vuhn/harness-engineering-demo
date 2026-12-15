@@ -1,7 +1,7 @@
 # Task T5: Feature: users
 
 Feature: platform-admin | Plan row: T5 (steps T5.1-T5.6) | Deployables: api, admin | Endpoint: `UserService.ListUsers`, `GetUser`, `CreateUser`, `EditUser`; users page, user page | Est: 24 h
-Status: approved (user, 2026-12-15), with a local commit per step
+Status: reviewed. Approved (user, 2026-12-15) with a local commit per step; task review Accept in round 2, authz review Accept in round 1
 Parent docs read: requirements AC1, AC3, AC4, AC8, AC10, AC14 (the list filter), AC15, AC16, AC17; system-design "Admin and tenant separation", "Authorization", "Login and tokens", "API contract"; db-design Q7-Q10, Q15; plan T5, "DB design coverage", "Test plan"
 
 ## 1. Task
@@ -49,7 +49,7 @@ The username is stored as typed; case is kept and ignored for uniqueness and sig
 ### Web app (T5.5, T5.6)
 - S16: `/users` (menu item enabled): username, display name, status, a platform admin mark; a search box; next and previous page. A new search starts at page 1. Loading, empty ("No users."), `403` ("You are not allowed to see users.") and error states, like the tenant list.
 - S17: "New user" (shown only once the list loaded) opens a form with username, display name, password and the length limits, counted in characters. An API refusal (taken username included) shows its message and keeps what was typed. Success opens the new user's page.
-- S18: `/users/:userId`: the user's fields, their tenants with status and role, and a form to change the display name. `404` shows "User not found."; `403` shows "not allowed".
+- S18: `/users/:userId`: the user's fields, their tenants with status and role, and a form to change the display name. `404`, and the `400` of an address that is not an ID, show "User not found."; `403` shows "not allowed".
 - Unchanged: sign-in, sign-out, the tenant pages; a `401` returns to sign-in.
 
 ```mermaid
@@ -127,4 +127,4 @@ Defaults chosen here, to confirm at approval:
 - A retry after a lost answer gets `409`; there is no idempotency key.
 
 ## Blockers / Next step
-Implemented; E2E and reviews pending.
+Implemented. E2E on 2026-12-15 with `curl` through `api` and the gateway: create, `409` in another case, search, rename, view, the new user signs in, `403` as `alice`, `401` without a token, no secret in the log. The browser check is not done. authz review: Accept (round 1). Task review: round 1 Block (missing tests, "New user" shown while loading), fixed, round 2 Accept. Open: the browser check; the user to confirm the S18 wording added at review (`400` also shows "User not found."). Optional nit left: the membership order test does not prove the order ignores case.
