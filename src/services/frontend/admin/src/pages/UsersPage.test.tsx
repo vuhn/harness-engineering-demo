@@ -80,12 +80,19 @@ test('says so when nobody is found', async () => {
 })
 
 test('a user who is not a platform admin sees not allowed and no rows', async () => {
-  serve({ '/v1/platform/users': () => new Response('{"message":"permission denied"}', { status: 403 }) })
+  const refused = () => new Response('{"message":"permission denied"}', { status: 403 })
+  serve({ '/v1/platform/users': refused, '/v1/platform/users?query=a': refused })
   open()
   expect(await screen.findByText('You are not allowed to see users.')).toBeTruthy()
   expect(screen.queryByRole('table')).toBeNull()
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'New user' })).toBeNull()
   expect(getToken()).toBe('t1')
+
+  // nor while a search of theirs is on its way
+  search('a')
+  expect(screen.queryByRole('button', { name: 'New user' })).toBeNull()
+  expect(await screen.findByText('You are not allowed to see users.')).toBeTruthy()
 })
 
 test('a failure shows the message and can be tried again', async () => {

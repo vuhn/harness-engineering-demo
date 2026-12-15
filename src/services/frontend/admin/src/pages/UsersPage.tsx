@@ -22,14 +22,18 @@ export function UsersPage() {
   const load = useCallback(() => listUsers(query, pageToken), [query, pageToken])
   const { loading, data, error, retry } = useLoad(load)
   const [creating, setCreating] = useState(false)
+  // Whether the last answer was a list: who may not list may not create. It
+  // holds while the next page or search loads.
+  const [listed, setListed] = useState(false)
+  if (data && !listed) setListed(true)
+  if (error !== undefined && listed) setListed(false)
   const navigate = useNavigate()
 
   return (
     <div>
       <Flex justify="space-between" align="center" gap="middle" wrap>
         <Typography.Title level={1}>Users</Typography.Title>
-        {/* Offered once the list was answered: who may not list may not create. */}
-        {error === undefined && (data || pageToken || query) && (
+        {listed && (
           <Button type="primary" onClick={() => setCreating(true)}>
             New user
           </Button>
