@@ -14,8 +14,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/domain/gateway/mocks"
-	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/internal/domain/gateway/mocks"
+	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
 	adminv1 "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1"
 	apiv1 "github.com/vuhn/harness-engineering-demo/proto/go/core/v1"
 )

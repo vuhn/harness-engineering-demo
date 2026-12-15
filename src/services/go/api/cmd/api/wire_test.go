@@ -21,9 +21,9 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/grpc/test/bufconn"
 
-	"github.com/vuhn/harness-engineering-demo/api/domain/gateway"
-	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/domain/gateway/mocks"
-	"github.com/vuhn/harness-engineering-demo/api/service"
+	"github.com/vuhn/harness-engineering-demo/api/internal/domain/gateway"
+	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/internal/domain/gateway/mocks"
+	"github.com/vuhn/harness-engineering-demo/api/internal/service"
 	apiv1 "github.com/vuhn/harness-engineering-demo/proto/go/core/v1"
 )
 
@@ -84,7 +84,7 @@ func TestServerLogsACall(t *testing.T) {
 		}
 		if record["msg"] == "request failed" {
 			cause, origin := fmt.Sprint(record["error"]), fmt.Sprint(record["origin"])
-			if !strings.Contains(cause, "sign in: find user: database down") || !strings.HasPrefix(origin, "service/sign_in.go:") {
+			if !strings.Contains(cause, "sign in: find user: database down") || !strings.HasPrefix(origin, "internal/service/sign_in.go:") {
 				t.Errorf("failure record has error %q and origin %q", cause, origin)
 			}
 		}

@@ -4,26 +4,26 @@
 # Interfaces to mock. Each gets <its folder>/mocks/<file>_mock.go (package mocks), beside the interface.
 # Add the interface's source file here when a unit test needs to replace it.
 MOCK_SOURCES := \
-	domain/gateway/unit_of_work.go \
-	domain/gateway/access_writer.go \
-	domain/gateway/user_repository.go \
-	domain/gateway/password_verifier.go \
-	domain/gateway/sign_in_limiter.go \
-	domain/gateway/token_issuer.go \
-	usecase/sign_in.go \
-	usecase/helper/authorizer.go \
-	domain/gateway/token_verifier.go \
-	domain/gateway/access_checker.go \
-	domain/gateway/tenant_repository.go \
-	usecase/admin/tenant_lister.go \
-	usecase/admin/tenant_viewer.go \
-	usecase/admin/user_lister.go \
-	usecase/admin/user_viewer.go \
-	usecase/admin/user_creator.go \
-	usecase/admin/user_editor.go \
-	domain/gateway/password_hasher.go \
-	domain/gateway/activity_recorder.go \
-	handler/grpc/helper/validator_helper.go
+	internal/domain/gateway/unit_of_work.go \
+	internal/domain/gateway/access_writer.go \
+	internal/domain/gateway/user_repository.go \
+	internal/domain/gateway/password_verifier.go \
+	internal/domain/gateway/sign_in_limiter.go \
+	internal/domain/gateway/token_issuer.go \
+	internal/usecase/sign_in.go \
+	internal/usecase/helper/authorizer.go \
+	internal/domain/gateway/token_verifier.go \
+	internal/domain/gateway/access_checker.go \
+	internal/domain/gateway/tenant_repository.go \
+	internal/usecase/admin/tenant_lister.go \
+	internal/usecase/admin/tenant_viewer.go \
+	internal/usecase/admin/user_lister.go \
+	internal/usecase/admin/user_viewer.go \
+	internal/usecase/admin/user_creator.go \
+	internal/usecase/admin/user_editor.go \
+	internal/domain/gateway/password_hasher.go \
+	internal/domain/gateway/activity_recorder.go \
+	internal/handler/grpc/helper/validator_helper.go
 
 MOCK_DIRS := $(sort $(foreach f,$(MOCK_SOURCES),$(dir $(f))mocks))
 

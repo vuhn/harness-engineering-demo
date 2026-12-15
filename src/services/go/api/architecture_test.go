@@ -15,10 +15,11 @@ const (
 	modulePath = "github.com/vuhn/harness-engineering-demo/api"
 	stubPath   = "github.com/vuhn/harness-engineering-demo/proto/go"
 	// appErrors is the one package outside the layers that they share.
-	appErrors = "internal/apperror"
+	appErrors = "apperror"
 )
 
-// allowed lists, per layer folder, the module folders it may import. Anything
+// allowed lists, per layer folder, the module folders it may import. Folders are
+// relative to the source root (internal/); cmd/ is beside it. Anything
 // outside the module must be the standard library, except where thirdParty is true.
 var rules = []struct {
 	layer      string
@@ -33,10 +34,18 @@ var rules = []struct {
 	{layer: "handler", allowed: []string{"domain/model", "usecase", "handler", appErrors}, thirdParty: true, stubs: true},
 	{layer: "cmd", allowed: []string{"domain", "usecase", "service", "infrastructure", "handler", "cmd", appErrors}, thirdParty: true, stubs: true},
 	// the shared application errors import no layer of the service
-	{layer: "internal", allowed: nil, thirdParty: true},
+	{layer: appErrors, allowed: nil, thirdParty: true},
 }
 
-func layerOf(rel string) string { return strings.SplitN(filepath.ToSlash(rel), "/", 2)[0] }
+// sourcePath is rel without the source root, internal/. Code belongs there or in
+// cmd/; anything else is false.
+func sourcePath(rel string) (string, bool) {
+	rel = filepath.ToSlash(rel)
+	if inner, ok := strings.CutPrefix(rel, "internal/"); ok {
+		return inner, true
+	}
+	return rel, rel == "cmd" || strings.HasPrefix(rel, "cmd/")
+}
 
 func TestLayerImports(t *testing.T) {
 	seen := map[string]bool{}
@@ -50,7 +59,12 @@ func TestLayerImports(t *testing.T) {
 		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 			return nil
 		}
-		layer := layerOf(path)
+		source, ok := sourcePath(path)
+		if !ok {
+			t.Errorf("%s: code is kept in internal/ or cmd/", path)
+			return nil
+		}
+		layer, _, _ := strings.Cut(source, "/")
 		for _, r := range rules {
 			if r.layer != layer {
 				continue
@@ -89,7 +103,10 @@ func check(allowed []string, thirdParty, stubs bool, p string) string {
 			return "generated stubs only in handler and the composition root"
 		}
 	case strings.HasPrefix(p, modulePath+"/"):
-		rel := strings.TrimPrefix(p, modulePath+"/")
+		rel, ok := sourcePath(strings.TrimPrefix(p, modulePath+"/"))
+		if !ok {
+			return "module packages are in internal/ or cmd/"
+		}
 		for _, a := range allowed {
 			if rel == a || strings.HasPrefix(rel, a+"/") {
 				return ""
@@ -111,8 +128,10 @@ func adminViolation(path, p string) string {
 	if !ours {
 		return ""
 	}
+	rel, _ = sourcePath(rel)
 	target := strings.Split(rel, "/")
-	source := strings.Split(filepath.ToSlash(filepath.Dir(path)), "/")
+	dir, _ := sourcePath(filepath.Dir(path))
+	source := strings.Split(dir, "/")
 	switch {
 	case slices.Contains(source, "admin"):
 		delivery := target[0] == "handler" || target[0] == "usecase" || target[0] == "service"
@@ -133,14 +152,14 @@ func TestAdminRule(t *testing.T) {
 	}
 	in := func(p string) string { return modulePath + "/" + p }
 	tests := map[string]adminCase{
-		"admin imports admin":                {path: "service/admin/x.go", importPath: in("usecase/admin/input")},
-		"admin imports a helper":             {path: "handler/grpc/admin/x.go", importPath: in("handler/grpc/helper")},
-		"admin imports the domain":           {path: "service/admin/x.go", importPath: in("domain/model")},
-		"the composition root imports admin": {path: "cmd/api/wire.go", importPath: in("service/admin")},
-		"admin imports a shared usecase":     {path: "service/admin/x.go", importPath: in("usecase/input"), refused: true},
-		"admin imports the shared handler":   {path: "handler/grpc/admin/x.go", importPath: in("handler/grpc"), refused: true},
-		"shared code imports admin":          {path: "service/x.go", importPath: in("usecase/admin"), refused: true},
-		"a shared helper imports admin":      {path: "service/helper/x.go", importPath: in("usecase/admin/output"), refused: true},
+		"admin imports admin":                {path: "internal/service/admin/x.go", importPath: in("internal/usecase/admin/input")},
+		"admin imports a helper":             {path: "internal/handler/grpc/admin/x.go", importPath: in("internal/handler/grpc/helper")},
+		"admin imports the domain":           {path: "internal/service/admin/x.go", importPath: in("internal/domain/model")},
+		"the composition root imports admin": {path: "cmd/api/wire.go", importPath: in("internal/service/admin")},
+		"admin imports a shared usecase":     {path: "internal/service/admin/x.go", importPath: in("internal/usecase/input"), refused: true},
+		"admin imports the shared handler":   {path: "internal/handler/grpc/admin/x.go", importPath: in("internal/handler/grpc"), refused: true},
+		"shared code imports admin":          {path: "internal/service/x.go", importPath: in("internal/usecase/admin"), refused: true},
+		"a shared helper imports admin":      {path: "internal/service/helper/x.go", importPath: in("internal/usecase/admin/output"), refused: true},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -161,13 +180,14 @@ func TestCheckRejectsViolations(t *testing.T) {
 
 	handlerAllowed := []string{"domain/model", "usecase", "handler"}
 	tests := map[string]violationCase{
-		"business layer imports infrastructure": {allowed: []string{"domain"}, importPath: modulePath + "/infrastructure/postgres"},
+		"business layer imports infrastructure": {allowed: []string{"domain"}, importPath: modulePath + "/internal/infrastructure/postgres"},
 		"business layer imports third party":    {allowed: []string{"domain"}, importPath: "google.golang.org/grpc"},
 		"business layer imports stubs":          {allowed: []string{"domain"}, importPath: stubPath + "/core/v1"},
-		"application errors import a layer":     {thirdParty: true, importPath: modulePath + "/domain/model"},
-		"domain imports application errors":     {allowed: []string{"domain"}, importPath: modulePath + "/" + appErrors},
-		"handler imports service":               {allowed: handlerAllowed, thirdParty: true, stubs: true, importPath: modulePath + "/service"},
-		"handler imports gateway":               {allowed: handlerAllowed, thirdParty: true, stubs: true, importPath: modulePath + "/domain/gateway"},
+		"application errors import a layer":     {thirdParty: true, importPath: modulePath + "/internal/domain/model"},
+		"domain imports application errors":     {allowed: []string{"domain"}, importPath: modulePath + "/internal/" + appErrors},
+		"handler imports service":               {allowed: handlerAllowed, thirdParty: true, stubs: true, importPath: modulePath + "/internal/service"},
+		"handler imports gateway":               {allowed: handlerAllowed, thirdParty: true, stubs: true, importPath: modulePath + "/internal/domain/gateway"},
+		"a layer outside internal/":             {allowed: []string{"domain"}, importPath: modulePath + "/domain/model"},
 	}
 
 	for name, tc := range tests {

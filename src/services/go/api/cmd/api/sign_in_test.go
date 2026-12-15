@@ -19,9 +19,9 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
-	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/domain/gateway/mocks"
-	"github.com/vuhn/harness-engineering-demo/api/domain/model"
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres/postgrestest"
+	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/internal/domain/gateway/mocks"
+	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/postgres/postgrestest"
 	apiv1 "github.com/vuhn/harness-engineering-demo/proto/go/core/v1"
 )
 

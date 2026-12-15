@@ -4,6 +4,8 @@ REST (JSON) edge in front of `api`. It is an edge proxy (`docs/harness/layer-str
 
 A request runs `handler/http -> generated grpc-gateway handler (proto/go) -> api over gRPC`.
 
+`handler/` is under `internal/`; `cmd/` is at the service root (`layer-structure.md` "Go services").
+
 | Layer | Folder | Files |
 | --- | --- | --- |
 | handler | `handler/http` | `router.go` (routes, `/healthz`), `admin/register.go` (the `/v1/platform/...` routes, passed into the router by `cmd/gateway`; the router does not import it), `helper/error_helper.go` (generic 5xx; links `errdetails` so the error code of `api` can be written as JSON), `helper/header_helper.go` (drops headers both ways), `helper/timeout_helper.go` (call deadline), `helper/body_helper.go` (1 MiB body limit) |

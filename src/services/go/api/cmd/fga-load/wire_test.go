@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga"
 )
 
 func TestLoadConfig(t *testing.T) {

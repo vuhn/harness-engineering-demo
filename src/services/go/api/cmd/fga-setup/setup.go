@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga"
 )
 
 const (

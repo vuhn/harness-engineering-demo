@@ -19,7 +19,12 @@ const (
 
 // violation returns why a source file at path may not import p, or "".
 func violation(path, p string) string {
-	layer := strings.SplitN(filepath.ToSlash(path), "/", 2)[0]
+	// code belongs in the source root, internal/, or in cmd/
+	inner, internal := strings.CutPrefix(filepath.ToSlash(path), "internal/")
+	layer, _, _ := strings.Cut(inner, "/")
+	if !internal && layer != "cmd" {
+		return "code is kept in internal/ or cmd/"
+	}
 	source := strings.Split(filepath.ToSlash(filepath.Dir(path)), "/")
 	rel, ours := strings.CutPrefix(p, modulePath+"/")
 	target := strings.Split(rel, "/")
@@ -29,10 +34,10 @@ func violation(path, p string) string {
 	case ours && slices.Contains(target, "admin") && !slices.Contains(source, "admin") && layer != "cmd":
 		return "only the composition root imports admin/"
 	case layer != "handler" && layer != "cmd":
-		return "an edge proxy has only handler/ and cmd/"
+		return "an edge proxy has only internal/handler/ and cmd/"
 	case !strings.HasPrefix(p, repoPath+"/"), strings.HasPrefix(p, stubPath+"/"):
 		return ""
-	case strings.HasPrefix(p, modulePath+"/handler/"):
+	case strings.HasPrefix(p, modulePath+"/internal/handler/"):
 		return ""
 	}
 	return "only its own handler packages and the shared stubs"
@@ -75,11 +80,12 @@ func TestViolationRejects(t *testing.T) {
 	}
 
 	tests := map[string]violationCase{
-		"a business layer":         {path: "service/x.go", importPath: "context"},
-		"the api service":          {path: "handler/http/x.go", importPath: repoPath + "/api/domain/model"},
-		"handler imports the cmd":  {path: "handler/http/x.go", importPath: modulePath + "/cmd/gateway"},
-		"the router imports admin": {path: "handler/http/router.go", importPath: modulePath + "/handler/http/admin"},
-		"admin imports the router": {path: "handler/http/admin/x.go", importPath: modulePath + "/handler/http"},
+		"a business layer":          {path: "internal/service/x.go", importPath: "context"},
+		"the api service":           {path: "internal/handler/http/x.go", importPath: repoPath + "/api/domain/model"},
+		"handler imports the cmd":   {path: "internal/handler/http/x.go", importPath: modulePath + "/cmd/gateway"},
+		"the router imports admin":  {path: "internal/handler/http/router.go", importPath: modulePath + "/internal/handler/http/admin"},
+		"admin imports the router":  {path: "internal/handler/http/admin/x.go", importPath: modulePath + "/internal/handler/http"},
+		"a layer outside internal/": {path: "handler/http/x.go", importPath: "context"},
 	}
 
 	for name, tc := range tests {

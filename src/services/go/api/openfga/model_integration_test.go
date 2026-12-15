@@ -9,8 +9,8 @@ import (
 
 	"github.com/openfga/go-sdk/client"
 
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga/openfgatest"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga/openfgatest"
 )
 
 // Who holds which key. Tenant "active" is live with the assistant on, "suspended"

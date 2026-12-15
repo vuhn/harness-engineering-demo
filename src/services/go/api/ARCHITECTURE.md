@@ -4,6 +4,8 @@ Go gRPC service. It follows `docs/harness/layer-structure.md` (module `github.co
 
 A request runs `handler/grpc -> usecase (interface) -> service -> gateway (interface) -> infrastructure`.
 
+Every folder named in this document is under `internal/`, except `cmd/`, `migrations/`, `seeds/` and `openfga/`, which are at the service root.
+
 | Layer | Folder | Files |
 | --- | --- | --- |
 | model | `domain/model` | `user.go`, `sign_in.go`, `permission.go`, `tenant.go`, `access.go`, `activity.go`, `lock.go` |
