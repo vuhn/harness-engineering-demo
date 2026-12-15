@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres"
-	"github.com/vuhn/harness-engineering-demo/api/service"
-	"github.com/vuhn/harness-engineering-demo/api/usecase/input"
-	"github.com/vuhn/harness-engineering-demo/api/usecase/output"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/postgres"
+	"github.com/vuhn/harness-engineering-demo/api/internal/service"
+	"github.com/vuhn/harness-engineering-demo/api/internal/usecase/input"
+	"github.com/vuhn/harness-engineering-demo/api/internal/usecase/output"
 )
 
 // records read at a time (db-design.md Q13)

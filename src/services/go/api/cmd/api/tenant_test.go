@@ -20,12 +20,12 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/emptypb"
 
-	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/domain/gateway/mocks"
-	"github.com/vuhn/harness-engineering-demo/api/domain/model"
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/jwt"
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga/openfgatest"
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres/postgrestest"
+	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/internal/domain/gateway/mocks"
+	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/jwt"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga/openfgatest"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/postgres/postgrestest"
 	adminv1 "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1"
 	apiv1 "github.com/vuhn/harness-engineering-demo/proto/go/core/v1"
 )

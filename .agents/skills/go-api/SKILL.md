@@ -8,6 +8,8 @@ description: Implement or change Go backend code following the repo's layered ar
 Source of truth: `docs/harness/layer-structure.md` (the common layer structure), the service's `ARCHITECTURE.md` and the project's `CLAUDE.md`. Read them when unsure; this skill is the working checklist.
 
 ## Adding an operation: the usual steps
+Layer folders are under the service's `internal/` (`internal/domain/model`, ...); `cmd/`, `migrations/`, `seeds/` and `openfga/` are at the service root. Paths below leave `internal/` out, except where written.
+
 Read `docs/harness/layer-structure.md` first. Skip a step that does not apply. For a case these steps do not cover, decide with "When the steps don't fit" in that doc and write the decision in the task contract.
 1. Spec first: update the API contract and the docs the change touches, including who may call it. For a shared schema (protobuf and the like) change the schema first, then run the project's generate command; import the generated code from the shared place and never copy it into the service (layer-structure.md rule 11).
 2. `domain/model` types; a new error in `internal/apperror` with its code in `docs/service-contracts.md`; a `domain/gateway` interface method if there is new outside access.

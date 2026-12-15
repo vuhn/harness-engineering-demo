@@ -8,8 +8,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
-	httphandler "github.com/vuhn/harness-engineering-demo/gateway/handler/http"
-	"github.com/vuhn/harness-engineering-demo/gateway/handler/http/admin"
+	httphandler "github.com/vuhn/harness-engineering-demo/gateway/internal/handler/http"
+	"github.com/vuhn/harness-engineering-demo/gateway/internal/handler/http/admin"
 )
 
 // config is the gateway's configuration.

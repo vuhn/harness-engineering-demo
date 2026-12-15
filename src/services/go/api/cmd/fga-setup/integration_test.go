@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga"
-	"github.com/vuhn/harness-engineering-demo/api/infrastructure/openfga/openfgatest"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga"
+	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga/openfgatest"
 )
 
 func setupConfig(t *testing.T) config {
