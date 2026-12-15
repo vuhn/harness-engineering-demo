@@ -36,7 +36,7 @@ type result struct {
 }
 
 // loadConfig reads every setting from the environment and names the first one
-// that is missing. The file paths come from flags.
+// that is missing. The store name and the file paths come from flags.
 func loadConfig(getenv func(string) string) (*config, error) {
 	cfg := config{storeName: storeName}
 	for _, setting := range []struct {

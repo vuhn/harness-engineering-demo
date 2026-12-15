@@ -35,8 +35,10 @@ MIGRATE := $(GOOSE) -dir migrations postgres '$(DB_URL)'
 # the local OpenFGA of infra/compose.yaml and its local development key
 FGA_URL := http://127.0.0.1:8081
 FGA_KEY := local-fga-key
+# what the live tests need; without it they are skipped
+LIVE_ENV := TEST_DATABASE_URL='$(DB_URL)' TEST_FGA_API_URL='$(FGA_URL)' TEST_FGA_API_TOKEN='$(FGA_KEY)'
 
-.PHONY: mock mock-check test db-up migrate-up migrate-down migrate-status migrate-create seed db-test fga-up fga-setup fga-load run live-test
+.PHONY: mock mock-check test db-up migrate-up migrate-down migrate-status migrate-create seed db-test fga-up fga-setup fga-load run integration-test live-test
 
 ## mock: regenerate every gomock mock (never edit them by hand)
 mock:
@@ -107,6 +109,10 @@ run: db-up fga-up
 	@test -f .env.local || { echo "no .env.local: run make fga-setup first"; exit 1; }
 	@set -a; . ./.env.local; set +a; go run ./cmd/api
 
+## integration-test: the built commands (tests/integration) against the local Postgres and OpenFGA
+integration-test: db-up fga-up
+	@$(LIVE_ENV) go test -count=1 ./tests/integration/
+
 ## live-test: every test, against the local Postgres and OpenFGA, in throwaway databases and stores
 live-test: db-up fga-up
-	@TEST_DATABASE_URL='$(DB_URL)' TEST_FGA_API_URL='$(FGA_URL)' TEST_FGA_API_TOKEN='$(FGA_KEY)' go test -count=1 -p 1 ./...
+	@$(LIVE_ENV) go test -count=1 -p 1 ./...

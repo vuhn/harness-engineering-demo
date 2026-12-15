@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"log/slog"
 	"net"
@@ -21,7 +20,6 @@ import (
 
 	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/internal/domain/gateway/mocks"
 	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
-	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/postgres/postgrestest"
 	apiv1 "github.com/vuhn/harness-engineering-demo/proto/go/core/v1"
 )
 
@@ -169,49 +167,4 @@ func TestSignInStoreDown(t *testing.T) {
 
 	// not counted as failures, so never 429
 	runSteps(t, client, repeat(8, signInStep{address: "10.0.0.1", username: "admin", password: "x", wantCode: codes.Unavailable}))
-}
-
-// The real composition root against a seeded Postgres.
-func TestIntegrationSignIn(t *testing.T) {
-	url := postgrestest.NewDatabase(t, "../../migrations")
-	postgrestest.Seed(t, url, "../../seeds")
-	db, err := sql.Open("pgx", url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	if _, err := db.Exec("UPDATE users SET status = 'deactivated' WHERE username = 'david'"); err != nil {
-		t.Fatal(err)
-	}
-	cfg, err := loadConfig(func(k string) string {
-		return map[string]string{"DATABASE_URL": url, "AUTH_TOKEN_SECRET": testSecret,
-			// sign-in asks OpenFGA nothing, so nothing listens here
-			"FGA_API_URL": "http://127.0.0.1:1", "FGA_API_TOKEN": "k",
-			"FGA_STORE_ID": "01ARZ3NDEKTSV4RRFFQ69G5FAV", "FGA_MODEL_ID": "01ARZ3NDEKTSV4RRFFQ69G5FAW"}[k]
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv, closeStore, err := build(context.Background(), *cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(closeStore)
-	client := serveSignIn(t, srv)
-	var adminID string
-	if err := db.QueryRow("SELECT id FROM users WHERE username = 'admin'").Scan(&adminID); err != nil {
-		t.Fatal(err)
-	}
-	resp, _ := signIn(t, client, "10.0.0.3", "admin", "demo-password")
-	checkToken(t, resp.GetAccessToken(), adminID)
-
-	steps := []signInStep{
-		{address: "10.0.0.1", username: "Admin", password: "demo-password", wantCode: codes.OK},
-		{address: "10.0.0.1", username: "david", password: "demo-password", wantCode: codes.Unauthenticated},
-		{address: "10.0.0.1", username: "nobody", password: "demo-password", wantCode: codes.Unauthenticated},
-		{address: "10.0.0.1", username: "admin\x00", password: "demo-password", wantCode: codes.Unauthenticated},
-	}
-	steps = append(steps, repeat(5, signInStep{address: "10.0.0.1", username: "admin", password: "wrong", wantCode: codes.Unauthenticated})...)
-	steps = append(steps, signInStep{address: "10.0.0.1", username: "admin", password: "demo-password", wantCode: codes.ResourceExhausted})
-	runSteps(t, client, steps)
 }

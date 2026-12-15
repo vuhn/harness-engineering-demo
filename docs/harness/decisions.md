@@ -201,6 +201,12 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 - **Rejected:** layer folders at the service root (the earlier layout); `cmd/`, `migrations/`, `seeds/` and `openfga/` under `internal/` too (entry points and data, not layers).
 - **Where:** `layer-structure.md` "Go services", `src/services/go/{api,gateway}/internal/` and their `architecture_test.go`, which refuses a package outside `internal/` and `cmd/`.
 
+## Integration tests of commands are in `tests/integration/`
+- **Reason:** the user's call: they should not sit in `cmd/`. A test outside `package main` cannot call its functions, so these tests build the commands and run them as processes, which also covers environment reading and startup.
+- **Rejected:** moving the composition roots out of `cmd/` into an importable package (changes the layer structure only for the tests); moving the composition-root tests over mocks, and the adapter and SQL tests, as well (they are not integration tests of a command).
+- **Accepted cost:** `go test -race` and coverage do not reach into the built commands.
+- **Where:** `layer-structure.md` "Integration tests", `src/services/go/api/tests/integration/`, `make integration-test`.
+
 ## <Decision title>
 - **Reason:** why this was chosen.
 - **Rejected:** the alternatives and why they lost.
