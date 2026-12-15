@@ -102,3 +102,37 @@ func listUsersQuery(params model.ListUsersParams) (string, []any) {
 	}
 	return from + where + " ORDER BY lower(u.username) LIMIT $2", args
 }
+
+// FindUserProfile implements gateway.UserRepository (db-design.md Q10).
+func (r *UserRepository) FindUserProfile(ctx context.Context, userID string) (*model.User, error) {
+	var u model.User
+	var status string
+	err := r.pool.QueryRow(ctx, "SELECT u.id, u.username, u.display_name, u.status, u.created_at, pa.user_id IS NOT NULL "+
+		"FROM users u LEFT JOIN platform_admins pa ON pa.user_id = u.id WHERE u.id = $1", userID).
+		Scan(&u.ID, &u.Username, &u.DisplayName, &status, &u.CreatedAt, &u.PlatformAdmin)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	u.Status = model.UserStatus(status)
+	return &u, nil
+}
+
+// ListUserMemberships implements gateway.UserRepository (db-design.md Q10).
+func (r *UserRepository) ListUserMemberships(ctx context.Context, userID string) ([]model.UserMembership, error) {
+	rows, err := r.pool.Query(ctx, "SELECT t.id, t.name, t.status, m.role "+
+		"FROM tenant_memberships m JOIN tenants t ON t.id = m.tenant_id "+
+		"WHERE m.user_id = $1 AND t.deleted_at IS NULL ORDER BY lower(t.name), t.id", userID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.UserMembership, error) {
+		var m model.UserMembership
+		var status, role string
+		err := row.Scan(&m.TenantID, &m.TenantName, &status, &role)
+		m.TenantStatus, m.Role = model.TenantStatus(status), model.Role(role)
+		return m, err
+	})
+}

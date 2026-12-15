@@ -15,3 +15,10 @@ type UserLister struct {
 	// PageToken of the previous page; empty for the first one.
 	PageToken string `validate:"max=2048"`
 }
+
+// UserViewer is the input of admin.UserViewer.GetUser.
+type UserViewer struct {
+	// Token of the caller; empty when none was sent.
+	Token  string
+	UserID string `validate:"required,uuid_rfc4122"`
+}

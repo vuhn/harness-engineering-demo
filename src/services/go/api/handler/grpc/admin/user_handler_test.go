@@ -3,9 +3,11 @@ package admin_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"go.uber.org/mock/gomock"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/vuhn/harness-engineering-demo/api/handler/grpc/admin"
 	helpermocks "github.com/vuhn/harness-engineering-demo/api/handler/grpc/helper/mocks"
@@ -20,6 +22,7 @@ import (
 type userMocks struct {
 	validator *helpermocks.MockValidator
 	lister    *usecasemocks.MockUserLister
+	viewer    *usecasemocks.MockUserViewer
 }
 
 func newUserHandler(t *testing.T) (userMocks, *admin.UserHandler) {
@@ -27,8 +30,9 @@ func newUserHandler(t *testing.T) (userMocks, *admin.UserHandler) {
 	m := userMocks{
 		validator: helpermocks.NewMockValidator(ctrl),
 		lister:    usecasemocks.NewMockUserLister(ctrl),
+		viewer:    usecasemocks.NewMockUserViewer(ctrl),
 	}
-	return m, admin.NewUserHandler(m.lister, m.validator)
+	return m, admin.NewUserHandler(m.lister, m.viewer, m.validator)
 }
 
 func TestListUsersHandler(t *testing.T) {
@@ -62,6 +66,43 @@ func TestListUsersHandler(t *testing.T) {
 
 			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
 				t.Errorf("ListUsers = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestGetUserHandler(t *testing.T) {
+	type viewCase struct {
+		setup   func(m userMocks)
+		want    *adminv1.GetUserResponse
+		wantErr error
+	}
+	in := input.UserViewer{Token: "tok", UserID: "u1"}
+	tests := map[string]viewCase{
+		"ok": {want: &adminv1.GetUserResponse{User: &adminv1.User{Id: "u1", CreatedAt: timestamppb.New(time.Time{})}},
+			setup: func(m userMocks) {
+				gomock.InOrder(
+					m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+					m.viewer.EXPECT().GetUser(gomock.Any(), in).Return(&output.UserViewer{User: output.User{ID: "u1"}}, nil),
+				)
+			}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m userMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrNotFound, setup: func(m userMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.viewer.EXPECT().GetUser(gomock.Any(), in).Return(nil, apperror.ErrNotFound)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			m, handler := newUserHandler(t)
+			tc.setup(m)
+
+			res, err := handler.GetUser(bearer(), &adminv1.GetUserRequest{UserId: "u1"})
+
+			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
+				t.Errorf("GetUser = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
 			}
 		})
 	}

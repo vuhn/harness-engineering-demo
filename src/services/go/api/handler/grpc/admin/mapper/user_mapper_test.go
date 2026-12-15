@@ -58,3 +58,52 @@ func TestToListUsersResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestToUserViewerInput(t *testing.T) {
+	type mapCase struct {
+		req  *adminv1.GetUserRequest
+		want input.UserViewer
+	}
+	tests := map[string]mapCase{
+		"every field": {req: &adminv1.GetUserRequest{UserId: "u1"}, want: input.UserViewer{Token: "tok", UserID: "u1"}},
+		"nil":         {want: input.UserViewer{Token: "tok"}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToUserViewerInput("tok", tc.req); got != tc.want {
+				t.Errorf("ToUserViewerInput = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToGetUserResponse(t *testing.T) {
+	type mapCase struct {
+		out  *output.UserViewer
+		want *adminv1.GetUserResponse
+	}
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	tests := map[string]mapCase{
+		"every field": {
+			out: &output.UserViewer{
+				User: output.User{ID: "u1", Username: "ann", DisplayName: "Ann", Status: "active", PlatformAdmin: true, CreatedAt: at},
+				Memberships: []output.UserMembership{
+					{TenantID: "t1", TenantName: "Acme", TenantStatus: "suspended", Role: "custom"}},
+			},
+			want: &adminv1.GetUserResponse{
+				User: &adminv1.User{Id: "u1", Username: "ann", DisplayName: "Ann", Status: "active", PlatformAdmin: true, CreatedAt: timestamppb.New(at)},
+				Memberships: []*adminv1.UserMembership{
+					{TenantId: "t1", TenantName: "Acme", TenantStatus: "suspended", Role: "custom"}},
+			},
+		},
+		"no memberships": {out: &output.UserViewer{User: output.User{ID: "u1", CreatedAt: at}},
+			want: &adminv1.GetUserResponse{User: &adminv1.User{Id: "u1", CreatedAt: timestamppb.New(at)}}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToGetUserResponse(tc.out); !proto.Equal(got, tc.want) {
+				t.Errorf("ToGetUserResponse = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

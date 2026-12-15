@@ -35,3 +35,11 @@ type ListUsersParams struct {
 	AfterUsername string
 	Limit         int
 }
+
+// UserMembership is one tenant a user belongs to.
+type UserMembership struct {
+	TenantID     string
+	TenantName   string
+	TenantStatus TenantStatus
+	Role         Role
+}

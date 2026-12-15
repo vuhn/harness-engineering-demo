@@ -19,4 +19,10 @@ type UserRepository interface {
 	// ignoring case, without password hashes. A failure is returned as the
 	// store gave it.
 	ListUsers(ctx context.Context, params model.ListUsersParams) ([]model.User, error)
+	// FindUserProfile returns everything about the user but the password hash.
+	// No such user is nil with no error.
+	FindUserProfile(ctx context.Context, userID string) (*model.User, error)
+	// ListUserMemberships returns the tenants of the user that are not deleted,
+	// ordered by name ignoring case, then ID.
+	ListUserMemberships(ctx context.Context, userID string) ([]model.UserMembership, error)
 }

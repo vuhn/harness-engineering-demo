@@ -9,4 +9,5 @@ const (
 	PermissionPlatformTenantList Permission = "platform.tenant.list"
 	PermissionPlatformTenantView Permission = "platform.tenant.view"
 	PermissionPlatformUserList   Permission = "platform.user.list"
+	PermissionPlatformUserView   Permission = "platform.user.view"
 )

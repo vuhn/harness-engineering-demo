@@ -1,0 +1,86 @@
+package admin_test
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"testing"
+
+	"go.uber.org/mock/gomock"
+
+	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/domain/gateway/mocks"
+	"github.com/vuhn/harness-engineering-demo/api/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
+	adminservice "github.com/vuhn/harness-engineering-demo/api/service/admin"
+	"github.com/vuhn/harness-engineering-demo/api/usecase/admin/input"
+	"github.com/vuhn/harness-engineering-demo/api/usecase/admin/output"
+	helpermocks "github.com/vuhn/harness-engineering-demo/api/usecase/helper/mocks"
+)
+
+func TestGetUser(t *testing.T) {
+	type viewMocks struct {
+		auth  *helpermocks.MockAuthorizer
+		users *gatewaymocks.MockUserRepository
+	}
+	type viewCase struct {
+		setup   func(m viewMocks)
+		want    *output.UserViewer
+		wantErr error
+	}
+	const key = model.PermissionPlatformUserView
+	boom := errors.New("boom")
+	ann := &model.User{ID: "u9", Username: "ann", DisplayName: "Ann", Status: model.UserActive}
+	annOut := output.User{ID: "u9", Username: "ann", DisplayName: "Ann", Status: "active"}
+	allow := func(m viewMocks) {
+		m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.PlatformObject).Return("u", nil)
+	}
+
+	tests := map[string]viewCase{
+		"denied reads nothing": {wantErr: apperror.ErrPermissionDenied, setup: func(m viewMocks) {
+			m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.PlatformObject).Return("", apperror.ErrPermissionDenied)
+		}},
+		"with memberships": {want: &output.UserViewer{User: annOut, Memberships: []output.UserMembership{
+			{TenantID: "t1", TenantName: "Acme", TenantStatus: "active", Role: "tenant_admin"}}},
+			setup: func(m viewMocks) {
+				gomock.InOrder(
+					m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.PlatformObject).Return("u", nil),
+					m.users.EXPECT().FindUserProfile(gomock.Any(), "u9").Return(ann, nil),
+					m.users.EXPECT().ListUserMemberships(gomock.Any(), "u9").Return([]model.UserMembership{
+						{TenantID: "t1", TenantName: "Acme", TenantStatus: model.TenantActive, Role: model.RoleTenantAdmin}}, nil),
+				)
+			}},
+		"without memberships": {want: &output.UserViewer{User: annOut}, setup: func(m viewMocks) {
+			allow(m)
+			m.users.EXPECT().FindUserProfile(gomock.Any(), "u9").Return(ann, nil)
+			m.users.EXPECT().ListUserMemberships(gomock.Any(), "u9").Return(nil, nil)
+		}},
+		"unknown": {wantErr: apperror.ErrNotFound, setup: func(m viewMocks) {
+			allow(m)
+			m.users.EXPECT().FindUserProfile(gomock.Any(), "u9").Return(nil, nil)
+		}},
+		"find fails": {wantErr: apperror.ErrUnavailable, setup: func(m viewMocks) {
+			allow(m)
+			m.users.EXPECT().FindUserProfile(gomock.Any(), "u9").Return(nil, boom)
+		}},
+		"memberships fail": {wantErr: apperror.ErrUnavailable, setup: func(m viewMocks) {
+			allow(m)
+			m.users.EXPECT().FindUserProfile(gomock.Any(), "u9").Return(ann, nil)
+			m.users.EXPECT().ListUserMemberships(gomock.Any(), "u9").Return(nil, boom)
+		}},
+	}
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			m := viewMocks{auth: helpermocks.NewMockAuthorizer(ctrl), users: gatewaymocks.NewMockUserRepository(ctrl)}
+			tc.setup(m)
+
+			out, err := adminservice.NewUserViewerService(m.auth, m.users).
+				GetUser(context.Background(), input.UserViewer{Token: "tok", UserID: "u9"})
+
+			if !errors.Is(err, tc.wantErr) || !reflect.DeepEqual(out, tc.want) {
+				t.Errorf("GetUser = %+v, %v, want %+v, %v", out, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}

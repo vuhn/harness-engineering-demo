@@ -74,3 +74,40 @@ func TestIntegrationListUsers(t *testing.T) {
 		})
 	}
 }
+
+func TestIntegrationViewUser(t *testing.T) {
+	type viewCase struct {
+		id        string
+		wantName  string // username, empty for no user
+		wantAdmin bool
+		want      []string // "tenant status role"
+	}
+	repository := newUserRepository(t)
+
+	tests := map[string]viewCase{
+		"a platform admin": {id: "00000001-0000-4000-8000-000000000001", wantName: "admin", wantAdmin: true},
+		"a member of two": {id: "00000001-0000-4000-8000-000000000002", wantName: "alice",
+			want: []string{"Acme active tenant_admin", "Globex active member"}},
+		"deactivated": {id: "00000001-0000-4000-8000-0000000000a1", wantName: "Zed_1"},
+		"unknown":     {id: "00000001-0000-4000-8000-0000000000ff"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			user, err := repository.FindUserProfile(context.Background(), tc.id)
+			memberships, listErr := repository.ListUserMemberships(context.Background(), tc.id)
+
+			var got model.User
+			if user != nil {
+				got = *user
+			}
+			var tenants []string
+			for _, m := range memberships {
+				tenants = append(tenants, m.TenantName+" "+string(m.TenantStatus)+" "+string(m.Role))
+			}
+			if err != nil || listErr != nil || got.Username != tc.wantName || got.PlatformAdmin != tc.wantAdmin ||
+				got.PasswordHash != "" || !slices.Equal(tenants, tc.want) {
+				t.Errorf("user %+v %v, tenants %q %v", got, err, tenants, listErr)
+			}
+		})
+	}
+}

@@ -18,3 +18,17 @@ type UserLister struct {
 	// NextPageToken is empty on the last page.
 	NextPageToken string
 }
+
+// UserMembership is one tenant a user belongs to.
+type UserMembership struct {
+	TenantID     string
+	TenantName   string
+	TenantStatus string
+	Role         string
+}
+
+// UserViewer is the output of admin.UserViewer.GetUser.
+type UserViewer struct {
+	User
+	Memberships []UserMembership
+}

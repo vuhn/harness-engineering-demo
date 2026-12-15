@@ -41,3 +41,22 @@ func toUser(u output.User) *adminv1.User {
 		CreatedAt:     timestamppb.New(u.CreatedAt),
 	}
 }
+
+// ToUserViewerInput maps the request and the caller's token to the usecase input.
+func ToUserViewerInput(token string, req *adminv1.GetUserRequest) input.UserViewer {
+	return input.UserViewer{Token: token, UserID: req.GetUserId()}
+}
+
+// ToGetUserResponse maps the usecase output to the response.
+func ToGetUserResponse(out *output.UserViewer) *adminv1.GetUserResponse {
+	res := &adminv1.GetUserResponse{User: toUser(out.User)}
+	for _, m := range out.Memberships {
+		res.Memberships = append(res.Memberships, &adminv1.UserMembership{
+			TenantId:     m.TenantID,
+			TenantName:   m.TenantName,
+			TenantStatus: m.TenantStatus,
+			Role:         m.Role,
+		})
+	}
+	return res
+}

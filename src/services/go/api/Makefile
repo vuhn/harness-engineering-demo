@@ -18,6 +18,7 @@ MOCK_SOURCES := \
 	usecase/admin/tenant_lister.go \
 	usecase/admin/tenant_viewer.go \
 	usecase/admin/user_lister.go \
+	usecase/admin/user_viewer.go \
 	handler/grpc/helper/validator_helper.go
 
 MOCK_DIRS := $(sort $(foreach f,$(MOCK_SOURCES),$(dir $(f))mocks))

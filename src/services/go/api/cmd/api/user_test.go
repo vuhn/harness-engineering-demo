@@ -103,3 +103,67 @@ func TestIntegrationListUsers(t *testing.T) {
 		}
 	}
 }
+
+func TestGetUserEndToEnd(t *testing.T) {
+	type viewCase struct {
+		token    string
+		setup    func(m storeMocks)
+		wantCode codes.Code
+		wantName string
+	}
+	const (
+		key = model.PermissionPlatformUserView
+		id  = "00000001-0000-4000-8000-000000000002"
+	)
+	token := issue(t)
+	none := func(storeMocks) {}
+	tests := map[string]viewCase{
+		"a platform admin": {token: token, wantCode: codes.OK, wantName: "ann", setup: func(m storeMocks) {
+			check(m, key, true)
+			m.users.EXPECT().FindUserProfile(gomock.Any(), id).Return(&model.User{ID: id, Username: "ann"}, nil)
+			m.users.EXPECT().ListUserMemberships(gomock.Any(), id).Return(nil, nil)
+		}},
+		"unknown": {token: token, wantCode: codes.NotFound, setup: func(m storeMocks) {
+			check(m, key, true)
+			m.users.EXPECT().FindUserProfile(gomock.Any(), id).Return(nil, nil)
+		}},
+		"no token": {wantCode: codes.Unauthenticated, setup: none},
+		// refused before the user is looked up
+		"refused": {token: token, wantCode: codes.PermissionDenied, setup: func(m storeMocks) { check(m, key, false) }},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			m, client := serveUsers(t)
+			tc.setup(m)
+
+			res, err := client.GetUser(as(t, tc.token), &adminv1.GetUserRequest{UserId: id})
+
+			if status.Code(err) != tc.wantCode || res.GetUser().GetUsername() != tc.wantName {
+				t.Errorf("GetUser = %q, %v, want %q, %v", res.GetUser().GetUsername(), err, tc.wantName, tc.wantCode)
+			}
+		})
+	}
+}
+
+func TestIntegrationGetUser(t *testing.T) {
+	api := startAdminAPI(t)
+	users := adminv1.NewUserServiceClient(api.conn)
+	const alice = "00000001-0000-4000-8000-000000000002"
+	if _, err := api.db.Exec("UPDATE tenants SET status = 'deleted', deleted_at = now() WHERE name = 'Globex'"); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := users.GetUser(as(t, api.admin), &adminv1.GetUserRequest{UserId: alice})
+
+	if err != nil || res.GetUser().GetUsername() != "alice" || len(res.GetMemberships()) != 1 ||
+		res.GetMemberships()[0].GetTenantName() != "Acme" {
+		t.Errorf("GetUser = %v, %v, want alice in Acme only", res, err)
+	}
+	for _, token := range []string{api.tenant, api.member} {
+		for _, id := range []string{alice, "00000001-0000-4000-8000-0000000000ff"} {
+			if _, err := users.GetUser(as(t, token), &adminv1.GetUserRequest{UserId: id}); status.Code(err) != codes.PermissionDenied {
+				t.Errorf("a tenant user got %v for %s, want PermissionDenied", err, id)
+			}
+		}
+	}
+}
