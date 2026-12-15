@@ -96,3 +96,71 @@ test('a failure shows the message and can be tried again', async () => {
   fireEvent.click(button('Try again'))
   expect(await row(/ann/)).toBeTruthy()
 })
+
+const fill = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const openForm = async () => {
+  await row(/ann/)
+  fireEvent.click(button('New user'))
+  await screen.findByRole('dialog', { name: 'New user' })
+}
+
+test('creating a user opens their page', async () => {
+  const ben = user('ben')
+  const fetchMock = serve({
+    '/v1/platform/users': () => page([user('ann')]),
+    '/v1/platform/users/ben': () => new Response(JSON.stringify({ user: ben, memberships: [] })),
+  })
+  fetchMock.mockImplementation(async (url, init) => {
+    if (init?.method === 'POST') return new Response(JSON.stringify({ user: ben }))
+    return url === '/v1/platform/users' ? page([user('ann')]) : new Response(JSON.stringify({ user: ben, memberships: [] }))
+  })
+  open()
+  await openForm()
+  fill('Username', 'ben')
+  fill('Display name', 'ben Smith')
+  fill('Initial password', 'a long password')
+  fireEvent.click(button('Create user'))
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'ben Smith' })).toBeTruthy()
+  const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+  expect(post?.[0]).toBe('/v1/platform/users')
+  expect(JSON.parse(post?.[1]?.body as string)).toEqual({
+    username: 'ben',
+    display_name: 'ben Smith',
+    password: 'a long password',
+  })
+})
+
+test('a taken username shows the message and keeps the form', async () => {
+  const fetchMock = serve({})
+  fetchMock.mockImplementation(async (_, init) =>
+    init?.method === 'POST'
+      ? new Response('{"message":"username is already taken"}', { status: 409 })
+      : page([user('ann')]),
+  )
+  open()
+  await openForm()
+  fill('Username', 'Ann')
+  fill('Display name', 'Ann')
+  fill('Initial password', 'a long password')
+  fireEvent.click(button('Create user'))
+
+  expect(await screen.findByText('username is already taken')).toBeTruthy()
+  expect((screen.getByLabelText('Username') as HTMLInputElement).value).toBe('Ann')
+  expect((screen.getByLabelText('Initial password') as HTMLInputElement).value).toBe('a long password')
+})
+
+test('the form holds values outside the length limits back', async () => {
+  const fetchMock = serve({ '/v1/platform/users': () => page([user('ann')]) })
+  open()
+  await openForm()
+  // two characters, though four UTF-16 units
+  fill('Username', '😀😀')
+  fill('Initial password', 'short pass!')
+  fireEvent.click(button('Create user'))
+
+  expect(await screen.findByText('Username must be 3 to 64 characters.')).toBeTruthy()
+  expect(await screen.findByText('Display name must be 1 to 200 characters.')).toBeTruthy()
+  expect(await screen.findByText('Password must be 12 to 128 characters.')).toBeTruthy()
+  expect(fetchMock.mock.calls.every(([, init]) => init?.method === 'GET')).toBe(true)
+})

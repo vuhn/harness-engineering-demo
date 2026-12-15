@@ -23,3 +23,30 @@ export function listUsers(query: string, pageToken: string) {
   const search = params.toString()
   return request<UserPageOf>('GET', `/v1/platform/users${search ? `?${search}` : ''}`)
 }
+
+export interface Membership {
+  tenant_id: string
+  tenant_name: string
+  tenant_status: 'active' | 'suspended'
+  role: 'tenant_admin' | 'member' | 'custom'
+}
+
+export interface UserDetail {
+  user: User
+  memberships: Membership[]
+}
+
+export interface NewUser {
+  username: string
+  display_name: string
+  password: string
+}
+
+const userPath = (id: string) => `/v1/platform/users/${encodeURIComponent(id)}`
+
+export const getUser = (id: string) => request<UserDetail>('GET', userPath(id))
+
+export const createUser = (user: NewUser) => request<{ user: User }>('POST', '/v1/platform/users', user)
+
+export const editUser = (id: string, displayName: string) =>
+  request<{ user: User }>('PATCH', userPath(id), { display_name: displayName })

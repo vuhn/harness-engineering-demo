@@ -127,4 +127,4 @@ Defaults chosen here, to confirm at approval:
 - A retry after a lost answer gets `409`; there is no idempotency key.
 
 ## Blockers / Next step
-In progress.
+Implemented; E2E and reviews pending.

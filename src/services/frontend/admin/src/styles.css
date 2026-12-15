@@ -28,6 +28,19 @@ body {
   max-width: 420px;
 }
 
+.form-alert {
+  margin-bottom: 16px;
+}
+
+.narrow-form {
+  max-width: 420px;
+}
+
+.page-spin {
+  display: block;
+  margin-top: 48px;
+}
+
 .list-pager {
   margin-top: 16px;
 }

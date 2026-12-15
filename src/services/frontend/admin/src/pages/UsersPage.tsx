@@ -1,12 +1,14 @@
-import { Button, Input, Space, Table, Typography, type TableColumnsType } from 'antd'
+import { Button, Flex, Input, Space, Table, Typography, type TableColumnsType } from 'antd'
 import { useCallback, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { listUsers, type User } from '../api/users'
+import { CreateUserDialog } from '../components/CreateUserDialog'
 import { LoadError } from '../components/LoadError'
 import { useLoad } from '../components/useLoad'
 import { platformAdmin, userStatus } from '../components/userTags'
 
 const columns: TableColumnsType<User> = [
-  { title: 'Username', dataIndex: 'username' },
+  { title: 'Username', dataIndex: 'username', render: (name: string, user) => <Link to={`/users/${user.id}`}>{name}</Link> },
   { title: 'Display name', dataIndex: 'display_name' },
   { title: 'Status', dataIndex: 'status', render: userStatus },
   { title: 'Role', dataIndex: 'platform_admin', render: platformAdmin },
@@ -19,10 +21,21 @@ export function UsersPage() {
   const pageToken = trail[trail.length - 1]
   const load = useCallback(() => listUsers(query, pageToken), [query, pageToken])
   const { loading, data, error, retry } = useLoad(load)
+  const [creating, setCreating] = useState(false)
+  const navigate = useNavigate()
 
   return (
     <div>
-      <Typography.Title level={1}>Users</Typography.Title>
+      <Flex justify="space-between" align="center" gap="middle" wrap>
+        <Typography.Title level={1}>Users</Typography.Title>
+        {/* Offered once the list was answered: who may not list may not create. */}
+        {error === undefined && (data || pageToken || query) && (
+          <Button type="primary" onClick={() => setCreating(true)}>
+            New user
+          </Button>
+        )}
+      </Flex>
+      {creating && <CreateUserDialog onClose={() => setCreating(false)} onCreated={(id) => navigate(`/users/${id}`)} />}
       <Input.Search
         className="list-filter list-search"
         aria-label="Search by username or display name"
