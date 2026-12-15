@@ -5,6 +5,7 @@ import { AdminLayout } from './layout/AdminLayout'
 import { HomePage } from './pages/HomePage'
 import { SignInPage } from './pages/SignInPage'
 import { TenantsPage } from './pages/TenantsPage'
+import { UsersPage } from './pages/UsersPage'
 import { theme } from './theme'
 
 export function App() {
@@ -17,6 +18,7 @@ export function App() {
         <Route element={signedIn ? <AdminLayout /> : <Navigate to="/login" replace />}>
           <Route index element={<HomePage />} />
           <Route path="tenants" element={<TenantsPage />} />
+          <Route path="users" element={<UsersPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>

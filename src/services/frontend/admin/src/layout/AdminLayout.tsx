@@ -8,7 +8,7 @@ import { clearToken } from '../api/session'
 const menu = [
   { key: '/', icon: <HomeOutlined />, label: <Link to="/">Home</Link> },
   { key: '/tenants', icon: <TeamOutlined />, label: <Link to="/tenants">Tenants</Link> },
-  { key: '/users', icon: <UserOutlined />, label: 'Users', disabled: true },
+  { key: '/users', icon: <UserOutlined />, label: <Link to="/users">Users</Link> },
   { key: '/admins', icon: <SafetyOutlined />, label: 'Platform admins', disabled: true },
 ]
 
