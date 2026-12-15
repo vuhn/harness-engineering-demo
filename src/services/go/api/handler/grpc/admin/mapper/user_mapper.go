@@ -1,0 +1,43 @@
+package mapper
+
+import (
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/vuhn/harness-engineering-demo/api/usecase/admin/input"
+	"github.com/vuhn/harness-engineering-demo/api/usecase/admin/output"
+	adminv1 "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1"
+)
+
+// ToUserListerInput maps the request and the caller's token to the usecase input.
+func ToUserListerInput(token string, req *adminv1.ListUsersRequest) input.UserLister {
+	in := input.UserLister{
+		Token:     token,
+		Query:     req.GetQuery(),
+		PageSize:  int(req.GetPageSize()),
+		PageToken: req.GetPageToken(),
+	}
+	if req != nil {
+		in.PlatformAdmin = req.PlatformAdmin
+	}
+	return in
+}
+
+// ToListUsersResponse maps the usecase output to the response.
+func ToListUsersResponse(out *output.UserLister) *adminv1.ListUsersResponse {
+	res := &adminv1.ListUsersResponse{NextPageToken: out.NextPageToken}
+	for _, u := range out.Users {
+		res.Users = append(res.Users, toUser(u))
+	}
+	return res
+}
+
+func toUser(u output.User) *adminv1.User {
+	return &adminv1.User{
+		Id:            u.ID,
+		Username:      u.Username,
+		DisplayName:   u.DisplayName,
+		Status:        u.Status,
+		PlatformAdmin: u.PlatformAdmin,
+		CreatedAt:     timestamppb.New(u.CreatedAt),
+	}
+}

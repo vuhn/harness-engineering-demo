@@ -124,6 +124,8 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	tenantLister := adminservice.NewTenantListerService(permissions, data.tenants)
 	tenantViewer := adminservice.NewTenantViewerService(permissions, data.tenants)
 
+	userLister := adminservice.NewUserListerService(permissions, data.users)
+
 	// the order matters: the request id first, and the response log outside the
 	// error interceptor, to see the status the caller gets
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(
@@ -133,6 +135,7 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
 	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(tenantLister, tenantViewer, validator))
+	adminv1.RegisterUserServiceServer(srv, adminhandler.NewUserHandler(userLister, validator))
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 	return srv, nil
 }

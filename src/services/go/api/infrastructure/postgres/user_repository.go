@@ -58,3 +58,47 @@ func (r *UserRepository) FindUserByID(ctx context.Context, userID string) (*mode
 	u.Status = model.UserStatus(status)
 	return &u, nil
 }
+
+// likeEscaper makes a search term stand for itself in a LIKE pattern.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
+
+// ListUsers implements gateway.UserRepository (db-design.md Q7, Q8, Q9).
+func (r *UserRepository) ListUsers(ctx context.Context, params model.ListUsersParams) ([]model.User, error) {
+	query, args := listUsersQuery(params)
+	rows, err := r.pool.Query(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.User, error) {
+		var u model.User
+		var status string
+		err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &status, &u.CreatedAt, &u.PlatformAdmin)
+		u.Status = model.UserStatus(status)
+		return u, err
+	})
+}
+
+// listUsersQuery puts the query together from fixed text; only the arguments
+// come from the caller.
+func listUsersQuery(params model.ListUsersParams) (string, []any) {
+	const columns = "SELECT u.id, u.username, u.display_name, u.status, u.created_at, "
+	var from string
+	switch {
+	case params.PlatformAdmin == nil:
+		from = columns + "pa.user_id IS NOT NULL FROM users u LEFT JOIN platform_admins pa ON pa.user_id = u.id WHERE "
+	case *params.PlatformAdmin:
+		// driven from the few admins
+		from = columns + "true FROM platform_admins pa JOIN users u ON u.id = pa.user_id WHERE "
+	default:
+		from = columns + "false FROM users u WHERE NOT EXISTS (SELECT 1 FROM platform_admins pa WHERE pa.user_id = u.id) AND "
+	}
+	where := "lower(u.username) > lower($1)"
+	args := []any{params.AfterUsername, params.Limit}
+	if params.Query != "" {
+		where += " AND (u.username ILIKE $3 OR u.display_name ILIKE $3)"
+		// an unnamed statement, so that it is planned with the term: a cached
+		// generic plan would not use the trigram index for a rare one
+		args = append([]any{pgx.QueryExecModeExec}, append(args, "%"+likeEscaper.Replace(params.Query)+"%")...)
+	}
+	return from + where + " ORDER BY lower(u.username) LIMIT $2", args
+}

@@ -1,0 +1,17 @@
+package input
+
+// UserLister is the input of admin.UserLister.ListUsers.
+type UserLister struct {
+	// Token of the caller; empty when none was sent.
+	Token string
+	// Query is part of a username or display name, taken literally; empty lists
+	// all. The store holds no NUL.
+	Query string `validate:"max=200,excludesall=\x00"`
+	// PlatformAdmin keeps only the platform admins or only the others; nil
+	// lists both.
+	PlatformAdmin *bool
+	// PageSize 0 means 50.
+	PageSize int `validate:"gte=0,lte=100"`
+	// PageToken of the previous page; empty for the first one.
+	PageToken string `validate:"max=2048"`
+}

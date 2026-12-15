@@ -31,6 +31,12 @@ func TestInputRules(t *testing.T) {
 		"a tenant id":      {in: input.TenantViewer{TenantID: "00000002-0000-4000-8000-00000000000A"}},
 		"no tenant id":     {in: input.TenantViewer{}, wantErr: invalid},
 		"not a tenant id":  {in: input.TenantViewer{TenantID: "acme"}, wantErr: invalid},
+		"no user filter":   {in: input.UserLister{}},
+		"query 200":        {in: input.UserLister{Query: strings.Repeat("é", 200)}},
+		"query 201":        {in: input.UserLister{Query: strings.Repeat("a", 201)}, wantErr: invalid},
+		"query with NUL":   {in: input.UserLister{Query: "a\x00"}, wantErr: invalid},
+		"user page 101":    {in: input.UserLister{PageSize: 101}, wantErr: invalid},
+		"user token 2049":  {in: input.UserLister{PageToken: strings.Repeat("a", 2049)}, wantErr: invalid},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
