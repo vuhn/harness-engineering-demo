@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"maps"
 	"slices"
@@ -322,5 +323,63 @@ func TestIntegrationEditUser(t *testing.T) {
 	var name string
 	if err := api.db.QueryRow("SELECT display_name FROM users WHERE id = $1", alice).Scan(&name); err != nil || name != "Alice A" {
 		t.Errorf("display_name = %q, %v", name, err)
+	}
+}
+
+// With the permission check down every user RPC answers 503, and with no token
+// 401; nothing is read, hashed or written.
+func TestUserRPCsWithoutAVerdict(t *testing.T) {
+	type deniedCase struct {
+		call     func(ctx context.Context, client adminv1.UserServiceClient) error
+		token    string
+		setup    func(m storeMocks)
+		wantCode codes.Code
+	}
+	const id = "00000001-0000-4000-8000-000000000002"
+	token := issue(t)
+	list := func(ctx context.Context, c adminv1.UserServiceClient) error {
+		_, err := c.ListUsers(ctx, &adminv1.ListUsersRequest{})
+		return err
+	}
+	view := func(ctx context.Context, c adminv1.UserServiceClient) error {
+		_, err := c.GetUser(ctx, &adminv1.GetUserRequest{UserId: id})
+		return err
+	}
+	create := func(ctx context.Context, c adminv1.UserServiceClient) error {
+		_, err := c.CreateUser(ctx, &adminv1.CreateUserRequest{Username: "ann", DisplayName: "Ann", Password: "a long password"})
+		return err
+	}
+	edit := func(ctx context.Context, c adminv1.UserServiceClient) error {
+		_, err := c.EditUser(ctx, &adminv1.EditUserRequest{UserId: id, DisplayName: "Ann"})
+		return err
+	}
+	down := func(key model.Permission) func(storeMocks) {
+		return func(m storeMocks) {
+			m.users.EXPECT().FindUserByID(gomock.Any(), "u1").Return(activeUser, nil)
+			m.access.EXPECT().Check(gomock.Any(), "u1", key, model.PlatformObject).Return(false, errors.New("down"))
+		}
+	}
+	none := func(storeMocks) {}
+	tests := map[string]deniedCase{
+		"list, check down":   {call: list, token: token, setup: down(model.PermissionPlatformUserList), wantCode: codes.Unavailable},
+		"view, check down":   {call: view, token: token, setup: down(model.PermissionPlatformUserView), wantCode: codes.Unavailable},
+		"create, check down": {call: create, token: token, setup: down(model.PermissionPlatformUserCreate), wantCode: codes.Unavailable},
+		"edit, check down":   {call: edit, token: token, setup: down(model.PermissionPlatformUserEdit), wantCode: codes.Unavailable},
+		"list, no token":     {call: list, setup: none, wantCode: codes.Unauthenticated},
+		"view, no token":     {call: view, setup: none, wantCode: codes.Unauthenticated},
+		"create, no token":   {call: create, setup: none, wantCode: codes.Unauthenticated},
+		"edit, no token":     {call: edit, setup: none, wantCode: codes.Unauthenticated},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			m, client := serveUsers(t)
+			tc.setup(m)
+
+			err := tc.call(as(t, tc.token), client)
+
+			if status.Code(err) != tc.wantCode {
+				t.Errorf("code = %v, want %v (%v)", status.Code(err), tc.wantCode, err)
+			}
+		})
 	}
 }

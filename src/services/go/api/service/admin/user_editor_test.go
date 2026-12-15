@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"go.uber.org/mock/gomock"
 
@@ -30,7 +31,8 @@ func TestEditUser(t *testing.T) {
 	}
 	const key = model.PermissionPlatformUserEdit
 	boom := errors.New("boom")
-	ann := &model.User{ID: "u9", Username: "ann", DisplayName: "New", Status: model.UserDeactivated, PlatformAdmin: true}
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	ann := &model.User{CreatedAt: at, ID: "u9", Username: "ann", DisplayName: "New", Status: model.UserDeactivated, PlatformAdmin: true}
 	allow := func(m editMocks) {
 		m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.PlatformObject).Return("actor", nil)
 	}
@@ -40,7 +42,7 @@ func TestEditUser(t *testing.T) {
 			m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.PlatformObject).Return("", apperror.ErrPermissionDenied)
 		}},
 		"renamed, then recorded": {
-			want: &output.UserEditor{User: output.User{ID: "u9", Username: "ann", DisplayName: "New", Status: "deactivated", PlatformAdmin: true}},
+			want: &output.UserEditor{User: output.User{CreatedAt: at, ID: "u9", Username: "ann", DisplayName: "New", Status: "deactivated", PlatformAdmin: true}},
 			setup: func(m editMocks) {
 				gomock.InOrder(
 					m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.PlatformObject).Return("actor", nil),

@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres"
 	"github.com/vuhn/harness-engineering-demo/api/infrastructure/postgres/postgrestest"
@@ -12,7 +14,7 @@ import (
 
 // newUserRepository works on a seeded throwaway database with a few names that
 // test the search and the order.
-func newUserRepository(t *testing.T) *postgres.UserRepository {
+func newUserRepository(t *testing.T) (*postgres.UserRepository, *pgxpool.Pool) {
 	t.Helper()
 	url := postgrestest.NewDatabase(t, "../../migrations")
 	postgrestest.Seed(t, url, "../../seeds")
@@ -27,7 +29,7 @@ func newUserRepository(t *testing.T) *postgres.UserRepository {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return postgres.NewUserRepository(pool)
+	return postgres.NewUserRepository(pool), pool
 }
 
 func TestIntegrationListUsers(t *testing.T) {
@@ -35,7 +37,7 @@ func TestIntegrationListUsers(t *testing.T) {
 		params model.ListUsersParams
 		want   []string // username, with " *" for a platform admin
 	}
-	repository := newUserRepository(t)
+	repository, _ := newUserRepository(t)
 	yes, no := true, false
 
 	tests := map[string]listCase{
@@ -82,7 +84,7 @@ func TestIntegrationViewUser(t *testing.T) {
 		wantAdmin bool
 		want      []string // "tenant status role"
 	}
-	repository := newUserRepository(t)
+	repository, _ := newUserRepository(t)
 
 	tests := map[string]viewCase{
 		"a platform admin": {id: "00000001-0000-4000-8000-000000000001", wantName: "admin", wantAdmin: true},
@@ -113,7 +115,7 @@ func TestIntegrationViewUser(t *testing.T) {
 }
 
 func TestIntegrationCreateUser(t *testing.T) {
-	repository := newUserRepository(t)
+	repository, _ := newUserRepository(t)
 	ctx := context.Background()
 	params := model.CreateUserParams{Username: "Nora", DisplayName: "Nora N", PasswordHash: "h"}
 
@@ -136,7 +138,7 @@ func TestIntegrationCreateUser(t *testing.T) {
 }
 
 func TestIntegrationRenameUser(t *testing.T) {
-	repository := newUserRepository(t)
+	repository, _ := newUserRepository(t)
 	ctx := context.Background()
 	const admin = "00000001-0000-4000-8000-000000000001"
 
@@ -151,5 +153,51 @@ func TestIntegrationRenameUser(t *testing.T) {
 	}
 	if user, err := repository.RenameUser(ctx, "00000001-0000-4000-8000-0000000000ff", "X"); user != nil || err != nil {
 		t.Errorf("unknown = %+v, %v, want nil, nil", user, err)
+	}
+}
+
+// By tenant name, not ID, and a suspended tenant is still a membership.
+func TestIntegrationUserMembershipsOrderAndStatus(t *testing.T) {
+	repository, pool := newUserRepository(t)
+	ctx := context.Background()
+	for _, statement := range []string{
+		"UPDATE tenants SET name = 'zeta' WHERE id = '" + acmeID + "'",
+		"UPDATE tenants SET status = 'suspended' WHERE id = '" + globexID + "'",
+	} {
+		if _, err := pool.Exec(ctx, statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	memberships, err := repository.ListUserMemberships(ctx, "00000001-0000-4000-8000-000000000002")
+
+	var got []string
+	for _, m := range memberships {
+		got = append(got, m.TenantName+" "+string(m.TenantStatus))
+	}
+	if want := []string{"Globex suspended", "zeta active"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("memberships = %q, %v, want %q", got, err, want)
+	}
+}
+
+// A deactivated user can be renamed: only the name and updated_at change.
+func TestIntegrationRenameDeactivatedUser(t *testing.T) {
+	repository, pool := newUserRepository(t)
+	ctx := context.Background()
+	const zed = "00000001-0000-4000-8000-0000000000a1"
+	if _, err := pool.Exec(ctx, "UPDATE users SET updated_at = now() - interval '1 day' WHERE id = $1", zed); err != nil {
+		t.Fatal(err)
+	}
+
+	user, err := repository.RenameUser(ctx, zed, "Zed Renamed")
+
+	if err != nil || user == nil || user.DisplayName != "Zed Renamed" || user.Status != model.UserDeactivated {
+		t.Fatalf("RenameUser = %+v, %v", user, err)
+	}
+	var unchanged bool
+	err = pool.QueryRow(ctx, "SELECT username = 'Zed_1' AND password_hash = 'x' AND status = 'deactivated' "+
+		"AND updated_at > now() - interval '1 hour' FROM users WHERE id = $1", zed).Scan(&unchanged)
+	if err != nil || !unchanged {
+		t.Errorf("row kept and updated_at moved = %v, %v", unchanged, err)
 	}
 }

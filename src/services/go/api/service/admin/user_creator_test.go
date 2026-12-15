@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"go.uber.org/mock/gomock"
 	"google.golang.org/grpc/status"
@@ -34,7 +35,8 @@ func TestCreateUser(t *testing.T) {
 	const key = model.PermissionPlatformUserCreate
 	boom := errors.New("boom")
 	params := model.CreateUserParams{Username: "Ann", DisplayName: "Ann A", PasswordHash: "h"}
-	created := &model.User{ID: "u9", Username: "Ann", DisplayName: "Ann A", Status: model.UserActive}
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	created := &model.User{CreatedAt: at, ID: "u9", Username: "Ann", DisplayName: "Ann A", Status: model.UserActive}
 	allowAndHash := func(m createMocks) {
 		m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.PlatformObject).Return("actor", nil)
 		m.passwords.EXPECT().Hash(gomock.Any(), "a long password").Return("h", nil)
@@ -45,7 +47,7 @@ func TestCreateUser(t *testing.T) {
 			setup: func(m createMocks) {
 				m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.PlatformObject).Return("", apperror.ErrPermissionDenied)
 			}},
-		"created, then recorded": {want: &output.UserCreator{User: output.User{ID: "u9", Username: "Ann", DisplayName: "Ann A", Status: "active"}},
+		"created, then recorded": {want: &output.UserCreator{User: output.User{CreatedAt: at, ID: "u9", Username: "Ann", DisplayName: "Ann A", Status: "active"}},
 			setup: func(m createMocks) {
 				gomock.InOrder(
 					m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.PlatformObject).Return("actor", nil),

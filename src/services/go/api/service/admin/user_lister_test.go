@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"go.uber.org/mock/gomock"
 
@@ -35,9 +36,10 @@ func TestListUsers(t *testing.T) {
 		id2 = "00000001-0000-4000-8000-000000000002"
 	)
 	boom := errors.New("boom")
-	ann := model.User{ID: id1, Username: "ann", DisplayName: "Ann", Status: model.UserActive, PlatformAdmin: true}
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	ann := model.User{CreatedAt: at, ID: id1, Username: "ann", DisplayName: "Ann", Status: model.UserActive, PlatformAdmin: true}
 	ben := model.User{ID: id2, Username: "ben", DisplayName: "Ben", Status: model.UserDeactivated}
-	annOut := output.User{ID: id1, Username: "ann", DisplayName: "Ann", Status: "active", PlatformAdmin: true}
+	annOut := output.User{CreatedAt: at, ID: id1, Username: "ann", DisplayName: "Ann", Status: "active", PlatformAdmin: true}
 	benOut := output.User{ID: id2, Username: "ben", DisplayName: "Ben", Status: "deactivated"}
 	only := true
 	allow := func(m listMocks) *helpermocks.MockAuthorizerAuthorizeCall {

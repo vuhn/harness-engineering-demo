@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"go.uber.org/mock/gomock"
 
@@ -29,8 +30,9 @@ func TestGetUser(t *testing.T) {
 	}
 	const key = model.PermissionPlatformUserView
 	boom := errors.New("boom")
-	ann := &model.User{ID: "u9", Username: "ann", DisplayName: "Ann", Status: model.UserActive}
-	annOut := output.User{ID: "u9", Username: "ann", DisplayName: "Ann", Status: "active"}
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	ann := &model.User{CreatedAt: at, ID: "u9", Username: "ann", DisplayName: "Ann", Status: model.UserActive}
+	annOut := output.User{CreatedAt: at, ID: "u9", Username: "ann", DisplayName: "Ann", Status: "active"}
 	allow := func(m viewMocks) {
 		m.auth.EXPECT().Authorize(gomock.Any(), "tok", key, model.PlatformObject).Return("u", nil)
 	}
