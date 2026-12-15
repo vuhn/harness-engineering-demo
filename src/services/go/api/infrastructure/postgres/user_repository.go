@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -135,4 +136,28 @@ func (r *UserRepository) ListUserMemberships(ctx context.Context, userID string)
 		m.TenantStatus, m.Role = model.TenantStatus(status), model.Role(role)
 		return m, err
 	})
+}
+
+// CreateUser implements gateway.UserRepository (db-design.md Q15). One
+// statement under users_username_key, so that of two requests for a name only
+// one writes.
+func (r *UserRepository) CreateUser(ctx context.Context, params model.CreateUserParams) (*model.User, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return nil, err
+	}
+	var u model.User
+	var status string
+	err = r.pool.QueryRow(ctx, "INSERT INTO users (id, username, display_name, password_hash) VALUES ($1, $2, $3, $4) "+
+		"ON CONFLICT ((lower(username))) DO NOTHING RETURNING id, username, display_name, status, created_at",
+		id.String(), params.Username, params.DisplayName, params.PasswordHash).
+		Scan(&u.ID, &u.Username, &u.DisplayName, &status, &u.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	u.Status = model.UserStatus(status)
+	return &u, nil
 }

@@ -1,8 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"log/slog"
+	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.uber.org/mock/gomock"
@@ -12,6 +16,7 @@ import (
 	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/domain/gateway/mocks"
 	"github.com/vuhn/harness-engineering-demo/api/domain/model"
 	adminv1 "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1"
+	apiv1 "github.com/vuhn/harness-engineering-demo/proto/go/core/v1"
 )
 
 // serveUsers serves the composition root over new mocks of the stores.
@@ -165,5 +170,94 @@ func TestIntegrationGetUser(t *testing.T) {
 				t.Errorf("a tenant user got %v for %s, want PermissionDenied", err, id)
 			}
 		}
+	}
+}
+
+// The password reaches the store only as its hash, and no log record holds it.
+func TestCreateUserEndToEnd(t *testing.T) {
+	const password = "a secret pass phrase"
+	ctrl := gomock.NewController(t)
+	m := storeMocks{users: gatewaymocks.NewMockUserRepository(ctrl), access: gatewaymocks.NewMockAccessChecker(ctrl)}
+	var logs bytes.Buffer
+	srv, err := newServer(config{tokenSecret: testSecret}, stores{users: m.users, access: m.access},
+		slog.New(slog.NewJSONHandler(&logs, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(m, model.PermissionPlatformUserCreate, true)
+	var stored model.CreateUserParams
+	m.users.EXPECT().CreateUser(gomock.Any(), gomock.Any()).DoAndReturn(
+		func(_ context.Context, params model.CreateUserParams) (*model.User, error) {
+			stored = params
+			return &model.User{ID: "u9", Username: params.Username, Status: model.UserActive}, nil
+		})
+
+	res, err := adminv1.NewUserServiceClient(dial(t, srv)).CreateUser(as(t, issue(t)),
+		&adminv1.CreateUserRequest{Username: "ann", DisplayName: "Ann", Password: password})
+
+	if err != nil || res.GetUser().GetId() != "u9" || !strings.HasPrefix(stored.PasswordHash, "$argon2id$") {
+		t.Fatalf("CreateUser = %v, %v, stored %+v", res, err, stored)
+	}
+	srv.GracefulStop() // every record is written
+	got := logs.String()
+	if strings.Contains(got, password) || strings.Contains(got, "argon2id") ||
+		!strings.Contains(got, `"msg":"activity","actor_id":"u1","action":"user.create","target_id":"u9","request_id":`) {
+		t.Errorf("logs = %s", got)
+	}
+}
+
+// One of the callers creates the user; every other is told the name is taken.
+func TestIntegrationCreateUserConcurrent(t *testing.T) {
+	api := startAdminAPI(t)
+	users := adminv1.NewUserServiceClient(api.conn)
+	names := []string{"nora", "Nora", "NORA", "noRa", "norA", "nORA"}
+	ctx := as(t, api.admin)
+
+	answers := make(chan codes.Code, len(names))
+	start := make(chan struct{})
+	for _, name := range names {
+		go func() {
+			<-start
+			_, err := users.CreateUser(ctx, &adminv1.CreateUserRequest{Username: name, DisplayName: "Nora", Password: "a long password"})
+			answers <- status.Code(err)
+		}()
+	}
+	close(start)
+	got := map[codes.Code]int{}
+	for range names {
+		got[<-answers]++
+	}
+
+	if want := map[codes.Code]int{codes.OK: 1, codes.AlreadyExists: len(names) - 1}; !maps.Equal(got, want) {
+		t.Errorf("answers = %v, want %v", got, want)
+	}
+	var rows int
+	if err := api.db.QueryRow("SELECT count(*) FROM users WHERE lower(username) = 'nora'").Scan(&rows); err != nil || rows != 1 {
+		t.Errorf("rows = %d, %v, want 1", rows, err)
+	}
+}
+
+func TestIntegrationCreateUser(t *testing.T) {
+	api := startAdminAPI(t)
+	users := adminv1.NewUserServiceClient(api.conn)
+	auth := apiv1.NewAuthServiceClient(api.conn)
+	req := &adminv1.CreateUserRequest{Username: "nora", DisplayName: "Nora", Password: "a long password"}
+	for _, token := range []string{api.tenant, api.member} {
+		if _, err := users.CreateUser(as(t, token), req); status.Code(err) != codes.PermissionDenied {
+			t.Errorf("a tenant user got %v, want PermissionDenied", err)
+		}
+	}
+
+	res, err := users.CreateUser(as(t, api.admin), req)
+
+	if err != nil || res.GetUser().GetStatus() != "active" || res.GetUser().GetPlatformAdmin() {
+		t.Fatalf("CreateUser = %v, %v", res, err)
+	}
+	found, err := users.ListUsers(as(t, api.admin), &adminv1.ListUsersRequest{Query: "NOR"})
+	if err != nil || !slices.Equal(usernames(found.GetUsers()), []string{"nora"}) {
+		t.Errorf("search = %q, %v", usernames(found.GetUsers()), err)
+	}
+	if _, err := auth.SignIn(as(t, ""), &apiv1.SignInRequest{Username: "nora", Password: req.Password}); err != nil {
+		t.Errorf("the new user cannot sign in: %v", err)
 	}
 }

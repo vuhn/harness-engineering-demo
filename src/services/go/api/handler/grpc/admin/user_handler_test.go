@@ -23,6 +23,7 @@ type userMocks struct {
 	validator *helpermocks.MockValidator
 	lister    *usecasemocks.MockUserLister
 	viewer    *usecasemocks.MockUserViewer
+	creator   *usecasemocks.MockUserCreator
 }
 
 func newUserHandler(t *testing.T) (userMocks, *admin.UserHandler) {
@@ -31,8 +32,9 @@ func newUserHandler(t *testing.T) (userMocks, *admin.UserHandler) {
 		validator: helpermocks.NewMockValidator(ctrl),
 		lister:    usecasemocks.NewMockUserLister(ctrl),
 		viewer:    usecasemocks.NewMockUserViewer(ctrl),
+		creator:   usecasemocks.NewMockUserCreator(ctrl),
 	}
-	return m, admin.NewUserHandler(m.lister, m.viewer, m.validator)
+	return m, admin.NewUserHandler(m.lister, m.viewer, m.creator, m.validator)
 }
 
 func TestListUsersHandler(t *testing.T) {
@@ -103,6 +105,43 @@ func TestGetUserHandler(t *testing.T) {
 
 			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
 				t.Errorf("GetUser = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestCreateUserHandler(t *testing.T) {
+	type createCase struct {
+		setup   func(m userMocks)
+		want    *adminv1.CreateUserResponse
+		wantErr error
+	}
+	in := input.UserCreator{Token: "tok", Username: "ann"}
+	tests := map[string]createCase{
+		"ok": {want: &adminv1.CreateUserResponse{User: &adminv1.User{Id: "u1", CreatedAt: timestamppb.New(time.Time{})}},
+			setup: func(m userMocks) {
+				gomock.InOrder(
+					m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+					m.creator.EXPECT().CreateUser(gomock.Any(), in).Return(&output.UserCreator{User: output.User{ID: "u1"}}, nil),
+				)
+			}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m userMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrAlreadyExists, setup: func(m userMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.creator.EXPECT().CreateUser(gomock.Any(), in).Return(nil, apperror.ErrAlreadyExists)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			m, handler := newUserHandler(t)
+			tc.setup(m)
+
+			res, err := handler.CreateUser(bearer(), &adminv1.CreateUserRequest{Username: "ann"})
+
+			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
+				t.Errorf("CreateUser = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
 			}
 		})
 	}

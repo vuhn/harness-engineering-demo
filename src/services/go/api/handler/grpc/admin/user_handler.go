@@ -15,12 +15,14 @@ type UserHandler struct {
 	adminv1.UnimplementedUserServiceServer
 	lister    admin.UserLister
 	viewer    admin.UserViewer
+	creator   admin.UserCreator
 	validator helper.Validator
 }
 
 // NewUserHandler builds the handler.
-func NewUserHandler(lister admin.UserLister, viewer admin.UserViewer, validator helper.Validator) *UserHandler {
-	return &UserHandler{lister: lister, viewer: viewer, validator: validator}
+func NewUserHandler(lister admin.UserLister, viewer admin.UserViewer, creator admin.UserCreator,
+	validator helper.Validator) *UserHandler {
+	return &UserHandler{lister: lister, viewer: viewer, creator: creator, validator: validator}
 }
 
 // ListUsers implements adminv1.UserServiceServer.
@@ -47,4 +49,17 @@ func (h *UserHandler) GetUser(ctx context.Context, req *adminv1.GetUserRequest) 
 		return nil, err
 	}
 	return mapper.ToGetUserResponse(out), nil
+}
+
+// CreateUser implements adminv1.UserServiceServer.
+func (h *UserHandler) CreateUser(ctx context.Context, req *adminv1.CreateUserRequest) (*adminv1.CreateUserResponse, error) {
+	in := mapper.ToUserCreatorInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.creator.CreateUser(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToCreateUserResponse(out), nil
 }

@@ -34,6 +34,17 @@ func TestInputRules(t *testing.T) {
 		"a user id":        {in: input.UserViewer{UserID: "00000001-0000-4000-8000-00000000000A"}},
 		"no user id":       {in: input.UserViewer{}, wantErr: invalid},
 		"not a user id":    {in: input.UserViewer{UserID: "ann"}, wantErr: invalid},
+		"shortest user":    {in: newUser("abc", "A", strings.Repeat("p", 12))},
+		"longest user":     {in: newUser(strings.Repeat("é", 64), strings.Repeat("é", 200), strings.Repeat("é", 128))},
+		"username 2":       {in: newUser("ab", "A", strings.Repeat("p", 12)), wantErr: invalid},
+		"username 65":      {in: newUser(strings.Repeat("a", 65), "A", strings.Repeat("p", 12)), wantErr: invalid},
+		"username NUL":     {in: newUser("abc\x00", "A", strings.Repeat("p", 12)), wantErr: invalid},
+		"no display name":  {in: newUser("abc", "", strings.Repeat("p", 12)), wantErr: invalid},
+		"display 201":      {in: newUser("abc", strings.Repeat("a", 201), strings.Repeat("p", 12)), wantErr: invalid},
+		"display NUL":      {in: newUser("abc", "A\x00", strings.Repeat("p", 12)), wantErr: invalid},
+		"password 11":      {in: newUser("abc", "A", strings.Repeat("p", 11)), wantErr: invalid},
+		"password 129":     {in: newUser("abc", "A", strings.Repeat("p", 129)), wantErr: invalid},
+		"password NUL":     {in: newUser("abc", "A", strings.Repeat("p", 12)+"\x00"), wantErr: invalid},
 		"no user filter":   {in: input.UserLister{}},
 		"query 200":        {in: input.UserLister{Query: strings.Repeat("é", 200)}},
 		"query 201":        {in: input.UserLister{Query: strings.Repeat("a", 201)}, wantErr: invalid},
@@ -50,4 +61,8 @@ func TestInputRules(t *testing.T) {
 			}
 		})
 	}
+}
+
+func newUser(username, displayName, password string) input.UserCreator {
+	return input.UserCreator{Username: username, DisplayName: displayName, Password: password}
 }

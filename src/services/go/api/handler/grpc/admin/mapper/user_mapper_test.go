@@ -107,3 +107,46 @@ func TestToGetUserResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestToUserCreatorInput(t *testing.T) {
+	type mapCase struct {
+		req  *adminv1.CreateUserRequest
+		want input.UserCreator
+	}
+	tests := map[string]mapCase{
+		"every field": {req: &adminv1.CreateUserRequest{Username: "ann", DisplayName: "Ann", Password: "p"},
+			want: input.UserCreator{Token: "tok", Username: "ann", DisplayName: "Ann", Password: "p"}},
+		"nil": {want: input.UserCreator{Token: "tok"}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToUserCreatorInput("tok", tc.req); got != tc.want {
+				t.Errorf("ToUserCreatorInput = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToCreateUserResponse(t *testing.T) {
+	type mapCase struct {
+		out  *output.UserCreator
+		want *adminv1.CreateUserResponse
+	}
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	tests := map[string]mapCase{
+		"every field": {
+			out: &output.UserCreator{User: output.User{ID: "u1", Username: "ann", DisplayName: "Ann", Status: "active", PlatformAdmin: true, CreatedAt: at}},
+			want: &adminv1.CreateUserResponse{User: &adminv1.User{Id: "u1", Username: "ann", DisplayName: "Ann", Status: "active",
+				PlatformAdmin: true, CreatedAt: timestamppb.New(at)}},
+		},
+		"empty": {out: &output.UserCreator{User: output.User{CreatedAt: at}},
+			want: &adminv1.CreateUserResponse{User: &adminv1.User{CreatedAt: timestamppb.New(at)}}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToCreateUserResponse(tc.out); !proto.Equal(got, tc.want) {
+				t.Errorf("ToCreateUserResponse = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

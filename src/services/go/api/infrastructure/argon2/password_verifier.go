@@ -38,15 +38,19 @@ type hash struct {
 	key        []byte
 }
 
-// PasswordVerifier implements gateway.PasswordVerifier for hashes in the
-// "$argon2id$v=19$m=...,t=...,p=...$salt$key" form.
+// PasswordVerifier implements gateway.PasswordVerifier and gateway.PasswordHasher
+// for hashes in the "$argon2id$v=19$m=...,t=...,p=...$salt$key" form. Hashing and
+// verifying share the slots, so that together they stay within the memory bound.
 type PasswordVerifier struct {
 	slots chan struct{}
 	// what a password of no user is verified against
 	nobody hash
 }
 
-var _ gateway.PasswordVerifier = (*PasswordVerifier)(nil)
+var (
+	_ gateway.PasswordVerifier = (*PasswordVerifier)(nil)
+	_ gateway.PasswordHasher   = (*PasswordVerifier)(nil)
+)
 
 // NewPasswordVerifier returns a verifier running at most concurrent
 // verifications at once.
@@ -82,6 +86,27 @@ func (v *PasswordVerifier) Verify(ctx context.Context, password, encoded string)
 	}
 	got := argon2.IDKey([]byte(password), want.salt, want.iterations, want.memory, want.threads, uint32(len(want.key)))
 	return subtle.ConstantTimeCompare(got, want.key) == 1 && encoded != "", nil
+}
+
+// Hash implements gateway.PasswordHasher. Unlike Verify it waits for a slot: the
+// caller is known and allowed, and the public sign-in must not turn it away.
+func (v *PasswordVerifier) Hash(ctx context.Context, password string) (string, error) {
+	salt := make([]byte, saltBytes)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	select {
+	case v.slots <- struct{}{}:
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	defer func() { <-v.slots }()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	key := argon2.IDKey([]byte(password), salt, iterations, memoryKiB, threads, keyBytes)
+	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, memoryKiB, iterations, threads,
+		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(key)), nil
 }
 
 func parse(encoded string) (*hash, error) {

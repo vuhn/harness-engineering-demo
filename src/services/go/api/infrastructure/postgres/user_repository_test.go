@@ -111,3 +111,26 @@ func TestIntegrationViewUser(t *testing.T) {
 		})
 	}
 }
+
+func TestIntegrationCreateUser(t *testing.T) {
+	repository := newUserRepository(t)
+	ctx := context.Background()
+	params := model.CreateUserParams{Username: "Nora", DisplayName: "Nora N", PasswordHash: "h"}
+
+	created, err := repository.CreateUser(ctx, params)
+	if err != nil || created == nil || created.ID == "" || created.Username != "Nora" || created.DisplayName != "Nora N" ||
+		created.Status != model.UserActive || created.CreatedAt.IsZero() {
+		t.Fatalf("CreateUser = %+v, %v", created, err)
+	}
+	// sign-in reads what was written
+	found, err := repository.FindUser(ctx, "nora")
+	if err != nil || found == nil || found.ID != created.ID || found.PasswordHash != "h" {
+		t.Errorf("FindUser = %+v, %v", found, err)
+	}
+	for _, taken := range []string{"Nora", "NORA", "Alice"} {
+		params.Username = taken
+		if user, err := repository.CreateUser(ctx, params); user != nil || err != nil {
+			t.Errorf("CreateUser(%q) = %+v, %v, want nil, nil", taken, user, err)
+		}
+	}
+}

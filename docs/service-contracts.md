@@ -55,6 +55,7 @@ An error of `api` carries one `google.rpc.ErrorInfo` detail: `reason` is the err
 | `invalid_credentials` | `UNAUTHENTICATED` | A refused sign-in. It never says why. |
 | `permission_denied` | `PERMISSION_DENIED` | The actor is not allowed. |
 | `not_found` | `NOT_FOUND` | No such record. |
+| `already_exists` | `ALREADY_EXISTS` | The name is taken; the message says which. |
 | `too_many_attempts` | `RESOURCE_EXHAUSTED` | Too many sign-in attempts. |
 | `unavailable` | `UNAVAILABLE` | A dependency is unavailable. |
 | `internal_error` | `INTERNAL` | Anything else. |

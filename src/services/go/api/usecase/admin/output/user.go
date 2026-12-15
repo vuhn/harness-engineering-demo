@@ -32,3 +32,8 @@ type UserViewer struct {
 	User
 	Memberships []UserMembership
 }
+
+// UserCreator is the output of admin.UserCreator.CreateUser.
+type UserCreator struct {
+	User
+}

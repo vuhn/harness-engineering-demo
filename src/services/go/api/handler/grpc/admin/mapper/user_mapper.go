@@ -60,3 +60,18 @@ func ToGetUserResponse(out *output.UserViewer) *adminv1.GetUserResponse {
 	}
 	return res
 }
+
+// ToUserCreatorInput maps the request and the caller's token to the usecase input.
+func ToUserCreatorInput(token string, req *adminv1.CreateUserRequest) input.UserCreator {
+	return input.UserCreator{
+		Token:       token,
+		Username:    req.GetUsername(),
+		DisplayName: req.GetDisplayName(),
+		Password:    req.GetPassword(),
+	}
+}
+
+// ToCreateUserResponse maps the usecase output to the response.
+func ToCreateUserResponse(out *output.UserCreator) *adminv1.CreateUserResponse {
+	return &adminv1.CreateUserResponse{User: toUser(out.User)}
+}

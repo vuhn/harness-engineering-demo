@@ -1,0 +1,19 @@
+package model
+
+// Action names a successful change, for the activity log.
+type Action string
+
+// The actions.
+const (
+	ActionUserCreate Action = "user.create"
+)
+
+// Activity is one successful change: who did what to which record. It carries no
+// names, passwords or tokens.
+type Activity struct {
+	ActorID  string
+	Action   Action
+	TargetID string
+	// TenantID is empty for a change of no tenant.
+	TenantID string
+}

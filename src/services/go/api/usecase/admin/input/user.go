@@ -22,3 +22,13 @@ type UserViewer struct {
 	Token  string
 	UserID string `validate:"required,uuid_rfc4122"`
 }
+
+// UserCreator is the input of admin.UserCreator.CreateUser.
+type UserCreator struct {
+	// Token of the caller; empty when none was sent.
+	Token string
+	// The limits are characters, as the store counts them.
+	Username    string `validate:"required,min=3,max=64,excludesall=\x00"`
+	DisplayName string `validate:"required,max=200,excludesall=\x00"`
+	Password    string `validate:"required,min=12,max=128,excludesall=\x00"`
+}

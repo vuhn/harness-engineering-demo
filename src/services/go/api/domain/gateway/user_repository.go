@@ -25,4 +25,7 @@ type UserRepository interface {
 	// ListUserMemberships returns the tenants of the user that are not deleted,
 	// ordered by name ignoring case, then ID.
 	ListUserMemberships(ctx context.Context, userID string) ([]model.UserMembership, error)
+	// CreateUser adds an active user and returns it. A username already taken,
+	// ignoring case, is nil with no error, and nothing is written.
+	CreateUser(ctx context.Context, params model.CreateUserParams) (*model.User, error)
 }

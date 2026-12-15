@@ -43,3 +43,10 @@ type UserMembership struct {
 	TenantStatus TenantStatus
 	Role         Role
 }
+
+// CreateUserParams is a user to add.
+type CreateUserParams struct {
+	Username     string
+	DisplayName  string
+	PasswordHash string
+}
