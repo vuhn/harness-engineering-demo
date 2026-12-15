@@ -20,7 +20,7 @@ A request runs `handler -> usecase (interface) -> service -> gateway (interface)
 
 Folder names below are relative to the service's source root. File names and casing follow the language's own style.
 
-**Go services:** the source root is `internal/`, so every layer is under it (`internal/domain/model`, `internal/handler/grpc`), as is `internal/apperror/`. The composition root is `cmd/`, beside `internal/` at the service root, and so are `migrations/`, `seeds/` and `openfga/`. No Go package other than `cmd/` is outside `internal/`; the service's architecture test checks it. An import path written in this file, such as `domain/model`, means `internal/domain/model` in Go.
+**Go services:** the source root is `internal/`, so every layer is under it (`internal/domain/model`, `internal/handler/grpc`), as is `internal/apperror/`. The composition root is `cmd/`, beside `internal/` at the service root, and so are `migrations/`, `seeds/` and `openfga/`. No Go package other than `cmd/` is outside `internal/`; the service's architecture test checks it. `tests/` holds only `_test.go` files, so it is no package the rule covers. An import path written in this file, such as `domain/model`, means `internal/domain/model` in Go.
 
 | Layer | Responsibility | Typical content |
 | --- | --- | --- |
@@ -36,6 +36,8 @@ Fixtures and tooling that are not a layer (seed data, scripts, command entry poi
 
 A service that uses an authorization model keeps it in `openfga/`, at the service root beside `migrations/`. No layer imports it.
 
+Integration tests that run a service's commands against their real dependencies (database, authorization store) are in `tests/integration/`, beside the layers (Go: `src/services/go/<name>/tests/integration/`). See "Integration tests".
+
 A service with a database keeps its schema in `migrations/` and its demo data in `seeds/`, at the service root: SQL files (and the tests of them), run by the migration tool from the service's build file. No layer imports them.
 
 ## Rules (every service)
@@ -47,7 +49,7 @@ A service with a database keeps its schema in `migrations/` and its demo data in
 5. **Handlers are thin.** Decode, validate the input, call one usecase method, encode, and return the error as it is: the error interceptor maps it. Validation is the check of the input's shape (required, length, range, format) and is done in the handler, through a validator that the composition root builds and injects as an interface (rule 2); the handler calls it before the usecase and a failure is an invalid-input application error. The rules are declared on the usecase input type, and the validator is never reached from `domain`, `usecase` or `service` code. DTOs (request and response shapes, protocol messages) are converted only in `mapper/`, one mapper per domain, both directions.
 6. **Wire shapes stay out of the business layer.** A technology's own row or wire shape is an `entity` inside `infrastructure/`; `model` is the business data (the word `entity` is reserved for the technology's shape).
 7. **Business content is business behavior.** Rules, defaults, scoring, templates and prompts live in `service/`; `infrastructure/` only adapts the technology and its tuning.
-8. **Folder names are singular** (`model`, `entity`, `mapper`, `gateway`, `helper`). No catch-all modules (`utils`, `common`, a growing index file). Exceptions: `mocks/`, the generated test doubles of the interfaces beside it (rule 13), and `migrations/` and `seeds/`, which are data outside the layers.
+8. **Folder names are singular** (`model`, `entity`, `mapper`, `gateway`, `helper`). No catch-all modules (`utils`, `common`, a growing index file). Exceptions: `mocks/`, the generated test doubles of the interfaces beside it (rule 13), and `migrations/` and `seeds/`, which are data outside the layers, and `tests/`, named as Go and most tools expect.
 9. **Common code stays in the layer that uses it:** handler helpers under `handler/<transport>/helper/<kind>_helper` (one file per kind, for example streaming), shared business rules as an interface in `usecase/helper` implemented in `service/helper`, infrastructure helpers inside `infrastructure/`, none in `domain/`. Middleware is not a helper: server interceptors live in `handler/interceptor/`, one file per kind.
 10. **Explicit dependencies.** Everything an operation needs arrives as a constructor argument or a call argument: the request context (cancellation, request id) first, a progress callback when the run reports progress. No ambient or global state (context variables, singletons, package-level mutable values). Only the composition root reads configuration and environment.
 11. **Generated code and shared schemas.** A schema that several services share (protobuf, OpenAPI, event schemas) is the contract, so it is changed first (spec first) and the code is generated from it. Generated code lives in one shared place that the project names in `CLAUDE.md`, never per service. Services import it and never generate it into their own tree or copy it. Nobody edits generated code by hand: change the schema and generate again. Generated message types are wire shapes, so rule 5 applies: they are converted only in `mapper/`. Layout, naming, compatibility and generation of protobuf contracts: `proto-conventions.md` and the `proto-contract` skill.
@@ -55,6 +57,17 @@ A service with a database keeps its schema in `migrations/` and its demo data in
 13. **Test doubles are generated and sit beside their interface.** A mock of an interface lives in a `mocks/` folder next to it (`usecase/mocks`, `domain/gateway/mocks`), generated by the service's build tool (Go: gomock, `make mock`), never edited by hand and never imported by non-test code. Rule 1 does not apply to `mocks/` folders: they are test tooling and may import the mocking library. The layer test skips them.
 
 14. **Errors are passed up by `infrastructure/` and handled in `service/`.** An adapter returns a dependency's error as it is: it does not wrap, classify or log it. A read of one record that finds none returns `nil, nil` (a list returns an empty list), and the service decides what that means, such as not found. The service turns a failure into an application error whose cause names the step (`fmt.Errorf("find user: %w", err)`), and does not log it: the error interceptor logs it once, with where it was added (see "Application errors"). A delivery without the interceptor, such as an operator command, prints the error it gets. An adapter still returns one for its own refusal (a limit reached, a locked record that is missing), because no dependency error stands behind it.
+
+## Integration tests
+
+A test that needs a real dependency and goes through a command (`cmd/`) lives in `tests/integration/`, never in the command's folder.
+
+- It builds the command and runs it as a process, configured by environment and flags only, and checks what a caller sees: the RPC answers, the output, the exit status, the stored data. It does not call the command's functions.
+- It may import the service's `internal/` packages to prepare and read data, and to reach a case the command cannot (a small page size, a failing gateway from `mocks/`).
+- It works in throwaway databases and stores, never the developer's own, and skips itself when they are not configured, so the project check needs no Docker.
+- The service's build file has a target that runs it (Go: `make integration-test`).
+
+Other tests stay beside their code: unit tests, tests of the composition root over mocks (in `cmd/`), and tests of one adapter or of the SQL against the real dependency (in `infrastructure/<technology>/`, `migrations/`, `openfga/`).
 
 ## Application errors
 

@@ -11,7 +11,7 @@ Status: approved 2026-12-14. Inputs (all approved 2026-12-14): `requirements.md`
 
 What stays, to keep a large PR reviewable:
 - One commit per step (`T4.1`, `T4.2`, ...), each passing the project check, in the order written.
-- Every step carries its own automated test: an `api` RPC has a call in `cmd/api` and a live test, a gateway step a gateway e2e, a web step a Vitest. The web check of the task is on top of these, not instead.
+- Every step carries its own automated test: an `api` RPC has a call in `cmd/api` and a live test in `tests/integration`, a gateway step a gateway e2e, a web step a Vitest. The web check of the task is on top of these, not instead.
 - One contract per task, approved before code, with an access row for every RPC.
 - `task-reviewer` on every task, and `authz-reviewer` on every task that changes authorization (all of them: T1 changes `permissions-list.md`).
 - Each service's skill is loaded before editing it.

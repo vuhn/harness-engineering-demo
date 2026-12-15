@@ -22,12 +22,13 @@ func run() error {
 	// the flags first, so that -h needs no settings
 	modelFile := flag.String("model", "openfga/model.fga", "the access model")
 	envFile := flag.String("env-file", ".env.local", "the env file to write")
+	store := flag.String("store", storeName, "the name of the OpenFGA store")
 	flag.Parse()
 	cfg, err := loadConfig(os.Getenv)
 	if err != nil {
 		return err
 	}
-	cfg.modelFile, cfg.envFile = *modelFile, *envFile
+	cfg.storeName, cfg.modelFile, cfg.envFile = *store, *modelFile, *envFile
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	out, err := setup(ctx, *cfg)

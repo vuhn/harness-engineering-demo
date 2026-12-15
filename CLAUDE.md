@@ -19,6 +19,7 @@ Harness engineering demo: a harness for building software with coding agents, pl
 go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12 && go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1 && go install github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway@v2.34.0   # set up; also needs buf, uv, Node (>= 22.22), terraform (>= 1.14) and docker
 scripts/check.sh                 # project check: buf lint/breaking, proto generate --check, make mock-check, gofmt, go vet, go test, frontend lint/test/build, terraform fmt/validate, check-permissions.sh, check-migrations.sh
 make -C src/services/go/api live-test   # live tests against local Postgres and OpenFGA (skipped by the project check)
+make -C src/services/go/api integration-test   # only tests/integration: the built commands against local Postgres and OpenFGA
 make -C src/services/go/api fga-setup   # create the OpenFGA store, write openfga/model.fga and the git-ignored .env.local
 make -C src/services/go/api fga-load    # add the OpenFGA tuples the database implies (after seed and fga-setup)
 make -C src/services/go/api run   # start Postgres, OpenFGA and the api service on 127.0.0.1:50051 (needs fga-setup once, for .env.local; fga-load for access data)

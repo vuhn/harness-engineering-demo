@@ -114,6 +114,16 @@ make -C src/services/go/api run     # Postgres, OpenFGA, .env.local, then 127.0.
 
 `api` does not start without `DATABASE_URL`, an `AUTH_TOKEN_SECRET` of at least 32 bytes, `FGA_API_URL`, `FGA_API_TOKEN`, `FGA_STORE_ID` and `FGA_MODEL_ID`; `make fga-setup` writes them all.
 
+## Tests
+
+| Where | What | Needs |
+| --- | --- | --- |
+| beside the code | unit tests; in `cmd/`, the composition root over mocks of the stores | nothing |
+| `tests/integration/` | the built `api`, `fga-setup` and `fga-load` commands, run as processes (`layer-structure.md` "Integration tests") | Postgres, OpenFGA |
+| `internal/infrastructure/`, `migrations/`, `openfga/` | one adapter, the SQL, the access model | Postgres or OpenFGA |
+
+`fga-setup -store <name>` names the OpenFGA store (default `knowledge-hub`); the tests use their own.
+
 ## Access data (OpenFGA)
 
 The model is `openfga/model.fga`; its dotted relations are the keys of `docs/permissions-list.md`, and a test compares them. OpenFGA runs from `infra/compose.yaml` on `127.0.0.1:8081`, in its own database of the local Postgres.
@@ -122,5 +132,6 @@ The model is `openfga/model.fga`; its dotted relations are the keys of `docs/per
 make migrate-up seed    # tables and demo data
 make fga-setup          # store and model; writes the git-ignored .env.local; run again after a model change
 make fga-load           # tuples the database implies; only adds
+make integration-test   # tests/integration: the built commands against Postgres and OpenFGA
 make live-test          # every test, against Postgres and OpenFGA in throwaway databases and stores
 ```

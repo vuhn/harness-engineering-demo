@@ -1,9 +1,10 @@
-package main
+package integration
 
 import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,7 +23,6 @@ import (
 	"github.com/vuhn/harness-engineering-demo/api/internal/service"
 	"github.com/vuhn/harness-engineering-demo/api/internal/service/helper"
 	"github.com/vuhn/harness-engineering-demo/api/internal/usecase/input"
-	"github.com/vuhn/harness-engineering-demo/api/internal/usecase/output"
 )
 
 // seeded users and tenants
@@ -35,8 +35,14 @@ const (
 	initech = "tenant:00000002-0000-4000-8000-000000000003"
 )
 
+const carol = "00000001-0000-4000-8000-000000000004"
+
+// records a page of the loader holds in these tests: fewer than the seeds have
+const pageSize = 2
+
 type system struct {
-	cfg    config
+	url    string
+	fga    openfga.Config
 	db     *pgxpool.Pool
 	client *client.OpenFgaClient
 }
@@ -44,13 +50,13 @@ type system struct {
 // newSystem is a seeded throwaway database and an empty throwaway store.
 func newSystem(t *testing.T) system {
 	t.Helper()
-	dsl, err := os.ReadFile("../../openfga/model.fga")
+	dsl, err := os.ReadFile(moduleDir + "/openfga/model.fga")
 	if err != nil {
 		t.Fatal(err)
 	}
 	fga := openfgatest.NewStore(t, string(dsl))
-	url := postgrestest.NewDatabase(t, "../../migrations")
-	postgrestest.Seed(t, url, "../../seeds")
+	url := postgrestest.NewDatabase(t, moduleDir+"/migrations")
+	postgrestest.Seed(t, url, moduleDir+"/seeds")
 	db, err := postgres.Open(context.Background(), url)
 	if err != nil {
 		t.Fatal(err)
@@ -60,7 +66,7 @@ func newSystem(t *testing.T) system {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return system{cfg: config{databaseURL: url, fga: fga, pageSize: 2}, db: db, client: c}
+	return system{url: url, fga: fga, db: db, client: c}
 }
 
 func (s system) allowed(t *testing.T, userID, key, object string) bool {
@@ -79,6 +85,38 @@ func (s system) exec(t *testing.T, statement string) {
 	}
 }
 
+// load runs the fga-load command and returns what it printed.
+func (s system) load(t *testing.T) (string, error) {
+	t.Helper()
+	out, err := command(t, "fga-load", fgaEnv(s.url, s.fga)).CombinedOutput()
+	return string(out), err
+}
+
+func (s system) mustLoad(t *testing.T) string {
+	t.Helper()
+	out, err := s.load(t)
+	if err != nil {
+		t.Fatalf("fga-load = %v\n%s", err, out)
+	}
+	return out
+}
+
+// A load that reads more than one page writes what every page holds.
+func TestIntegrationLoadInPages(t *testing.T) {
+	s := newSystem(t)
+	s.exec(t, "INSERT INTO platform_admins (user_id) SELECT id FROM users WHERE username IN ('bob', 'carol')")
+
+	loader := service.NewAccessLoaderService(postgres.NewUnitOfWork(s.db), openfga.NewAccessWriter(s.client), pageSize)
+	got, err := loader.LoadAccess(context.Background(), input.AccessLoader{})
+
+	if err != nil || got.PlatformAdmins != 3 {
+		t.Fatalf("LoadAccess = %+v, %v, want 3 platform admins", got, err)
+	}
+	if !s.allowed(t, carol, "platform.tenant.create", "platform:main") {
+		t.Error("an admin on the second page may not act")
+	}
+}
+
 // The whole command: what each seed user may do after a load, and after another.
 func TestIntegrationLoad(t *testing.T) {
 	s := newSystem(t)
@@ -86,23 +124,18 @@ func TestIntegrationLoad(t *testing.T) {
 	s.exec(t, "UPDATE tenants SET status = 'deleted', deleted_at = now() WHERE name = 'Initech'")
 	s.exec(t, "UPDATE tenant_features SET enabled = false WHERE tenant_id = (SELECT id FROM tenants WHERE name = 'Acme')")
 
-	// more admins than a page holds; a deactivated one keeps the tuple
+	// a deactivated admin keeps the tuple
 	s.exec(t, "INSERT INTO platform_admins (user_id) SELECT id FROM users WHERE username IN ('bob', 'carol')")
 	s.exec(t, "UPDATE users SET status = 'deactivated' WHERE username IN ('admin', 'carol')")
 
 	// 3 admins; 1 active tenant, 2 switches on; 14 memberships
-	want := output.AccessLoader{PlatformAdmins: 3, Tenants: 3, Memberships: 14, Tuples: 20}
+	const want = "loaded 20 tuples: 3 platform admins, 3 tenants, 14 memberships\n"
 	for range 2 {
-		got, err := load(context.Background(), s.cfg)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if *got != want {
-			t.Errorf("run = %+v, want %+v", *got, want)
+		if got := s.mustLoad(t); got != want {
+			t.Errorf("run = %q, want %q", got, want)
 		}
 	}
 
-	const carol = "00000001-0000-4000-8000-000000000004"
 	type checkCase struct {
 		user   string
 		key    string
@@ -111,7 +144,7 @@ func TestIntegrationLoad(t *testing.T) {
 	}
 	tests := map[string]checkCase{
 		"a deactivated platform admin":       {user: admin, key: "platform.tenant.create", object: "platform:main", want: true},
-		"an admin on the second page":        {user: carol, key: "platform.tenant.create", object: "platform:main", want: true},
+		"a second platform admin":            {user: carol, key: "platform.tenant.create", object: "platform:main", want: true},
 		"a tenant admin on the platform":     {user: alice, key: "platform.tenant.create", object: "platform:main"},
 		"a tenant admin in their tenant":     {user: alice, key: "tenant.member.invite", object: acme, want: true},
 		"a custom role is a member":          {user: david, key: "tenant.profile.view", object: acme, want: true},
@@ -135,9 +168,7 @@ func TestIntegrationLoad(t *testing.T) {
 func TestIntegrationLoadDoesNotRestoreARevokedTuple(t *testing.T) {
 	s := newSystem(t)
 	ctx := context.Background()
-	if _, err := load(ctx, s.cfg); err != nil {
-		t.Fatal(err)
-	}
+	s.mustLoad(t)
 	work := postgres.NewUnitOfWork(s.db)
 	writer := openfga.NewAccessWriter(s.client)
 	loaded := make(chan error, 1)
@@ -147,7 +178,12 @@ func TestIntegrationLoadDoesNotRestoreARevokedTuple(t *testing.T) {
 		if err := writer.Apply(ctx, model.AccessChange{Deletes: []model.AccessTuple{helper.PlatformAdminTuple(admin)}}); err != nil {
 			return err
 		}
-		go func() { _, err := load(ctx, s.cfg); loaded <- err }()
+		load := command(t, "fga-load", fgaEnv(s.url, s.fga))
+		if err := load.Start(); err != nil {
+			return err
+		}
+		t.Cleanup(func() { _ = load.Process.Kill() })
+		go func() { loaded <- load.Wait() }()
 		// go on once the load waits for a lock, or has finished without waiting
 		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline) && len(loaded) == 0; time.Sleep(5 * time.Millisecond) {
 			var blocked int
@@ -184,16 +220,14 @@ func TestIntegrationLoadAfterAFailedWrite(t *testing.T) {
 		failing.EXPECT().Apply(gomock.Any(), gomock.Any()).DoAndReturn(real.Apply),
 		failing.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(apperror.ErrUnavailable),
 	)
-	loader := service.NewAccessLoaderService(postgres.NewUnitOfWork(s.db), failing, s.cfg.pageSize)
+	loader := service.NewAccessLoaderService(postgres.NewUnitOfWork(s.db), failing, pageSize)
 	if _, err := loader.LoadAccess(ctx, input.AccessLoader{}); !errors.Is(err, apperror.ErrUnavailable) {
 		t.Fatalf("error = %v, want unavailable", err)
 	}
 	if !s.allowed(t, admin, "platform.tenant.create", "platform:main") || s.allowed(t, alice, "tenant.profile.view", acme) {
 		t.Fatal("want only the first batch written")
 	}
-	if _, err := load(ctx, s.cfg); err != nil {
-		t.Fatal(err)
-	}
+	s.mustLoad(t)
 	if !s.allowed(t, alice, "tenant.profile.view", acme) {
 		t.Error("the second run did not complete the load")
 	}
@@ -201,10 +235,11 @@ func TestIntegrationLoadAfterAFailedWrite(t *testing.T) {
 
 func TestIntegrationLoadWithWrongKeyFails(t *testing.T) {
 	s := newSystem(t)
-	cfg := s.cfg
-	cfg.fga.APIToken = "not-the-key"
-	if _, err := load(context.Background(), cfg); !errors.Is(err, apperror.ErrUnavailable) {
-		t.Errorf("error = %v, want unavailable", err)
+	wrong := s
+	wrong.fga.APIToken = "not-the-key"
+	out, err := wrong.load(t)
+	if err == nil || !strings.Contains(out, apperror.ErrUnavailable.Error()) {
+		t.Errorf("fga-load = %v, %q, want it to fail as unavailable", err, out)
 	}
 	if s.allowed(t, admin, "platform.tenant.create", "platform:main") {
 		t.Error("a tuple was written")

@@ -47,6 +47,7 @@ Used by `task-reviewer` (item 3) for the rules of `layer-structure.md` that a sc
 
 | # | Question |
 | --- | --- |
+| G0 | Is a test that needs a real dependency and goes through a command in `tests/integration/`, running the built command in throwaway databases and stores, and not in `cmd/`? | Integration tests |
 | G1 | Are inputs in `usecase/input/<domain>` and outputs in `usecase/output/<domain>`, with outputs not holding `domain/model` types? |
 | G2 | Is the operation method `Method(ctx, in input.X) (*output.X, error)` with `X` the interface name? Does a function that returns a struct with an error return a pointer, `nil` on error? |
 | G3 | Do unit tests use gomock mocks from the `mocks/` folder beside each interface (no hand-written fake of a gateway, usecase, helper interface or validator), with the argument values asserted and no `*_mock.go` edited by hand? Is the case a named struct type declared at the top of the test function (not an inline `map[string]struct{...}`), and at package level only when shared? Does each test case carry its own explicit `setup` of `EXPECT()` calls, with a straight-line loop (no per-case flags, no `if`/`switch` in the loop that adds or skips expectations)? Is a newly mocked interface listed in the service `Makefile`? Is a `mocks/` folder imported by non-test code? |
