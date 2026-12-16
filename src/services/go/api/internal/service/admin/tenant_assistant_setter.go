@@ -49,7 +49,7 @@ func (s *TenantAssistantSetterService) SetTenantAssistant(ctx context.Context, i
 		if err != nil {
 			return nil, err
 		}
-		out = &output.TenantAssistantSetter{Tenant: toTenant(*tenant, counts)}
+		out = &output.TenantAssistantSetter{Tenant: toTenant(*tenant, *counts)}
 		tuple := model.AccessTuple{EveryUser: true, Relation: model.RelationAssistantOn,
 			Object: model.Object{Type: model.ObjectTenant, ID: tenant.ID}}
 		if in.Enabled {

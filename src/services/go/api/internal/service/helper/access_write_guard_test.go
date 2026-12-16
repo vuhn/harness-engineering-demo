@@ -83,3 +83,29 @@ func TestAccessWriteGuard(t *testing.T) {
 		})
 	}
 }
+
+func TestAccessWriteGuardWritesWhenTheCallerGoesAway(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	work, writer := gatewaymocks.NewMockUnitOfWork(ctrl), gatewaymocks.NewMockAccessWriter(ctrl)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	work.EXPECT().Do(gomock.Any(), model.Locks{}, gomock.Any()).DoAndReturn(
+		func(ctx context.Context, _ model.Locks, fn func(context.Context, gateway.Repositories) error) error {
+			return fn(ctx, gateway.Repositories{})
+		})
+	var sent error
+	writer.EXPECT().Apply(gomock.Any(), model.AccessChange{}).DoAndReturn(
+		func(ctx context.Context, _ model.AccessChange) error {
+			sent = ctx.Err()
+			return sent
+		})
+
+	err := helper.NewUnitAccessWriteGuard(work, writer).Write(ctx, model.Locks{},
+		func(context.Context, gateway.Repositories) (*model.AccessChange, error) {
+			return &model.AccessChange{}, nil
+		})
+
+	if err != nil || sent != nil {
+		t.Errorf("Write = %v, context of the write = %v, want both nil", err, sent)
+	}
+}

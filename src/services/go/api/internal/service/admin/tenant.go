@@ -53,7 +53,7 @@ func switchStatus(ctx context.Context, guard usecasehelper.AccessWriteGuard, ten
 		if err != nil {
 			return nil, err
 		}
-		out = toTenant(*tenant, counts)
+		out = toTenant(*tenant, *counts)
 		if status == model.TenantActive {
 			return &model.AccessChange{Writes: activeTuple(tenant.ID)}, nil
 		}
@@ -66,10 +66,11 @@ func switchStatus(ctx context.Context, guard usecasehelper.AccessWriteGuard, ten
 }
 
 // countedTenant is the tenant with its member counts.
-func countedTenant(ctx context.Context, tenants gateway.TenantRepository, tenant model.Tenant) (*model.Tenant, model.MemberCounts, error) {
+func countedTenant(ctx context.Context, tenants gateway.TenantRepository, tenant model.Tenant) (*model.Tenant, *model.MemberCounts, error) {
 	counts, err := tenants.CountMembers(ctx, []string{tenant.ID})
 	if err != nil {
-		return nil, model.MemberCounts{}, fmt.Errorf("count members: %w", err)
+		return nil, nil, fmt.Errorf("count members: %w", err)
 	}
-	return &tenant, counts[tenant.ID], nil
+	c := counts[tenant.ID]
+	return &tenant, &c, nil
 }

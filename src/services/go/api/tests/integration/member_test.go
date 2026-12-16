@@ -3,6 +3,7 @@ package integration
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -187,5 +188,47 @@ func TestIntegrationAddMemberConcurrent(t *testing.T) {
 	slices.Sort(results)
 	if !slices.Equal(results, []codes.Code{codes.OK, codes.AlreadyExists, codes.AlreadyExists, codes.AlreadyExists}) {
 		t.Errorf("results = %v", results)
+	}
+}
+
+// An ID means the same however its letters are written: Postgres reads it as a
+// UUID, and OpenFGA compares the text.
+func TestIntegrationUpperCaseIDs(t *testing.T) {
+	api := startAdminAPI(t)
+	tenants := adminv1.NewTenantServiceClient(api.conn)
+	memberships := adminv1.NewMembershipServiceClient(api.conn)
+	admin := as(t, api.tokens["admin"])
+	const dee = "0000000a-0000-4000-8000-00000000000d"
+	if _, err := api.db.Exec("INSERT INTO users (id, username, display_name, password_hash) VALUES ($1, 'dee', 'Dee', 'x')", dee); err != nil {
+		t.Fatal(err)
+	}
+
+	created, err := tenants.CreateTenant(admin, &adminv1.CreateTenantRequest{Name: "Upper", AdminUserId: strings.ToUpper(dee)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := created.GetTenant().GetId()
+	upper := strings.ToUpper(id)
+	if !allows(t, api, dee, id, invite) {
+		t.Errorf("create: the first admin is denied")
+	}
+	if _, err := memberships.AddMember(admin, &adminv1.AddMemberRequest{TenantId: upper, UserId: strings.ToUpper(alice), Role: "tenant_admin"}); err != nil {
+		t.Fatal(err)
+	}
+	if !allows(t, api, alice, id, invite) {
+		t.Errorf("add: the new admin is denied")
+	}
+	if _, err := memberships.ChangeMemberRole(admin,
+		&adminv1.ChangeMemberRoleRequest{TenantId: upper, UserId: strings.ToUpper(dee), Role: "member"}); err != nil {
+		t.Fatal(err)
+	}
+	if allows(t, api, dee, id, invite) || !allows(t, api, dee, id, profileView) {
+		t.Errorf("demote: want a member")
+	}
+	if _, err := memberships.RemoveMember(admin, &adminv1.RemoveMemberRequest{TenantId: upper, UserId: strings.ToUpper(dee)}); err != nil {
+		t.Fatal(err)
+	}
+	if allows(t, api, dee, id, profileView) {
+		t.Errorf("remove: access stays")
 	}
 }

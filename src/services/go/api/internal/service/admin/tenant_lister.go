@@ -17,8 +17,6 @@ import (
 
 const defaultPageSize = 50
 
-// platform is what every platform permission is checked on.
-
 // TenantListerService implements admin.TenantLister.
 type TenantListerService struct {
 	authorizer usecasehelper.Authorizer

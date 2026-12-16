@@ -18,7 +18,7 @@ func toMember(m output.Member) *adminv1.Member {
 
 // ToMemberListerInput maps the request and the caller's token to the usecase input.
 func ToMemberListerInput(token string, req *adminv1.ListTenantMembersRequest) input.MemberLister {
-	return input.MemberLister{Token: token, TenantID: req.GetTenantId(), PageSize: int(req.GetPageSize()), PageToken: req.GetPageToken()}
+	return input.MemberLister{Token: token, TenantID: canonicalID(req.GetTenantId()), PageSize: int(req.GetPageSize()), PageToken: req.GetPageToken()}
 }
 
 // ToListTenantMembersResponse maps the usecase output to the response.
@@ -32,7 +32,7 @@ func ToListTenantMembersResponse(out *output.MemberLister) *adminv1.ListTenantMe
 
 // ToMemberAdderInput maps the request and the caller's token to the usecase input.
 func ToMemberAdderInput(token string, req *adminv1.AddMemberRequest) input.MemberAdder {
-	return input.MemberAdder{Token: token, TenantID: req.GetTenantId(), UserID: req.GetUserId(), Role: req.GetRole()}
+	return input.MemberAdder{Token: token, TenantID: canonicalID(req.GetTenantId()), UserID: canonicalID(req.GetUserId()), Role: req.GetRole()}
 }
 
 // ToAddMemberResponse maps the usecase output to the response.
@@ -42,7 +42,7 @@ func ToAddMemberResponse(out *output.MemberAdder) *adminv1.AddMemberResponse {
 
 // ToMemberRoleChangerInput maps the request and the caller's token to the usecase input.
 func ToMemberRoleChangerInput(token string, req *adminv1.ChangeMemberRoleRequest) input.MemberRoleChanger {
-	return input.MemberRoleChanger{Token: token, TenantID: req.GetTenantId(), UserID: req.GetUserId(), Role: req.GetRole()}
+	return input.MemberRoleChanger{Token: token, TenantID: canonicalID(req.GetTenantId()), UserID: canonicalID(req.GetUserId()), Role: req.GetRole()}
 }
 
 // ToChangeMemberRoleResponse maps the usecase output to the response.
@@ -52,5 +52,5 @@ func ToChangeMemberRoleResponse(out *output.MemberRoleChanger) *adminv1.ChangeMe
 
 // ToMemberRemoverInput maps the request and the caller's token to the usecase input.
 func ToMemberRemoverInput(token string, req *adminv1.RemoveMemberRequest) input.MemberRemover {
-	return input.MemberRemover{Token: token, TenantID: req.GetTenantId(), UserID: req.GetUserId()}
+	return input.MemberRemover{Token: token, TenantID: canonicalID(req.GetTenantId()), UserID: canonicalID(req.GetUserId())}
 }

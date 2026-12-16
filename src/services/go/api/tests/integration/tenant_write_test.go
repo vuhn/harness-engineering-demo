@@ -2,7 +2,13 @@ package integration
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"google.golang.org/grpc/codes"
@@ -104,20 +110,33 @@ func TestIntegrationCreateTenant(t *testing.T) {
 	}
 }
 
-// OpenFGA that does not answer leaves nothing behind: the check fails first, and
-// a failed write rolls the rows back (the service tests cover that order).
+// A write that OpenFGA refuses, after the check passed, leaves no row behind.
 func TestIntegrationWriteFailureRollsBack(t *testing.T) {
 	api := startAdminAPI(t)
-	down := api.fga
-	// a model that does not exist: checks and writes are both refused
-	down.ModelID = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
-	conn := startAPI(t, api.url, down)
+	real, err := url.Parse(api.fga.APIURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy := httputil.NewSingleHostReverseProxy(real)
+	var writes atomic.Int32
+	refusing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/write") {
+			writes.Add(1)
+			http.Error(w, `{"code":"validation_error"}`, http.StatusBadRequest)
+			return
+		}
+		proxy.ServeHTTP(w, r)
+	}))
+	t.Cleanup(refusing.Close)
+	broken := api.fga
+	broken.APIURL = refusing.URL
+	conn := startAPI(t, api.url, broken)
 
-	_, err := adminv1.NewTenantServiceClient(conn).CreateTenant(as(t, api.tokens["admin"]),
+	_, err = adminv1.NewTenantServiceClient(conn).CreateTenant(as(t, api.tokens["admin"]),
 		&adminv1.CreateTenantRequest{Name: "New", AdminUserId: alice})
 
-	if status.Code(err) != codes.Unavailable {
-		t.Errorf("code = %v, want Unavailable (%v)", status.Code(err), err)
+	if status.Code(err) != codes.Unavailable || writes.Load() == 0 {
+		t.Errorf("code = %v (%v), writes tried = %d, want Unavailable after a write", status.Code(err), err, writes.Load())
 	}
 	if got := count(t, api, "SELECT count(*) FROM tenants WHERE name = 'New'"); got != 0 {
 		t.Errorf("tenants = %d, want 0", got)

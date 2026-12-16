@@ -48,5 +48,5 @@ func (s *TenantRenamerService) RenameTenant(ctx context.Context, in input.Tenant
 	if err != nil {
 		return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("rename tenant: %w", err))
 	}
-	return &output.TenantRenamer{Tenant: toTenant(*tenant, counts)}, nil
+	return &output.TenantRenamer{Tenant: toTenant(*tenant, *counts)}, nil
 }

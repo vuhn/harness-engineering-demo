@@ -21,3 +21,6 @@ dist/
 
 # uv virtualenv of the proto generator
 .venv/
+
+# TypeScript build cache
+*.tsbuildinfo

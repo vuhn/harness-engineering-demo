@@ -159,6 +159,9 @@ Defaults, to confirm at approval:
 ## Changes during implementation
 - Commits are not one per step everywhere: T6.3 with T6.4, T7.1-T7.3, T8.1-T8.4 and T8.5-T8.7 share a commit, and T6.6 shares one with T7.4.
 - `GetTenant`'s response is unchanged; after a member change the page reads the tenant again for its counts.
+- Review round 1 (added to S1): every ID in a request is lower-cased in the handler mappers. Postgres reads an ID in any case, but OpenFGA compares its text, so an upper-case ID removed or demoted the row and left the tuple. Tests: `TestIntegrationUpperCaseIDs`, `TestMappersLowerCaseIDs`. T9's grant and revoke must do the same.
+- Review round 1 (added to S7): the OpenFGA write, like the commit, is not cancelled with the request; it keeps its own time limit. Test: `TestAccessWriteGuardWritesWhenTheCallerGoesAway`.
+- `TestIntegrationWriteFailureRollsBack` now lets the permission check pass and refuses the `Write` itself.
 
 ## Blockers / Next step
-Implemented; review pending.
+Implemented; review round 1 blocked, fixed; round 2 pending.
