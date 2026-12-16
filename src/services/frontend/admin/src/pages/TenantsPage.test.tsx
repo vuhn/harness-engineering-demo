@@ -132,3 +132,65 @@ test('shows a spinner, and not the empty message, until the answer comes', async
   expect(await row(/Acme/)).toBeTruthy()
   expect(spinner()).toBeNull()
 })
+
+const users = (list: [string, 'active' | 'deactivated'][]) =>
+  new Response(
+    JSON.stringify({
+      users: list.map(([name, status]) => ({ id: `id-${name}`, username: name, display_name: name, status })),
+      next_page_token: '',
+    }),
+  )
+
+const fill = async (name: string, admin: string) => {
+  fireEvent.click(await screen.findByRole('button', { name: 'New tenant' }))
+  fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: name } })
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'First admin' }))
+  fireEvent.click(await screen.findByTitle(`${admin} (${admin})`))
+  fireEvent.click(button('Create tenant'))
+}
+
+// Answers the list, the user search and, with create, the new tenant.
+const serveCreate = (create: () => Response) => {
+  let lists = 0
+  const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (url, init) => {
+    if ((url as string).startsWith('/v1/platform/users')) return users([['ann', 'active'], ['ben', 'deactivated']])
+    if (init?.method === 'POST') return create()
+    return page(lists++ === 0 ? [] : [tenant('Initech')])
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+test('creates a tenant with its first admin and loads the list again', async () => {
+  const fetchMock = serveCreate(() => new Response(JSON.stringify({ tenant: tenant('Initech') })))
+  open()
+  await fill('Initech', 'ann')
+  expect(await row(/Initech/)).toBeTruthy()
+  const post = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')
+  expect(post).toMatchObject(['/v1/platform/tenants', { body: '{"name":"Initech","admin_user_id":"id-ann"}' }])
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('a refused tenant keeps the form and shows the message', async () => {
+  serveCreate(() => new Response('{"message":"user is deactivated"}', { status: 400 }))
+  open()
+  await fill('Initech', 'ann')
+  expect(await screen.findByText('user is deactivated')).toBeTruthy()
+  expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Initech')
+})
+
+test('a deactivated user cannot be picked as the first admin', async () => {
+  serveCreate(() => new Response('{}'))
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: 'New tenant' }))
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'First admin' }))
+  const option = await screen.findByTitle('ben (ben), deactivated')
+  expect(option.className).toContain('option-disabled')
+})
+
+test('who may not list tenants is offered no new one', async () => {
+  serve({ '/v1/platform/tenants': () => new Response('{}', { status: 403 }) })
+  open()
+  expect(await screen.findByText('You are not allowed to see tenants.')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'New tenant' })).toBeNull()
+})
