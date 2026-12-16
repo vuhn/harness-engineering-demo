@@ -17,6 +17,7 @@ type writeMocks struct {
 	guard      *helpermocks.MockAccessWriteGuard
 	tenants    *gatewaymocks.MockTenantStore
 	users      *gatewaymocks.MockUserRepository
+	members    *gatewaymocks.MockMembershipStore
 	activities *gatewaymocks.MockActivityRecorder
 	// sent is what the service asked the guard to send
 	sent *model.AccessChange
@@ -28,6 +29,7 @@ func newWriteMocks(ctrl *gomock.Controller) *writeMocks {
 		guard:      helpermocks.NewMockAccessWriteGuard(ctrl),
 		tenants:    gatewaymocks.NewMockTenantStore(ctrl),
 		users:      gatewaymocks.NewMockUserRepository(ctrl),
+		members:    gatewaymocks.NewMockMembershipStore(ctrl),
 		activities: gatewaymocks.NewMockActivityRecorder(ctrl),
 	}
 }
@@ -42,7 +44,7 @@ func (m *writeMocks) write(locks model.Locks) {
 	m.guard.EXPECT().Write(gomock.Any(), locks, gomock.Any()).DoAndReturn(
 		func(ctx context.Context, _ model.Locks,
 			change func(context.Context, gateway.Repositories) (*model.AccessChange, error)) error {
-			sent, err := change(ctx, gateway.Repositories{Tenants: m.tenants, Users: m.users})
+			sent, err := change(ctx, gateway.Repositories{Tenants: m.tenants, Users: m.users, Memberships: m.members})
 			if err == nil {
 				m.sent = sent
 			}

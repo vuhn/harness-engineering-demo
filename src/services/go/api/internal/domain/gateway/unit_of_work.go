@@ -20,6 +20,7 @@ type UnitOfWork interface {
 type Repositories struct {
 	AccessRecords AccessRecordRepository
 	Tenants       TenantStore
+	Memberships   MembershipStore
 	Users         UserRepository
 }
 

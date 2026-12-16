@@ -24,6 +24,7 @@ type writeStores struct {
 	tenants *gatewaymocks.MockTenantStore
 	work    *gatewaymocks.MockUnitOfWork
 	writer  *gatewaymocks.MockAccessWriter
+	members *gatewaymocks.MockMembershipStore
 }
 
 func serveWrites(t *testing.T) (writeStores, *grpc.ClientConn) {
@@ -35,9 +36,10 @@ func serveWrites(t *testing.T) (writeStores, *grpc.ClientConn) {
 		tenants: gatewaymocks.NewMockTenantStore(ctrl),
 		work:    gatewaymocks.NewMockUnitOfWork(ctrl),
 		writer:  gatewaymocks.NewMockAccessWriter(ctrl),
+		members: gatewaymocks.NewMockMembershipStore(ctrl),
 	}
 	srv, err := newServer(config{tokenSecret: testSecret},
-		stores{users: m.users, access: m.access, tenants: m.tenants, work: m.work, writer: m.writer},
+		stores{users: m.users, access: m.access, tenants: m.tenants, work: m.work, writer: m.writer, members: m.members},
 		slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +56,7 @@ func (m writeStores) check(key model.Permission, allowed bool, err error) {
 func (m writeStores) unit(locks model.Locks) {
 	m.work.EXPECT().Do(gomock.Any(), locks, gomock.Any()).DoAndReturn(
 		func(ctx context.Context, _ model.Locks, fn func(context.Context, gateway.Repositories) error) error {
-			return fn(ctx, gateway.Repositories{Tenants: m.tenants, Users: m.users})
+			return fn(ctx, gateway.Repositories{Tenants: m.tenants, Users: m.users, Memberships: m.members})
 		})
 }
 
@@ -216,6 +218,78 @@ func TestDeleteTenantEndToEnd(t *testing.T) {
 	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
 		_, err := adminv1.NewTenantServiceClient(conn).DeleteTenant(ctx,
 			&adminv1.DeleteTenantRequest{TenantId: tenantUUID, ConfirmName: "Acme"})
+		return err
+	})
+}
+
+const memberUUID = "00000001-0000-4000-8000-000000000009"
+
+func TestListTenantMembersEndToEnd(t *testing.T) {
+	const key = model.PermissionPlatformTenantView
+	token := issue(t)
+	tests := refusals(token, key)
+	tests["listed"] = writeCase{token: token, wantCode: codes.OK, setup: func(m writeStores) {
+		m.check(key, true, nil)
+		m.tenants.EXPECT().FindTenant(gomock.Any(), tenantUUID).Return(&model.Tenant{ID: tenantUUID}, nil)
+		m.members.EXPECT().ListMembers(gomock.Any(), model.ListMembersParams{TenantID: tenantUUID, Limit: 51}).Return(nil, nil)
+	}}
+	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
+		_, err := adminv1.NewTenantServiceClient(conn).ListTenantMembers(ctx, &adminv1.ListTenantMembersRequest{TenantId: tenantUUID})
+		return err
+	})
+}
+
+// member is a member change up to its member lookup.
+func (m writeStores) member(key model.Permission, member *model.Member) {
+	m.found(key, &model.Tenant{ID: tenantUUID, Status: model.TenantActive})
+	m.members.EXPECT().FindMember(gomock.Any(), model.MembershipKey{TenantID: tenantUUID, UserID: memberUUID}).Return(member, nil)
+}
+
+func TestAddMemberEndToEnd(t *testing.T) {
+	const key = model.PermissionPlatformMembershipCreate
+	token := issue(t)
+	tests := refusals(token, key)
+	tests["added"] = writeCase{token: token, wantCode: codes.OK, setup: func(m writeStores) {
+		m.found(key, &model.Tenant{ID: tenantUUID})
+		m.users.EXPECT().FindUserByID(gomock.Any(), memberUUID).Return(&model.User{ID: memberUUID, Status: model.UserActive}, nil)
+		m.members.EXPECT().AddMember(gomock.Any(), gomock.Any()).Return(true, nil)
+		m.members.EXPECT().FindMember(gomock.Any(), gomock.Any()).Return(&model.Member{UserID: memberUUID}, nil)
+		m.writer.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(nil)
+	}}
+	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
+		_, err := adminv1.NewMembershipServiceClient(conn).AddMember(ctx,
+			&adminv1.AddMemberRequest{TenantId: tenantUUID, UserId: memberUUID, Role: "member"})
+		return err
+	})
+}
+
+func TestChangeMemberRoleEndToEnd(t *testing.T) {
+	const key = model.PermissionPlatformMembershipEdit
+	token := issue(t)
+	admin := &model.Member{UserID: memberUUID, Role: model.RoleTenantAdmin, UserStatus: model.UserActive}
+	tests := refusals(token, key)
+	tests["the last admin"] = writeCase{token: token, wantCode: codes.Aborted, setup: func(m writeStores) {
+		m.member(key, admin)
+		m.members.EXPECT().CountActiveAdmins(gomock.Any(), tenantUUID).Return(1, nil)
+	}}
+	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
+		_, err := adminv1.NewMembershipServiceClient(conn).ChangeMemberRole(ctx,
+			&adminv1.ChangeMemberRoleRequest{TenantId: tenantUUID, UserId: memberUUID, Role: "member"})
+		return err
+	})
+}
+
+func TestRemoveMemberEndToEnd(t *testing.T) {
+	const key = model.PermissionPlatformMembershipDelete
+	token := issue(t)
+	tests := refusals(token, key)
+	tests["not a member"] = writeCase{token: token, wantCode: codes.NotFound, setup: func(m writeStores) {
+		m.member(key, nil)
+		m.writer.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(nil)
+	}}
+	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
+		_, err := adminv1.NewMembershipServiceClient(conn).RemoveMember(ctx,
+			&adminv1.RemoveMemberRequest{TenantId: tenantUUID, UserId: memberUUID})
 		return err
 	})
 }

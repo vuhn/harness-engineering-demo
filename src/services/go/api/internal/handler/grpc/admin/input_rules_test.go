@@ -20,6 +20,18 @@ func TestInputRules(t *testing.T) {
 	invalid := apperror.ErrInvalidInput
 	tests := map[string]ruleCase{
 		"nothing set":      {in: input.TenantLister{}},
+		"members of":       {in: input.MemberLister{TenantID: "00000002-0000-4000-8000-00000000000A", PageSize: 100}},
+		"members page 101": {in: input.MemberLister{TenantID: "00000002-0000-4000-8000-00000000000A", PageSize: 101}, wantErr: invalid},
+		"members of x":     {in: input.MemberLister{TenantID: "x"}, wantErr: invalid},
+		"add an admin":     {in: input.MemberAdder{TenantID: "00000002-0000-4000-8000-00000000000A", UserID: "00000002-0000-4000-8000-00000000000A", Role: "tenant_admin"}},
+		"add custom":       {in: input.MemberAdder{TenantID: "00000002-0000-4000-8000-00000000000A", UserID: "00000002-0000-4000-8000-00000000000A", Role: "custom"}, wantErr: invalid},
+		"add without role": {in: input.MemberAdder{TenantID: "00000002-0000-4000-8000-00000000000A", UserID: "00000002-0000-4000-8000-00000000000A"}, wantErr: invalid},
+		"add to x":         {in: input.MemberAdder{TenantID: "x", UserID: "00000002-0000-4000-8000-00000000000A", Role: "member"}, wantErr: invalid},
+		"change to member": {in: input.MemberRoleChanger{TenantID: "00000002-0000-4000-8000-00000000000A", UserID: "00000002-0000-4000-8000-00000000000A", Role: "member"}},
+		"change to custom": {in: input.MemberRoleChanger{TenantID: "00000002-0000-4000-8000-00000000000A", UserID: "00000002-0000-4000-8000-00000000000A", Role: "custom"}, wantErr: invalid},
+		"change of x":      {in: input.MemberRoleChanger{TenantID: "00000002-0000-4000-8000-00000000000A", UserID: "x", Role: "member"}, wantErr: invalid},
+		"a removal":        {in: input.MemberRemover{TenantID: "00000002-0000-4000-8000-00000000000A", UserID: "00000002-0000-4000-8000-00000000000A"}},
+		"removal of x":     {in: input.MemberRemover{TenantID: "00000002-0000-4000-8000-00000000000A", UserID: "x"}, wantErr: invalid},
 		"a suspend":        {in: input.TenantSuspender{TenantID: "00000002-0000-4000-8000-00000000000A"}},
 		"suspend of x":     {in: input.TenantSuspender{TenantID: "x"}, wantErr: invalid},
 		"a reactivate":     {in: input.TenantReactivator{TenantID: "00000002-0000-4000-8000-00000000000A"}},

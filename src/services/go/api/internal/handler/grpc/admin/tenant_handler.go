@@ -12,6 +12,7 @@ import (
 
 // TenantUseCases are the operations TenantHandler serves.
 type TenantUseCases struct {
+	Members         admin.MemberLister
 	Deleter         admin.TenantDeleter
 	Reactivator     admin.TenantReactivator
 	Suspender       admin.TenantSuspender
@@ -136,4 +137,17 @@ func (h *TenantHandler) DeleteTenant(ctx context.Context, req *adminv1.DeleteTen
 		return nil, err
 	}
 	return &adminv1.DeleteTenantResponse{}, nil
+}
+
+// ListTenantMembers implements adminv1.TenantServiceServer.
+func (h *TenantHandler) ListTenantMembers(ctx context.Context, req *adminv1.ListTenantMembersRequest) (*adminv1.ListTenantMembersResponse, error) {
+	in := mapper.ToMemberListerInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.usecases.Members.ListTenantMembers(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToListTenantMembersResponse(out), nil
 }

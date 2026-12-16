@@ -16,8 +16,13 @@ MOCK_SOURCES := \
 	internal/domain/gateway/token_verifier.go \
 	internal/domain/gateway/access_checker.go \
 	internal/domain/gateway/tenant_repository.go \
+	internal/domain/gateway/membership_repository.go \
 	internal/usecase/admin/tenant_lister.go \
 	internal/usecase/admin/tenant_viewer.go \
+	internal/usecase/admin/member_remover.go \
+	internal/usecase/admin/member_role_changer.go \
+	internal/usecase/admin/member_adder.go \
+	internal/usecase/admin/member_lister.go \
 	internal/usecase/admin/tenant_deleter.go \
 	internal/usecase/admin/tenant_reactivator.go \
 	internal/usecase/admin/tenant_suspender.go \

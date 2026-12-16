@@ -363,3 +363,45 @@ func TestDeleteTenant(t *testing.T) {
 		})
 	}
 }
+
+func TestListTenantMembers(t *testing.T) {
+	type listTenantMembersMocks struct {
+		validator *helpermocks.MockValidator
+		usecase   *usecasemocks.MockMemberLister
+	}
+	type listTenantMembersCase struct {
+		setup   func(m listTenantMembersMocks)
+		want    *adminv1.ListTenantMembersResponse
+		wantErr error
+	}
+	in := input.MemberLister{Token: "tok", TenantID: "t1"}
+	tests := map[string]listTenantMembersCase{
+		"ok": {want: &adminv1.ListTenantMembersResponse{NextPageToken: "n"}, setup: func(m listTenantMembersMocks) {
+			gomock.InOrder(
+				m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+				m.usecase.EXPECT().ListTenantMembers(gomock.Any(), in).Return(&output.MemberLister{NextPageToken: "n"}, nil),
+			)
+		}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m listTenantMembersMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrNotFound, setup: func(m listTenantMembersMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.usecase.EXPECT().ListTenantMembers(gomock.Any(), in).Return(nil, apperror.ErrNotFound)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			m := listTenantMembersMocks{validator: helpermocks.NewMockValidator(ctrl), usecase: usecasemocks.NewMockMemberLister(ctrl)}
+			tc.setup(m)
+
+			res, err := admin.NewTenantHandler(admin.TenantUseCases{Members: m.usecase}, m.validator).
+				ListTenantMembers(bearer(), &adminv1.ListTenantMembersRequest{TenantId: "t1"})
+
+			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
+				t.Errorf("ListTenantMembers = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}

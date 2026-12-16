@@ -78,6 +78,7 @@ type stores struct {
 	users   gateway.UserRepository
 	tenants gateway.TenantRepository
 	access  gateway.AccessChecker
+	members gateway.MembershipRepository
 	work    gateway.UnitOfWork
 	writer  gateway.AccessWriter
 }
@@ -98,6 +99,7 @@ func build(ctx context.Context, cfg config) (*grpc.Server, func(), error) {
 		users:   postgres.NewUserRepository(pool),
 		tenants: postgres.NewTenantRepository(pool),
 		access:  openfga.NewAccessChecker(fga),
+		members: postgres.NewMembershipRepository(pool),
 		work:    postgres.NewUnitOfWork(pool),
 		writer:  openfga.NewAccessWriter(fga),
 	}, slog.New(slog.NewJSONHandler(os.Stderr, nil)))
@@ -137,6 +139,10 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 
 	accessWrites := servicehelper.NewUnitAccessWriteGuard(data.work, data.writer)
 	tenantCreator := adminservice.NewTenantCreatorService(permissions, accessWrites, activities)
+	memberLister := adminservice.NewMemberListerService(permissions, data.tenants, data.members)
+	memberAdder := adminservice.NewMemberAdderService(permissions, accessWrites, activities)
+	memberRoleChanger := adminservice.NewMemberRoleChangerService(permissions, accessWrites, activities)
+	memberRemover := adminservice.NewMemberRemoverService(permissions, accessWrites, activities)
 	tenantDeleter := adminservice.NewTenantDeleterService(permissions, accessWrites, activities)
 	tenantReactivator := adminservice.NewTenantReactivatorService(permissions, accessWrites, activities)
 	tenantSuspender := adminservice.NewTenantSuspenderService(permissions, accessWrites, activities)
@@ -152,7 +158,10 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
 	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(adminhandler.TenantUseCases{
-		Lister: tenantLister, Viewer: tenantViewer, Creator: tenantCreator, Deleter: tenantDeleter, Reactivator: tenantReactivator, Suspender: tenantSuspender, AssistantSetter: tenantAssistant, Renamer: tenantRenamer,
+		Lister: tenantLister, Viewer: tenantViewer, Creator: tenantCreator, Members: memberLister, Deleter: tenantDeleter, Reactivator: tenantReactivator, Suspender: tenantSuspender, AssistantSetter: tenantAssistant, Renamer: tenantRenamer,
+	}, validator))
+	adminv1.RegisterMembershipServiceServer(srv, adminhandler.NewMembershipHandler(adminhandler.MembershipUseCases{
+		Adder: memberAdder, Changer: memberRoleChanger, Remover: memberRemover,
 	}, validator))
 	adminv1.RegisterUserServiceServer(srv, adminhandler.NewUserHandler(userLister, userViewer, userCreator, userEditor, validator))
 	healthpb.RegisterHealthServer(srv, health.NewServer())

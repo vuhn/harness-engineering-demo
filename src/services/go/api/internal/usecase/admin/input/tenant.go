@@ -67,3 +67,14 @@ type TenantDeleter struct {
 	// ConfirmName must equal the name of the tenant.
 	ConfirmName string `validate:"required,max=200,excludesall=\x00"`
 }
+
+// MemberLister is the input of admin.MemberLister.ListTenantMembers.
+type MemberLister struct {
+	// Token of the caller; empty when none was sent.
+	Token    string
+	TenantID string `validate:"required,uuid_rfc4122"`
+	// PageSize 0 means 50.
+	PageSize int `validate:"gte=0,lte=100"`
+	// PageToken of the previous page; empty for the first one.
+	PageToken string `validate:"max=2048"`
+}

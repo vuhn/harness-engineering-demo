@@ -11,6 +11,9 @@ const (
 	ActionTenantSuspend       Action = "tenant.suspend"
 	ActionTenantReactivate    Action = "tenant.reactivate"
 	ActionTenantDelete        Action = "tenant.delete"
+	ActionMembershipCreate    Action = "membership.create"
+	ActionMembershipEdit      Action = "membership.edit"
+	ActionMembershipDelete    Action = "membership.delete"
 
 	ActionUserCreate Action = "user.create"
 	ActionUserEdit   Action = "user.edit"

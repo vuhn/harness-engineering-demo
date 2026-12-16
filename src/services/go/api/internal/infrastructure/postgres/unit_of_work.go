@@ -53,6 +53,7 @@ func (u *UnitOfWork) Do(ctx context.Context, locks model.Locks, fn func(context.
 		AccessRecords: accessRecordRepository{tx: tx},
 		Tenants:       &TenantRepository{db: tx},
 		Users:         &UserRepository{db: tx},
+		Memberships:   &MembershipRepository{db: tx},
 	}); err != nil {
 		return err
 	}
