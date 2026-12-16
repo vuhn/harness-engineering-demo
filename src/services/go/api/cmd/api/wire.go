@@ -137,6 +137,9 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 
 	accessWrites := servicehelper.NewUnitAccessWriteGuard(data.work, data.writer)
 	tenantCreator := adminservice.NewTenantCreatorService(permissions, accessWrites, activities)
+	tenantDeleter := adminservice.NewTenantDeleterService(permissions, accessWrites, activities)
+	tenantReactivator := adminservice.NewTenantReactivatorService(permissions, accessWrites, activities)
+	tenantSuspender := adminservice.NewTenantSuspenderService(permissions, accessWrites, activities)
 	tenantAssistant := adminservice.NewTenantAssistantSetterService(permissions, accessWrites, activities)
 	tenantRenamer := adminservice.NewTenantRenamerService(permissions, data.tenants, activities)
 
@@ -149,7 +152,7 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
 	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(adminhandler.TenantUseCases{
-		Lister: tenantLister, Viewer: tenantViewer, Creator: tenantCreator, AssistantSetter: tenantAssistant, Renamer: tenantRenamer,
+		Lister: tenantLister, Viewer: tenantViewer, Creator: tenantCreator, Deleter: tenantDeleter, Reactivator: tenantReactivator, Suspender: tenantSuspender, AssistantSetter: tenantAssistant, Renamer: tenantRenamer,
 	}, validator))
 	adminv1.RegisterUserServiceServer(srv, adminhandler.NewUserHandler(userLister, userViewer, userCreator, userEditor, validator))
 	healthpb.RegisterHealthServer(srv, health.NewServer())

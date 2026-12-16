@@ -32,6 +32,8 @@ type TenantStore interface {
 	// CreateTenant adds an active tenant with its hidden root item and its first
 	// tenant_admin, and returns it.
 	CreateTenant(ctx context.Context, params model.CreateTenantParams) (*model.Tenant, error)
+	// SetStatus stores the status. Deleted also keeps when it was deleted.
+	SetStatus(ctx context.Context, tenantID string, status model.TenantStatus) error
 	// SetAssistant stores the switch of the AI assistant.
 	SetAssistant(ctx context.Context, params model.SetAssistantParams) error
 }

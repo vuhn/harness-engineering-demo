@@ -138,3 +138,100 @@ func TestSetTenantAssistant(t *testing.T) {
 		})
 	}
 }
+
+// switched is a suspend or reactivate that goes through.
+func switched(key model.Permission, action model.Action, from, to model.TenantStatus) func(m *writeMocks) {
+	return func(m *writeMocks) {
+		m.allow(key)
+		m.write(tenantLocks)
+		m.tenants.EXPECT().FindTenant(gomock.Any(), tenantID).Return(acme(from), nil)
+		m.tenants.EXPECT().SetStatus(gomock.Any(), tenantID, to).Return(nil)
+		m.tenants.EXPECT().CountMembers(gomock.Any(), []string{tenantID}).Return(counts, nil)
+		m.activities.EXPECT().Record(gomock.Any(), activity(action))
+	}
+}
+
+// missing is a change of a tenant that is unknown or deleted.
+func missing(key model.Permission) func(m *writeMocks) {
+	return func(m *writeMocks) {
+		m.allow(key)
+		m.write(tenantLocks)
+		m.tenants.EXPECT().FindTenant(gomock.Any(), tenantID).Return(nil, nil)
+	}
+}
+
+var activeTuples = []model.AccessTuple{{EveryUser: true, Relation: model.RelationActive, Object: tenantObject}}
+
+func TestSuspendTenant(t *testing.T) {
+	const key = model.PermissionPlatformTenantSuspend
+	sent := &model.AccessChange{Deletes: activeTuples}
+	tests := map[string]changeCase{
+		"suspended": {wantName: "suspended", wantSent: sent,
+			setup: switched(key, model.ActionTenantSuspend, model.TenantActive, model.TenantSuspended)},
+		"again, sending the delete again": {wantName: "suspended", wantSent: sent,
+			setup: switched(key, model.ActionTenantSuspend, model.TenantSuspended, model.TenantSuspended)},
+		"refused":            {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) { m.refuse(key) }},
+		"unknown or deleted": {wantErr: apperror.ErrNotFound, setup: missing(key)},
+	}
+	runChanges(t, tests, func(m *writeMocks) (string, error) {
+		out, err := admin.NewTenantSuspenderService(m.authorizer, m.guard, m.activities).
+			SuspendTenant(context.Background(), input.TenantSuspender{Token: "token", TenantID: tenantID})
+		if out == nil {
+			return "", err
+		}
+		return out.Status, err
+	})
+}
+
+func TestReactivateTenant(t *testing.T) {
+	const key = model.PermissionPlatformTenantReactivate
+	sent := &model.AccessChange{Writes: activeTuples}
+	tests := map[string]changeCase{
+		"reactivated": {wantName: "active", wantSent: sent,
+			setup: switched(key, model.ActionTenantReactivate, model.TenantSuspended, model.TenantActive)},
+		"again, sending the write again": {wantName: "active", wantSent: sent,
+			setup: switched(key, model.ActionTenantReactivate, model.TenantActive, model.TenantActive)},
+		"refused":            {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) { m.refuse(key) }},
+		"unknown or deleted": {wantErr: apperror.ErrNotFound, setup: missing(key)},
+	}
+	runChanges(t, tests, func(m *writeMocks) (string, error) {
+		out, err := admin.NewTenantReactivatorService(m.authorizer, m.guard, m.activities).
+			ReactivateTenant(context.Background(), input.TenantReactivator{Token: "token", TenantID: tenantID})
+		if out == nil {
+			return "", err
+		}
+		return out.Status, err
+	})
+}
+
+func TestDeleteTenant(t *testing.T) {
+	type deleteCase struct {
+		confirm string
+		changeCase
+	}
+	const key = model.PermissionPlatformTenantDelete
+	found := func(m *writeMocks) {
+		m.allow(key)
+		m.write(tenantLocks)
+		m.tenants.EXPECT().FindTenant(gomock.Any(), tenantID).Return(acme(model.TenantActive), nil)
+	}
+	tests := map[string]deleteCase{
+		"deleted": {confirm: "Acme", changeCase: changeCase{wantSent: &model.AccessChange{Deletes: activeTuples},
+			setup: func(m *writeMocks) {
+				found(m)
+				m.tenants.EXPECT().SetStatus(gomock.Any(), tenantID, model.TenantDeleted).Return(nil)
+				m.activities.EXPECT().Record(gomock.Any(), activity(model.ActionTenantDelete))
+			}}},
+		"a name in other case": {confirm: "acme", changeCase: changeCase{wantErr: apperror.ErrInvalidInput, setup: found}},
+		"a name with a space":  {confirm: "Acme ", changeCase: changeCase{wantErr: apperror.ErrInvalidInput, setup: found}},
+		"refused": {confirm: "Acme", changeCase: changeCase{wantErr: apperror.ErrPermissionDenied,
+			setup: func(m *writeMocks) { m.refuse(key) }}},
+		"unknown or deleted": {confirm: "Acme", changeCase: changeCase{wantErr: apperror.ErrNotFound, setup: missing(key)}},
+	}
+	for name, tc := range tests {
+		runChanges(t, map[string]changeCase{name: tc.changeCase}, func(m *writeMocks) (string, error) {
+			return "", admin.NewTenantDeleterService(m.authorizer, m.guard, m.activities).DeleteTenant(context.Background(),
+				input.TenantDeleter{Token: "token", TenantID: tenantID, ConfirmName: tc.confirm})
+		})
+	}
+}

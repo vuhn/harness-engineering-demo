@@ -18,6 +18,9 @@ MOCK_SOURCES := \
 	internal/domain/gateway/tenant_repository.go \
 	internal/usecase/admin/tenant_lister.go \
 	internal/usecase/admin/tenant_viewer.go \
+	internal/usecase/admin/tenant_deleter.go \
+	internal/usecase/admin/tenant_reactivator.go \
+	internal/usecase/admin/tenant_suspender.go \
 	internal/usecase/admin/tenant_assistant_setter.go \
 	internal/usecase/admin/tenant_renamer.go \
 	internal/usecase/admin/tenant_creator.go \

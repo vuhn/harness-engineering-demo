@@ -44,3 +44,26 @@ type TenantAssistantSetter struct {
 	TenantID string `validate:"required,uuid_rfc4122"`
 	Enabled  bool
 }
+
+// TenantSuspender is the input of admin.TenantSuspender.SuspendTenant.
+type TenantSuspender struct {
+	// Token of the caller; empty when none was sent.
+	Token    string
+	TenantID string `validate:"required,uuid_rfc4122"`
+}
+
+// TenantReactivator is the input of admin.TenantReactivator.ReactivateTenant.
+type TenantReactivator struct {
+	// Token of the caller; empty when none was sent.
+	Token    string
+	TenantID string `validate:"required,uuid_rfc4122"`
+}
+
+// TenantDeleter is the input of admin.TenantDeleter.DeleteTenant.
+type TenantDeleter struct {
+	// Token of the caller; empty when none was sent.
+	Token    string
+	TenantID string `validate:"required,uuid_rfc4122"`
+	// ConfirmName must equal the name of the tenant.
+	ConfirmName string `validate:"required,max=200,excludesall=\x00"`
+}

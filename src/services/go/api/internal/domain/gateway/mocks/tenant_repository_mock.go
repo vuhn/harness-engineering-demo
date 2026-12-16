@@ -526,3 +526,41 @@ func (c *MockTenantStoreSetAssistantCall) DoAndReturn(f func(context.Context, mo
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
+
+// SetStatus mocks base method.
+func (m *MockTenantStore) SetStatus(ctx context.Context, tenantID string, status model.TenantStatus) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetStatus", ctx, tenantID, status)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetStatus indicates an expected call of SetStatus.
+func (mr *MockTenantStoreMockRecorder) SetStatus(ctx, tenantID, status any) *MockTenantStoreSetStatusCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetStatus", reflect.TypeOf((*MockTenantStore)(nil).SetStatus), ctx, tenantID, status)
+	return &MockTenantStoreSetStatusCall{Call: call}
+}
+
+// MockTenantStoreSetStatusCall wrap *gomock.Call
+type MockTenantStoreSetStatusCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTenantStoreSetStatusCall) Return(arg0 error) *MockTenantStoreSetStatusCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTenantStoreSetStatusCall) Do(f func(context.Context, string, model.TenantStatus) error) *MockTenantStoreSetStatusCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTenantStoreSetStatusCall) DoAndReturn(f func(context.Context, string, model.TenantStatus) error) *MockTenantStoreSetStatusCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}

@@ -12,6 +12,9 @@ import (
 
 // TenantUseCases are the operations TenantHandler serves.
 type TenantUseCases struct {
+	Deleter         admin.TenantDeleter
+	Reactivator     admin.TenantReactivator
+	Suspender       admin.TenantSuspender
 	Lister          admin.TenantLister
 	Viewer          admin.TenantViewer
 	Creator         admin.TenantCreator
@@ -95,4 +98,42 @@ func (h *TenantHandler) SetTenantAssistant(ctx context.Context, req *adminv1.Set
 		return nil, err
 	}
 	return mapper.ToSetTenantAssistantResponse(out), nil
+}
+
+// SuspendTenant implements adminv1.TenantServiceServer.
+func (h *TenantHandler) SuspendTenant(ctx context.Context, req *adminv1.SuspendTenantRequest) (*adminv1.SuspendTenantResponse, error) {
+	in := mapper.ToTenantSuspenderInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.usecases.Suspender.SuspendTenant(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToSuspendTenantResponse(out), nil
+}
+
+// ReactivateTenant implements adminv1.TenantServiceServer.
+func (h *TenantHandler) ReactivateTenant(ctx context.Context, req *adminv1.ReactivateTenantRequest) (*adminv1.ReactivateTenantResponse, error) {
+	in := mapper.ToTenantReactivatorInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.usecases.Reactivator.ReactivateTenant(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToReactivateTenantResponse(out), nil
+}
+
+// DeleteTenant implements adminv1.TenantServiceServer.
+func (h *TenantHandler) DeleteTenant(ctx context.Context, req *adminv1.DeleteTenantRequest) (*adminv1.DeleteTenantResponse, error) {
+	in := mapper.ToTenantDeleterInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	if err := h.usecases.Deleter.DeleteTenant(ctx, in); err != nil {
+		return nil, err
+	}
+	return &adminv1.DeleteTenantResponse{}, nil
 }

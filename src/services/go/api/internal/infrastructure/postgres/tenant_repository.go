@@ -159,3 +159,10 @@ func (r *TenantRepository) SetAssistant(ctx context.Context, params model.SetAss
 		params.TenantID, params.Enabled, params.ActorID)
 	return err
 }
+
+// SetStatus implements gateway.TenantStore (db-design.md Q15). No row is removed.
+func (r *TenantRepository) SetStatus(ctx context.Context, tenantID string, status model.TenantStatus) error {
+	_, err := r.db.Exec(ctx, "UPDATE tenants SET status = $2::text, updated_at = now(), "+
+		"deleted_at = CASE WHEN $2::text = 'deleted' THEN now() END WHERE id = $1", tenantID, string(status))
+	return err
+}

@@ -2,6 +2,7 @@ package integration
 
 import (
 	"context"
+	"sync"
 	"testing"
 
 	"google.golang.org/grpc/codes"
@@ -168,5 +169,100 @@ func TestIntegrationSetTenantAssistant(t *testing.T) {
 	}
 	if got := set("admin", false); got != codes.OK || allows(t, api, alice, id, webSearch) {
 		t.Errorf("off = %v, tool allowed = %v", got, allows(t, api, alice, id, webSearch))
+	}
+}
+
+func TestIntegrationSuspendReactivateDeleteTenant(t *testing.T) {
+	api := startAdminAPI(t)
+	tenants := adminv1.NewTenantServiceClient(api.conn)
+	id, other := newTenant(t, api, "One"), newTenant(t, api, "Two")
+	admin := as(t, api.tokens["admin"])
+
+	for _, caller := range []string{"tenant", "member"} {
+		ctx := as(t, api.tokens[caller])
+		_, suspend := tenants.SuspendTenant(ctx, &adminv1.SuspendTenantRequest{TenantId: id})
+		_, reactivate := tenants.ReactivateTenant(ctx, &adminv1.ReactivateTenantRequest{TenantId: id})
+		_, remove := tenants.DeleteTenant(ctx, &adminv1.DeleteTenantRequest{TenantId: id, ConfirmName: "One"})
+		for _, err := range []error{suspend, reactivate, remove} {
+			if status.Code(err) != codes.PermissionDenied {
+				t.Errorf("%s: %v, want PermissionDenied", caller, err)
+			}
+		}
+	}
+	for range 2 { // repeating succeeds
+		res, err := tenants.SuspendTenant(admin, &adminv1.SuspendTenantRequest{TenantId: id})
+		if err != nil || res.GetTenant().GetStatus() != "suspended" {
+			t.Fatalf("suspend = %v, %v", res, err)
+		}
+	}
+	if allows(t, api, alice, id, profileView) || !allows(t, api, alice, other, profileView) {
+		t.Errorf("suspended: want this tenant denied and the other allowed")
+	}
+	// platform actions still work on it
+	if _, err := tenants.RenameTenant(admin, &adminv1.RenameTenantRequest{TenantId: id, Name: "Held"}); err != nil {
+		t.Errorf("rename while suspended: %v", err)
+	}
+	for range 2 {
+		res, err := tenants.ReactivateTenant(admin, &adminv1.ReactivateTenantRequest{TenantId: id})
+		if err != nil || res.GetTenant().GetStatus() != "active" || res.GetTenant().GetMemberCount() != 1 {
+			t.Fatalf("reactivate = %v, %v", res, err)
+		}
+	}
+	if !allows(t, api, alice, id, profileView) {
+		t.Errorf("reactivated: want access back")
+	}
+
+	_, wrong := tenants.DeleteTenant(admin, &adminv1.DeleteTenantRequest{TenantId: id, ConfirmName: "held"})
+	if status.Code(wrong) != codes.InvalidArgument || !allows(t, api, alice, id, profileView) {
+		t.Errorf("wrong name = %v, want nothing changed", wrong)
+	}
+	if _, err := tenants.DeleteTenant(admin, &adminv1.DeleteTenantRequest{TenantId: id, ConfirmName: "Held"}); err != nil {
+		t.Fatal(err)
+	}
+	_, again := tenants.DeleteTenant(admin, &adminv1.DeleteTenantRequest{TenantId: id, ConfirmName: "Held"})
+	_, view := tenants.GetTenant(admin, &adminv1.GetTenantRequest{TenantId: id})
+	_, back := tenants.ReactivateTenant(admin, &adminv1.ReactivateTenantRequest{TenantId: id})
+	for _, err := range []error{again, view, back} {
+		if status.Code(err) != codes.NotFound {
+			t.Errorf("after delete: %v, want NotFound", err)
+		}
+	}
+	if allows(t, api, alice, id, profileView) || !allows(t, api, alice, other, profileView) {
+		t.Errorf("deleted: want this tenant denied and the other allowed")
+	}
+	// soft delete: no row is removed
+	if got := count(t, api, "SELECT count(*) FROM tenants t JOIN tenant_memberships m ON m.tenant_id = t.id "+
+		"WHERE t.id = $1 AND t.status = 'deleted' AND t.deleted_at IS NOT NULL", id); got != 1 {
+		t.Errorf("rows kept = %d, want 1", got)
+	}
+}
+
+// However suspends and reactivations interleave, Postgres and OpenFGA agree.
+func TestIntegrationSuspendReactivateConcurrent(t *testing.T) {
+	api := startAdminAPI(t)
+	tenants := adminv1.NewTenantServiceClient(api.conn)
+	id := newTenant(t, api, "One")
+	admin := as(t, api.tokens["admin"])
+
+	for range 5 {
+		var group sync.WaitGroup
+		for range 4 {
+			group.Go(func() {
+				if _, err := tenants.SuspendTenant(admin, &adminv1.SuspendTenantRequest{TenantId: id}); err != nil {
+					t.Error(err)
+				}
+			})
+			group.Go(func() {
+				if _, err := tenants.ReactivateTenant(admin, &adminv1.ReactivateTenantRequest{TenantId: id}); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		group.Wait()
+
+		active := count(t, api, "SELECT count(*) FROM tenants WHERE id = $1 AND status = 'active'", id) == 1
+		if got := allows(t, api, alice, id, profileView); got != active {
+			t.Fatalf("OpenFGA allows = %v, Postgres active = %v", got, active)
+		}
 	}
 }

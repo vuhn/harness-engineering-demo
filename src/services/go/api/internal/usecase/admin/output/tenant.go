@@ -41,3 +41,13 @@ type TenantRenamer struct {
 type TenantAssistantSetter struct {
 	Tenant
 }
+
+// TenantSuspender is the output of admin.TenantSuspender.SuspendTenant.
+type TenantSuspender struct {
+	Tenant
+}
+
+// TenantReactivator is the output of admin.TenantReactivator.ReactivateTenant.
+type TenantReactivator struct {
+	Tenant
+}

@@ -20,6 +20,14 @@ func TestInputRules(t *testing.T) {
 	invalid := apperror.ErrInvalidInput
 	tests := map[string]ruleCase{
 		"nothing set":      {in: input.TenantLister{}},
+		"a suspend":        {in: input.TenantSuspender{TenantID: "00000002-0000-4000-8000-00000000000A"}},
+		"suspend of x":     {in: input.TenantSuspender{TenantID: "x"}, wantErr: invalid},
+		"a reactivate":     {in: input.TenantReactivator{TenantID: "00000002-0000-4000-8000-00000000000A"}},
+		"reactivate of x":  {in: input.TenantReactivator{TenantID: "x"}, wantErr: invalid},
+		"a delete":         {in: input.TenantDeleter{TenantID: "00000002-0000-4000-8000-00000000000A", ConfirmName: "Acme"}},
+		"delete unnamed":   {in: input.TenantDeleter{TenantID: "00000002-0000-4000-8000-00000000000A"}, wantErr: invalid},
+		"delete name 201":  {in: input.TenantDeleter{TenantID: "00000002-0000-4000-8000-00000000000A", ConfirmName: strings.Repeat("a", 201)}, wantErr: invalid},
+		"delete of x":      {in: input.TenantDeleter{TenantID: "x", ConfirmName: "Acme"}, wantErr: invalid},
 		"a new name":       {in: input.TenantRenamer{TenantID: "00000002-0000-4000-8000-00000000000A", Name: strings.Repeat("é", 200)}},
 		"new name 201":     {in: input.TenantRenamer{TenantID: "00000002-0000-4000-8000-00000000000A", Name: strings.Repeat("a", 201)}, wantErr: invalid},
 		"new name empty":   {in: input.TenantRenamer{TenantID: "00000002-0000-4000-8000-00000000000A"}, wantErr: invalid},

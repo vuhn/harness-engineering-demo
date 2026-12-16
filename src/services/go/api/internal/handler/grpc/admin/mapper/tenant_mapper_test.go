@@ -231,3 +231,111 @@ func TestToSetTenantAssistantResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestToTenantSuspenderInput(t *testing.T) {
+	type inputCase struct {
+		token string
+		req   *adminv1.SuspendTenantRequest
+		want  input.TenantSuspender
+	}
+	tests := map[string]inputCase{
+		"every field": {token: "tok", req: &adminv1.SuspendTenantRequest{TenantId: "t1"},
+			want: input.TenantSuspender{Token: "tok", TenantID: "t1"}},
+		"nil request": {},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToTenantSuspenderInput(tc.token, tc.req); got != tc.want {
+				t.Errorf("input = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToSuspendTenantResponse(t *testing.T) {
+	type responseCase struct {
+		out  *output.TenantSuspender
+		want *adminv1.SuspendTenantResponse
+	}
+	created := time.Unix(1_800_000_000, 0)
+	tests := map[string]responseCase{
+		"every field": {
+			out: &output.TenantSuspender{Tenant: output.Tenant{
+				ID: "t1", Name: "Acme", Status: "active", TenantAdminCount: 1, MemberCount: 5, CreatedAt: created}},
+			want: &adminv1.SuspendTenantResponse{Tenant: &adminv1.Tenant{
+				Id: "t1", Name: "Acme", Status: "active", TenantAdminCount: 1, MemberCount: 5, CreatedAt: timestamppb.New(created)}},
+		},
+		"empty": {out: &output.TenantSuspender{}, want: &adminv1.SuspendTenantResponse{Tenant: &adminv1.Tenant{CreatedAt: timestamppb.New(time.Time{})}}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToSuspendTenantResponse(tc.out); !proto.Equal(got, tc.want) {
+				t.Errorf("response = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToTenantReactivatorInput(t *testing.T) {
+	type inputCase struct {
+		token string
+		req   *adminv1.ReactivateTenantRequest
+		want  input.TenantReactivator
+	}
+	tests := map[string]inputCase{
+		"every field": {token: "tok", req: &adminv1.ReactivateTenantRequest{TenantId: "t1"},
+			want: input.TenantReactivator{Token: "tok", TenantID: "t1"}},
+		"nil request": {},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToTenantReactivatorInput(tc.token, tc.req); got != tc.want {
+				t.Errorf("input = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToReactivateTenantResponse(t *testing.T) {
+	type responseCase struct {
+		out  *output.TenantReactivator
+		want *adminv1.ReactivateTenantResponse
+	}
+	created := time.Unix(1_800_000_000, 0)
+	tests := map[string]responseCase{
+		"every field": {
+			out: &output.TenantReactivator{Tenant: output.Tenant{
+				ID: "t1", Name: "Acme", Status: "active", TenantAdminCount: 1, MemberCount: 5, CreatedAt: created}},
+			want: &adminv1.ReactivateTenantResponse{Tenant: &adminv1.Tenant{
+				Id: "t1", Name: "Acme", Status: "active", TenantAdminCount: 1, MemberCount: 5, CreatedAt: timestamppb.New(created)}},
+		},
+		"empty": {out: &output.TenantReactivator{}, want: &adminv1.ReactivateTenantResponse{Tenant: &adminv1.Tenant{CreatedAt: timestamppb.New(time.Time{})}}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToReactivateTenantResponse(tc.out); !proto.Equal(got, tc.want) {
+				t.Errorf("response = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToTenantDeleterInput(t *testing.T) {
+	type inputCase struct {
+		token string
+		req   *adminv1.DeleteTenantRequest
+		want  input.TenantDeleter
+	}
+	tests := map[string]inputCase{
+		"every field": {token: "tok", req: &adminv1.DeleteTenantRequest{TenantId: "t1", ConfirmName: "Acme"},
+			want: input.TenantDeleter{Token: "tok", TenantID: "t1", ConfirmName: "Acme"}},
+		"nil request": {},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToTenantDeleterInput(tc.token, tc.req); got != tc.want {
+				t.Errorf("input = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}

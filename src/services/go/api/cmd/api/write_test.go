@@ -166,3 +166,56 @@ func TestSetTenantAssistantEndToEnd(t *testing.T) {
 		return err
 	})
 }
+
+func TestSuspendTenantEndToEnd(t *testing.T) {
+	const key = model.PermissionPlatformTenantSuspend
+	token := issue(t)
+	tests := refusals(token, key)
+	tests["done"] = writeCase{token: token, wantCode: codes.OK, setup: func(m writeStores) {
+		m.found(key, &model.Tenant{ID: tenantUUID, Name: "Acme", Status: model.TenantActive})
+		m.tenants.EXPECT().SetStatus(gomock.Any(), tenantUUID, model.TenantSuspended).Return(nil)
+		m.tenants.EXPECT().CountMembers(gomock.Any(), []string{tenantUUID}).Return(nil, nil)
+		m.writer.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(nil)
+	}}
+	tests["deleted before"] = writeCase{token: token, wantCode: codes.NotFound, setup: func(m writeStores) { m.found(key, nil) }}
+	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
+		_, err := adminv1.NewTenantServiceClient(conn).SuspendTenant(ctx,
+			&adminv1.SuspendTenantRequest{TenantId: tenantUUID})
+		return err
+	})
+}
+
+func TestReactivateTenantEndToEnd(t *testing.T) {
+	const key = model.PermissionPlatformTenantReactivate
+	token := issue(t)
+	tests := refusals(token, key)
+	tests["done"] = writeCase{token: token, wantCode: codes.OK, setup: func(m writeStores) {
+		m.found(key, &model.Tenant{ID: tenantUUID, Name: "Acme", Status: model.TenantActive})
+		m.tenants.EXPECT().SetStatus(gomock.Any(), tenantUUID, model.TenantActive).Return(nil)
+		m.tenants.EXPECT().CountMembers(gomock.Any(), []string{tenantUUID}).Return(nil, nil)
+		m.writer.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(nil)
+	}}
+	tests["deleted before"] = writeCase{token: token, wantCode: codes.NotFound, setup: func(m writeStores) { m.found(key, nil) }}
+	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
+		_, err := adminv1.NewTenantServiceClient(conn).ReactivateTenant(ctx,
+			&adminv1.ReactivateTenantRequest{TenantId: tenantUUID})
+		return err
+	})
+}
+
+func TestDeleteTenantEndToEnd(t *testing.T) {
+	const key = model.PermissionPlatformTenantDelete
+	token := issue(t)
+	tests := refusals(token, key)
+	tests["done"] = writeCase{token: token, wantCode: codes.OK, setup: func(m writeStores) {
+		m.found(key, &model.Tenant{ID: tenantUUID, Name: "Acme", Status: model.TenantActive})
+		m.tenants.EXPECT().SetStatus(gomock.Any(), tenantUUID, model.TenantDeleted).Return(nil)
+		m.writer.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(nil)
+	}}
+	tests["deleted before"] = writeCase{token: token, wantCode: codes.NotFound, setup: func(m writeStores) { m.found(key, nil) }}
+	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
+		_, err := adminv1.NewTenantServiceClient(conn).DeleteTenant(ctx,
+			&adminv1.DeleteTenantRequest{TenantId: tenantUUID, ConfirmName: "Acme"})
+		return err
+	})
+}

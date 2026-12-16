@@ -8,6 +8,9 @@ const (
 	ActionTenantCreate        Action = "tenant.create"
 	ActionTenantEdit          Action = "tenant.edit"
 	ActionTenantAssistantEdit Action = "tenant.assistant.edit"
+	ActionTenantSuspend       Action = "tenant.suspend"
+	ActionTenantReactivate    Action = "tenant.reactivate"
+	ActionTenantDelete        Action = "tenant.delete"
 
 	ActionUserCreate Action = "user.create"
 	ActionUserEdit   Action = "user.edit"
