@@ -50,3 +50,7 @@ export const createUser = (user: NewUser) => request<{ user: User }>('POST', '/v
 
 export const editUser = (id: string, displayName: string) =>
   request<{ user: User }>('PATCH', userPath(id), { display_name: displayName })
+
+export const deactivateUser = (id: string) => request<{ user: User }>('POST', `${userPath(id)}:deactivate`, {})
+
+export const reactivateUser = (id: string) => request<{ user: User }>('POST', `${userPath(id)}:reactivate`, {})

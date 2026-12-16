@@ -7,6 +7,7 @@ import { LoadError } from '../components/LoadError'
 import { RenameUserForm } from '../components/RenameUserForm'
 import { roleNames } from '../components/roles'
 import { useLoad } from '../components/useLoad'
+import { UserStatusActions } from '../components/UserStatusActions'
 import { platformAdmin, userStatus } from '../components/userTags'
 
 const columns: TableColumnsType<Membership> = [
@@ -64,6 +65,7 @@ export function UserPage() {
               { key: 'created', label: 'Created', children: new Date(data.user.created_at).toLocaleDateString() },
             ]}
           />
+          <UserStatusActions key={data.user.id} user={data.user} onChanged={(user) => replace({ ...data, user })} />
           <Typography.Title level={2}>Tenants</Typography.Title>
           <Table
             rowKey="tenant_id"
