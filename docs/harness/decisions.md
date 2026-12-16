@@ -5,7 +5,7 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 ## The demo greeting contract is deleted in `v1`
 - **Reason:** `proto/core/v1/core.proto` held only the demo `SayHello`. Its only clients were the gateway and tests of this repo.
 - **Rejected:** a `v2` package, which `proto-conventions.md` asks of a breaking change and which would exist only to delete a demo.
-- **Accepted cost:** `buf breaking` ignores `core/v1/core.proto` until the removal is on `main`; the entry is then dropped (platform-admin T7).
+- **Accepted cost:** `buf breaking` ignored `core/v1/core.proto` until the removal was on `main`. Closed: platform-admin T7 dropped the entry (2026-12-16).
 - **Where:** `proto/buf.yaml`, `specs/platform-admin/system-design.md` "Removing `GreetingService`".
 
 ## Admin endpoints are kept apart from tenant endpoints
