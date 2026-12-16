@@ -85,3 +85,14 @@ func ToUserEditorInput(token string, req *adminv1.EditUserRequest) input.UserEdi
 func ToEditUserResponse(out *output.UserEditor) *adminv1.EditUserResponse {
 	return &adminv1.EditUserResponse{User: toUser(out.User)}
 }
+
+// ToUserDeactivatorInput maps the request and the caller's token to the usecase
+// input.
+func ToUserDeactivatorInput(token string, req *adminv1.DeactivateUserRequest) input.UserDeactivator {
+	return input.UserDeactivator{Token: token, UserID: canonicalID(req.GetUserId())}
+}
+
+// ToDeactivateUserResponse maps the usecase output to the response.
+func ToDeactivateUserResponse(out *output.UserDeactivator) *adminv1.DeactivateUserResponse {
+	return &adminv1.DeactivateUserResponse{User: toUser(out.User)}
+}

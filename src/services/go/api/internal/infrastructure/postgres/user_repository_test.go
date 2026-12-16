@@ -201,3 +201,23 @@ func TestIntegrationRenameDeactivatedUser(t *testing.T) {
 		t.Errorf("row kept and updated_at moved = %v, %v", unchanged, err)
 	}
 }
+
+func TestIntegrationSetUserStatus(t *testing.T) {
+	repository, _ := newUserRepository(t)
+	ctx := context.Background()
+	const admin = "00000001-0000-4000-8000-000000000001"
+
+	for _, status := range []model.UserStatus{model.UserDeactivated, model.UserDeactivated, model.UserActive} {
+		user, err := repository.SetUserStatus(ctx, admin, status)
+		if err != nil || user == nil || user.Status != status || user.Username != "admin" ||
+			!user.PlatformAdmin || user.PasswordHash != "" {
+			t.Fatalf("SetUserStatus(%s) = %+v, %v", status, user, err)
+		}
+		if found, err := repository.FindUserByID(ctx, admin); err != nil || found.Status != status {
+			t.Errorf("FindUserByID = %+v, %v, want %s", found, err, status)
+		}
+	}
+	if user, err := repository.SetUserStatus(ctx, "00000001-0000-4000-8000-0000000000ff", model.UserActive); user != nil || err != nil {
+		t.Errorf("unknown = %+v, %v, want nil, nil", user, err)
+	}
+}

@@ -194,3 +194,45 @@ func TestToEditUserResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestToUserDeactivatorInput(t *testing.T) {
+	type inputCase struct {
+		req  *adminv1.DeactivateUserRequest
+		want input.UserDeactivator
+	}
+	tests := map[string]inputCase{
+		"every field, the ID in lower case": {req: &adminv1.DeactivateUserRequest{UserId: "0000000A"},
+			want: input.UserDeactivator{Token: "tok", UserID: "0000000a"}},
+		"no request": {want: input.UserDeactivator{Token: "tok"}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToUserDeactivatorInput("tok", tc.req); got != tc.want {
+				t.Errorf("input = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToDeactivateUserResponse(t *testing.T) {
+	type responseCase struct {
+		out  output.UserDeactivator
+		want *adminv1.DeactivateUserResponse
+	}
+	at := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+	tests := map[string]responseCase{
+		"every field": {
+			out: output.UserDeactivator{User: output.User{ID: "u1", Username: "ann", DisplayName: "Ann",
+				Status: "deactivated", PlatformAdmin: true, CreatedAt: at}},
+			want: &adminv1.DeactivateUserResponse{User: &adminv1.User{Id: "u1", Username: "ann", DisplayName: "Ann",
+				Status: "deactivated", PlatformAdmin: true, CreatedAt: timestamppb.New(at)}},
+		},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToDeactivateUserResponse(&tc.out); !proto.Equal(got, tc.want) {
+				t.Errorf("response = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

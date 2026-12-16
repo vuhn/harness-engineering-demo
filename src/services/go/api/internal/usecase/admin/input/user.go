@@ -40,3 +40,10 @@ type UserEditor struct {
 	UserID      string `validate:"required,uuid_rfc4122"`
 	DisplayName string `validate:"required,max=200,excludesall=\x00"`
 }
+
+// UserDeactivator is the input of admin.UserDeactivator.DeactivateUser.
+type UserDeactivator struct {
+	// Token of the caller; empty when none was sent.
+	Token  string
+	UserID string `validate:"required,uuid_rfc4122"`
+}

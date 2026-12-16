@@ -14,6 +14,7 @@ import (
 	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
 	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga"
 	adminv1 "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1"
+	apiv1 "github.com/vuhn/harness-engineering-demo/proto/go/core/v1"
 )
 
 // platformAllows is what OpenFGA answers for a platform permission of the user.
@@ -153,10 +154,12 @@ func atOnce(t *testing.T, api adminAPI, calls ...func() codes.Code) []codes.Code
 // refused.
 func TestIntegrationLastPlatformAdminConcurrent(t *testing.T) {
 	type pairCase struct {
-		first, second string // "revoke": of admin by bob, and of bob by admin
+		first, second string // "revoke" or "deactivate": of admin by bob, and of bob by admin
 	}
 	tests := map[string]pairCase{
-		"two revokes": {first: "revoke", second: "revoke"},
+		"two revokes":                {first: "revoke", second: "revoke"},
+		"two deactivations":          {first: "deactivate", second: "deactivate"},
+		"a revoke with deactivation": {first: "revoke", second: "deactivate"},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -168,6 +171,10 @@ func TestIntegrationLastPlatformAdminConcurrent(t *testing.T) {
 			change := func(kind, caller, userID string) func() codes.Code {
 				ctx := as(t, api.tokens[caller])
 				return func() codes.Code {
+					if kind == "deactivate" {
+						_, err := adminv1.NewUserServiceClient(api.conn).DeactivateUser(ctx, &adminv1.DeactivateUserRequest{UserId: userID})
+						return status.Code(err)
+					}
 					_, err := admins.RevokePlatformAdmin(ctx, &adminv1.RevokePlatformAdminRequest{UserId: userID})
 					return status.Code(err)
 				}
@@ -181,9 +188,52 @@ func TestIntegrationLastPlatformAdminConcurrent(t *testing.T) {
 			if left := count(t, api, "SELECT count(*) FROM platform_admins pa JOIN users u ON u.id = pa.user_id WHERE u.status = 'active'"); left != 1 {
 				t.Errorf("active admins = %d, want 1", left)
 			}
-			if platformAllows(t, api, admin) == platformAllows(t, api, bob) {
-				t.Errorf("OpenFGA does not have exactly one admin")
+			// a deactivation keeps the tuple, a revoke removes it
+			tuples, rows := 0, count(t, api, "SELECT count(*) FROM platform_admins")
+			for _, userID := range []string{admin, bob} {
+				if platformAllows(t, api, userID) {
+					tuples++
+				}
+			}
+			if tuples != rows {
+				t.Errorf("tuples = %d, rows = %d, want the same", tuples, rows)
 			}
 		})
+	}
+}
+
+func TestIntegrationDeactivateUser(t *testing.T) {
+	api := startAdminAPI(t)
+	users := adminv1.NewUserServiceClient(api.conn)
+	auth := apiv1.NewAuthServiceClient(api.conn)
+	deactivate := func(caller, userID string) codes.Code {
+		_, err := users.DeactivateUser(as(t, api.tokens[caller]), &adminv1.DeactivateUserRequest{UserId: userID})
+		return status.Code(err)
+	}
+	check := func(step string, got, want codes.Code) {
+		t.Helper()
+		if got != want {
+			t.Errorf("%s: %v, want %v", step, got, want)
+		}
+	}
+	// a tenant with alice as its only admin, stored in both places
+	id := newTenant(t, api, "One")
+
+	for _, caller := range []string{"tenant", "member"} {
+		check(caller+" deactivates", deactivate(caller, bob), codes.PermissionDenied)
+		check(caller+" deactivates an unknown user", deactivate(caller, unknownID), codes.PermissionDenied)
+	}
+	check("unknown", deactivate("admin", unknownID), codes.NotFound)
+	check("the last admin", deactivate("admin", admin), codes.Aborted)
+	check("before", deactivate("member", unknownID), codes.PermissionDenied)
+
+	// alice is acme's only active tenant admin, which does not protect her
+	check("deactivate", deactivate("admin", strings.ToUpper(alice)), codes.OK)
+	check("again", deactivate("admin", alice), codes.OK)
+	check("the live token", deactivate("tenant", bob), codes.Unauthenticated)
+	_, err := auth.SignIn(as(t, ""), &apiv1.SignInRequest{Username: "alice", Password: "demo-password"})
+	check("sign in", status.Code(err), codes.Unauthenticated)
+	if !allows(t, api, alice, id, invite) {
+		t.Errorf("want the tuples kept: the status is what denies")
 	}
 }

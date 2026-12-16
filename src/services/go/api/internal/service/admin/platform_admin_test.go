@@ -125,3 +125,48 @@ func TestRevokePlatformAdmin(t *testing.T) {
 		return userLine(out.Username, out.PlatformAdmin), nil
 	})
 }
+
+func TestDeactivateUser(t *testing.T) {
+	const key = model.PermissionPlatformUserDeactivate
+	down := errors.New("down")
+	// set answers the status change with the user as it then is
+	set := func(m *writeMocks, isAdmin bool) {
+		m.users.EXPECT().SetUserStatus(gomock.Any(), targetID, model.UserDeactivated).
+			Return(person(model.UserDeactivated, isAdmin), nil)
+		m.activities.EXPECT().Record(gomock.Any(), userActivity(model.ActionUserDeactivate))
+	}
+	// no case sends a tuple
+	tests := map[string]changeCase{
+		"deactivated": {wantName: "ann false", setup: func(m *writeMocks) {
+			m.found(key, person(model.UserActive, false))
+			set(m, false)
+		}},
+		"an admin of two keeps the role": {wantName: "ann true", setup: func(m *writeMocks) {
+			m.found(key, person(model.UserActive, true))
+			m.admins.EXPECT().CountActive(gomock.Any()).Return(2, nil)
+			set(m, true)
+		}},
+		"deactivated already": {wantName: "ann true", setup: func(m *writeMocks) {
+			m.found(key, person(model.UserDeactivated, true))
+			set(m, true)
+		}},
+		"the last active admin": {wantErr: apperror.ErrLastPlatformAdmin, setup: func(m *writeMocks) {
+			m.found(key, person(model.UserActive, true))
+			m.admins.EXPECT().CountActive(gomock.Any()).Return(1, nil)
+		}},
+		"refused":      {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) { m.refuse(key) }},
+		"unknown user": {wantErr: apperror.ErrNotFound, setup: func(m *writeMocks) { m.found(key, nil) }},
+		"the store fails": {wantErr: down, setup: func(m *writeMocks) {
+			m.found(key, person(model.UserActive, false))
+			m.users.EXPECT().SetUserStatus(gomock.Any(), targetID, model.UserDeactivated).Return(nil, down)
+		}},
+	}
+	runChanges(t, tests, func(m *writeMocks) (string, error) {
+		out, err := admin.NewUserDeactivatorService(m.authorizer, m.guard, m.activities).
+			DeactivateUser(context.Background(), input.UserDeactivator{Token: "token", UserID: targetID})
+		if err != nil {
+			return "", err
+		}
+		return userLine(out.Username, out.PlatformAdmin), nil
+	})
+}

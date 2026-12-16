@@ -42,3 +42,8 @@ type UserCreator struct {
 type UserEditor struct {
 	User
 }
+
+// UserDeactivator is the output of admin.UserDeactivator.DeactivateUser.
+type UserDeactivator struct {
+	User
+}

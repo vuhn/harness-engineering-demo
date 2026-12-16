@@ -18,6 +18,7 @@ MOCK_SOURCES := \
 	internal/domain/gateway/tenant_repository.go \
 	internal/domain/gateway/membership_repository.go \
 	internal/domain/gateway/platform_admin_repository.go \
+	internal/usecase/admin/user_deactivator.go \
 	internal/usecase/admin/platform_admin_granter.go \
 	internal/usecase/admin/platform_admin_revoker.go \
 	internal/usecase/admin/tenant_lister.go \

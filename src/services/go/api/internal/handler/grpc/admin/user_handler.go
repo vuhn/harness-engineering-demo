@@ -9,21 +9,26 @@ import (
 	adminv1 "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1"
 )
 
+// UserUseCases are the operations UserHandler serves.
+type UserUseCases struct {
+	Lister      admin.UserLister
+	Viewer      admin.UserViewer
+	Creator     admin.UserCreator
+	Editor      admin.UserEditor
+	Deactivator admin.UserDeactivator
+}
+
 // UserHandler serves adminv1.UserService. An RPC it does not implement answers
 // UNIMPLEMENTED.
 type UserHandler struct {
 	adminv1.UnimplementedUserServiceServer
-	lister    admin.UserLister
-	viewer    admin.UserViewer
-	creator   admin.UserCreator
-	editor    admin.UserEditor
+	usecases  UserUseCases
 	validator helper.Validator
 }
 
 // NewUserHandler builds the handler.
-func NewUserHandler(lister admin.UserLister, viewer admin.UserViewer, creator admin.UserCreator,
-	editor admin.UserEditor, validator helper.Validator) *UserHandler {
-	return &UserHandler{lister: lister, viewer: viewer, creator: creator, editor: editor, validator: validator}
+func NewUserHandler(usecases UserUseCases, validator helper.Validator) *UserHandler {
+	return &UserHandler{usecases: usecases, validator: validator}
 }
 
 // ListUsers implements adminv1.UserServiceServer.
@@ -32,7 +37,7 @@ func (h *UserHandler) ListUsers(ctx context.Context, req *adminv1.ListUsersReque
 	if err := h.validator.Validate(ctx, in); err != nil {
 		return nil, err
 	}
-	out, err := h.lister.ListUsers(ctx, in)
+	out, err := h.usecases.Lister.ListUsers(ctx, in)
 	if err != nil {
 		return nil, err
 	}
@@ -45,7 +50,7 @@ func (h *UserHandler) GetUser(ctx context.Context, req *adminv1.GetUserRequest) 
 	if err := h.validator.Validate(ctx, in); err != nil {
 		return nil, err
 	}
-	out, err := h.viewer.GetUser(ctx, in)
+	out, err := h.usecases.Viewer.GetUser(ctx, in)
 	if err != nil {
 		return nil, err
 	}
@@ -58,7 +63,7 @@ func (h *UserHandler) CreateUser(ctx context.Context, req *adminv1.CreateUserReq
 	if err := h.validator.Validate(ctx, in); err != nil {
 		return nil, err
 	}
-	out, err := h.creator.CreateUser(ctx, in)
+	out, err := h.usecases.Creator.CreateUser(ctx, in)
 	if err != nil {
 		return nil, err
 	}
@@ -71,9 +76,22 @@ func (h *UserHandler) EditUser(ctx context.Context, req *adminv1.EditUserRequest
 	if err := h.validator.Validate(ctx, in); err != nil {
 		return nil, err
 	}
-	out, err := h.editor.EditUser(ctx, in)
+	out, err := h.usecases.Editor.EditUser(ctx, in)
 	if err != nil {
 		return nil, err
 	}
 	return mapper.ToEditUserResponse(out), nil
+}
+
+// DeactivateUser implements adminv1.UserServiceServer.
+func (h *UserHandler) DeactivateUser(ctx context.Context, req *adminv1.DeactivateUserRequest) (*adminv1.DeactivateUserResponse, error) {
+	in := mapper.ToUserDeactivatorInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.usecases.Deactivator.DeactivateUser(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToDeactivateUserResponse(out), nil
 }
