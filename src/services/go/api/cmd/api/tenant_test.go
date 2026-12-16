@@ -147,9 +147,8 @@ func TestUnbuiltAdminRPCs(t *testing.T) {
 		method string
 	}
 	tests := map[string]unbuiltCase{
-		"of a served service":        {method: adminv1.UserService_ReactivateUser_FullMethodName},
-		"of another served service":  {method: adminv1.UserService_DeactivateUser_FullMethodName},
-		"of a partly served service": {method: adminv1.PlatformAdminService_RevokePlatformAdmin_FullMethodName},
+		"of a served service":       {method: adminv1.UserService_ReactivateUser_FullMethodName},
+		"of another served service": {method: adminv1.UserService_DeactivateUser_FullMethodName},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {

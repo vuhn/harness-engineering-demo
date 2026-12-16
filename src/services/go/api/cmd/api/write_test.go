@@ -322,3 +322,23 @@ func TestGrantPlatformAdminEndToEnd(t *testing.T) {
 		return err
 	})
 }
+
+func TestRevokePlatformAdminEndToEnd(t *testing.T) {
+	const key = model.PermissionPlatformAdminRevoke
+	token := issue(t)
+	admin := &model.User{ID: memberUUID, Status: model.UserActive, PlatformAdmin: true}
+	tests := refusals(token, key)
+	tests["revoked"] = writeCase{token: token, wantCode: codes.OK, setup: func(m writeStores) {
+		m.userFound(key, &model.User{ID: memberUUID, Status: model.UserActive})
+		m.writer.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(nil)
+	}}
+	tests["the last admin"] = writeCase{token: token, wantCode: codes.Aborted, setup: func(m writeStores) {
+		m.userFound(key, admin)
+		m.admins.EXPECT().CountActive(gomock.Any()).Return(1, nil)
+	}}
+	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
+		_, err := adminv1.NewPlatformAdminServiceClient(conn).RevokePlatformAdmin(ctx,
+			&adminv1.RevokePlatformAdminRequest{UserId: memberUUID})
+		return err
+	})
+}

@@ -76,3 +76,52 @@ func TestGrantPlatformAdmin(t *testing.T) {
 
 // userLine is what a case wants of an answered user.
 func userLine(name string, isAdmin bool) string { return name + " " + strconv.FormatBool(isAdmin) }
+
+func TestRevokePlatformAdmin(t *testing.T) {
+	const key = model.PermissionPlatformAdminRevoke
+	down := errors.New("down")
+	revoked := &model.AccessChange{Deletes: []model.AccessTuple{platformTuple}}
+	done := func(m *writeMocks) {
+		m.activities.EXPECT().Record(gomock.Any(), userActivity(model.ActionPlatformAdminRevoke))
+	}
+	tests := map[string]changeCase{
+		"revoked": {wantName: "ann false", wantSent: revoked, setup: func(m *writeMocks) {
+			m.found(key, person(model.UserActive, true))
+			m.admins.EXPECT().CountActive(gomock.Any()).Return(2, nil)
+			m.admins.EXPECT().Remove(gomock.Any(), targetID).Return(nil)
+			done(m)
+		}},
+		"a deactivated admin is not counted on": {wantName: "ann false", wantSent: revoked, setup: func(m *writeMocks) {
+			m.found(key, person(model.UserDeactivated, true))
+			m.admins.EXPECT().Remove(gomock.Any(), targetID).Return(nil)
+			done(m)
+		}},
+		"not an admin is sent the delete again": {wantName: "ann false", wantSent: revoked, setup: func(m *writeMocks) {
+			m.found(key, person(model.UserActive, false))
+			done(m)
+		}},
+		"the last active admin": {wantErr: apperror.ErrLastPlatformAdmin, setup: func(m *writeMocks) {
+			m.found(key, person(model.UserActive, true))
+			m.admins.EXPECT().CountActive(gomock.Any()).Return(1, nil)
+		}},
+		"refused":      {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) { m.refuse(key) }},
+		"unknown user": {wantErr: apperror.ErrNotFound, setup: func(m *writeMocks) { m.found(key, nil) }},
+		"the count fails": {wantErr: down, setup: func(m *writeMocks) {
+			m.found(key, person(model.UserActive, true))
+			m.admins.EXPECT().CountActive(gomock.Any()).Return(0, down)
+		}},
+		"the store fails": {wantErr: down, setup: func(m *writeMocks) {
+			m.found(key, person(model.UserActive, true))
+			m.admins.EXPECT().CountActive(gomock.Any()).Return(2, nil)
+			m.admins.EXPECT().Remove(gomock.Any(), targetID).Return(down)
+		}},
+	}
+	runChanges(t, tests, func(m *writeMocks) (string, error) {
+		out, err := admin.NewPlatformAdminRevokerService(m.authorizer, m.guard, m.activities).
+			RevokePlatformAdmin(context.Background(), input.PlatformAdminRevoker{Token: "token", UserID: targetID})
+		if err != nil {
+			return "", err
+		}
+		return userLine(out.Username, out.PlatformAdmin), nil
+	})
+}

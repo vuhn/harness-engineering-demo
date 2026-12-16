@@ -72,3 +72,80 @@ func (c *MockPlatformAdminStoreAddCall) DoAndReturn(f func(context.Context, stri
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
+
+// CountActive mocks base method.
+func (m *MockPlatformAdminStore) CountActive(ctx context.Context) (int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountActive", ctx)
+	ret0, _ := ret[0].(int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountActive indicates an expected call of CountActive.
+func (mr *MockPlatformAdminStoreMockRecorder) CountActive(ctx any) *MockPlatformAdminStoreCountActiveCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountActive", reflect.TypeOf((*MockPlatformAdminStore)(nil).CountActive), ctx)
+	return &MockPlatformAdminStoreCountActiveCall{Call: call}
+}
+
+// MockPlatformAdminStoreCountActiveCall wrap *gomock.Call
+type MockPlatformAdminStoreCountActiveCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockPlatformAdminStoreCountActiveCall) Return(arg0 int, arg1 error) *MockPlatformAdminStoreCountActiveCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockPlatformAdminStoreCountActiveCall) Do(f func(context.Context) (int, error)) *MockPlatformAdminStoreCountActiveCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockPlatformAdminStoreCountActiveCall) DoAndReturn(f func(context.Context) (int, error)) *MockPlatformAdminStoreCountActiveCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// Remove mocks base method.
+func (m *MockPlatformAdminStore) Remove(ctx context.Context, userID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Remove", ctx, userID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Remove indicates an expected call of Remove.
+func (mr *MockPlatformAdminStoreMockRecorder) Remove(ctx, userID any) *MockPlatformAdminStoreRemoveCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Remove", reflect.TypeOf((*MockPlatformAdminStore)(nil).Remove), ctx, userID)
+	return &MockPlatformAdminStoreRemoveCall{Call: call}
+}
+
+// MockPlatformAdminStoreRemoveCall wrap *gomock.Call
+type MockPlatformAdminStoreRemoveCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockPlatformAdminStoreRemoveCall) Return(arg0 error) *MockPlatformAdminStoreRemoveCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockPlatformAdminStoreRemoveCall) Do(f func(context.Context, string) error) *MockPlatformAdminStoreRemoveCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockPlatformAdminStoreRemoveCall) DoAndReturn(f func(context.Context, string) error) *MockPlatformAdminStoreRemoveCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}

@@ -12,10 +12,10 @@ import (
 // PlatformAdminUseCases are the operations PlatformAdminHandler serves.
 type PlatformAdminUseCases struct {
 	Granter admin.PlatformAdminGranter
+	Revoker admin.PlatformAdminRevoker
 }
 
-// PlatformAdminHandler serves adminv1.PlatformAdminService. An RPC it does not
-// implement answers UNIMPLEMENTED.
+// PlatformAdminHandler serves adminv1.PlatformAdminService.
 type PlatformAdminHandler struct {
 	adminv1.UnimplementedPlatformAdminServiceServer
 	usecases  PlatformAdminUseCases
@@ -38,4 +38,17 @@ func (h *PlatformAdminHandler) GrantPlatformAdmin(ctx context.Context, req *admi
 		return nil, err
 	}
 	return mapper.ToGrantPlatformAdminResponse(out), nil
+}
+
+// RevokePlatformAdmin implements adminv1.PlatformAdminServiceServer.
+func (h *PlatformAdminHandler) RevokePlatformAdmin(ctx context.Context, req *adminv1.RevokePlatformAdminRequest) (*adminv1.RevokePlatformAdminResponse, error) {
+	in := mapper.ToPlatformAdminRevokerInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.usecases.Revoker.RevokePlatformAdmin(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToRevokePlatformAdminResponse(out), nil
 }

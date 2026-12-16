@@ -21,6 +21,9 @@ var (
 	// tenant_admin.
 	ErrLastTenantAdmin = New(KindConflict, "last_tenant_admin").
 				WithMessage("a tenant needs at least one active tenant admin")
+	// ErrLastPlatformAdmin means the change would leave no active platform admin.
+	ErrLastPlatformAdmin = New(KindConflict, "last_platform_admin").
+				WithMessage("at least one active platform admin is needed")
 	// ErrTooManyAttempts means the caller must wait before trying again.
 	ErrTooManyAttempts = New(KindTooManyAttempts, "too_many_attempts").WithMessage("too many attempts")
 	// ErrUnavailable means a system the operation needs failed or could not be reached.

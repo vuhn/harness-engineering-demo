@@ -16,3 +16,14 @@ func ToPlatformAdminGranterInput(token string, req *adminv1.GrantPlatformAdminRe
 func ToGrantPlatformAdminResponse(out *output.PlatformAdminGranter) *adminv1.GrantPlatformAdminResponse {
 	return &adminv1.GrantPlatformAdminResponse{User: toUser(out.User)}
 }
+
+// ToPlatformAdminRevokerInput maps the request and the caller's token to the
+// usecase input.
+func ToPlatformAdminRevokerInput(token string, req *adminv1.RevokePlatformAdminRequest) input.PlatformAdminRevoker {
+	return input.PlatformAdminRevoker{Token: token, UserID: canonicalID(req.GetUserId())}
+}
+
+// ToRevokePlatformAdminResponse maps the usecase output to the response.
+func ToRevokePlatformAdminResponse(out *output.PlatformAdminRevoker) *adminv1.RevokePlatformAdminResponse {
+	return &adminv1.RevokePlatformAdminResponse{User: toUser(out.User)}
+}

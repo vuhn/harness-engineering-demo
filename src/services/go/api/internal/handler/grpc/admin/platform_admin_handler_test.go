@@ -57,3 +57,46 @@ func TestGrantPlatformAdmin(t *testing.T) {
 		})
 	}
 }
+
+func TestRevokePlatformAdmin(t *testing.T) {
+	type revokeMocks struct {
+		validator *helpermocks.MockValidator
+		usecase   *usecasemocks.MockPlatformAdminRevoker
+	}
+	type revokeCase struct {
+		setup   func(m revokeMocks)
+		wantID  string
+		wantErr error
+	}
+	in := input.PlatformAdminRevoker{Token: "tok", UserID: "u1"}
+	tests := map[string]revokeCase{
+		"ok": {wantID: "u1", setup: func(m revokeMocks) {
+			gomock.InOrder(
+				m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+				m.usecase.EXPECT().RevokePlatformAdmin(gomock.Any(), in).
+					Return(&output.PlatformAdminRevoker{User: output.User{ID: "u1"}}, nil),
+			)
+		}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m revokeMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrLastPlatformAdmin, setup: func(m revokeMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.usecase.EXPECT().RevokePlatformAdmin(gomock.Any(), in).Return(nil, apperror.ErrLastPlatformAdmin)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			m := revokeMocks{validator: helpermocks.NewMockValidator(ctrl), usecase: usecasemocks.NewMockPlatformAdminRevoker(ctrl)}
+			tc.setup(m)
+
+			res, err := admin.NewPlatformAdminHandler(admin.PlatformAdminUseCases{Revoker: m.usecase}, m.validator).
+				RevokePlatformAdmin(bearer(), &adminv1.RevokePlatformAdminRequest{UserId: "u1"})
+
+			if !errors.Is(err, tc.wantErr) || res.GetUser().GetId() != tc.wantID {
+				t.Errorf("RevokePlatformAdmin = %v, %v, want %q, %v", res, err, tc.wantID, tc.wantErr)
+			}
+		})
+	}
+}

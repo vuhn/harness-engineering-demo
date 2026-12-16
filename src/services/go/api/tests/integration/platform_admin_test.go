@@ -2,8 +2,11 @@ package integration
 
 import (
 	"context"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -59,5 +62,128 @@ func TestIntegrationGrantPlatformAdmin(t *testing.T) {
 	}
 	if got := count(t, api, "SELECT count(*) FROM platform_admins WHERE user_id = $1", bob); got != 1 {
 		t.Errorf("rows = %d, want 1", got)
+	}
+}
+
+func TestIntegrationRevokePlatformAdmin(t *testing.T) {
+	api := startAdminAPI(t)
+	admins := adminv1.NewPlatformAdminServiceClient(api.conn)
+	grant := func(userID string) {
+		t.Helper()
+		if _, err := admins.GrantPlatformAdmin(as(t, api.tokens["admin"]), &adminv1.GrantPlatformAdminRequest{UserId: userID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	revoke := func(caller, userID string) codes.Code {
+		_, err := admins.RevokePlatformAdmin(as(t, api.tokens[caller]), &adminv1.RevokePlatformAdminRequest{UserId: userID})
+		return status.Code(err)
+	}
+	check := func(step string, got, want codes.Code) {
+		t.Helper()
+		if got != want {
+			t.Errorf("%s: %v, want %v", step, got, want)
+		}
+	}
+
+	for _, caller := range []string{"tenant", "member"} {
+		check(caller+" revokes", revoke(caller, admin), codes.PermissionDenied)
+		check(caller+" revokes an unknown user", revoke(caller, unknownID), codes.PermissionDenied)
+	}
+	check("unknown", revoke("admin", unknownID), codes.NotFound)
+	check("the last admin", revoke("admin", admin), codes.Aborted)
+	check("not an admin", revoke("admin", bob), codes.OK)
+	if !platformAllows(t, api, admin) {
+		t.Errorf("refused: the admin keeps access")
+	}
+
+	grant(bob)
+	check("bob acts as admin", revoke("member", unknownID), codes.NotFound)
+	check("revoke", revoke("admin", strings.ToUpper(bob)), codes.OK)
+	check("denied on the next request", revoke("member", unknownID), codes.PermissionDenied)
+	if platformAllows(t, api, bob) {
+		t.Errorf("revoked: want no access")
+	}
+
+	// a deactivated admin does not count, and can be revoked
+	grant(bob)
+	if _, err := api.db.Exec("UPDATE users SET status = 'deactivated' WHERE id = $1", bob); err != nil {
+		t.Fatal(err)
+	}
+	check("the last active admin", revoke("admin", admin), codes.Aborted)
+	check("a deactivated admin", revoke("admin", bob), codes.OK)
+}
+
+// atOnce runs the calls while the test holds the lock of the platform admins,
+// and lets go once every one of them waits for it. All of them have then passed
+// the permission check, so only the rule under the lock can refuse one.
+func atOnce(t *testing.T, api adminAPI, calls ...func() codes.Code) []codes.Code {
+	t.Helper()
+	holder, err := api.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = holder.Rollback() }()
+	// the key of postgres.platformAdminsLockKey
+	if _, err := holder.Exec("SELECT pg_advisory_xact_lock(7010002)"); err != nil {
+		t.Fatal(err)
+	}
+	results := make([]codes.Code, len(calls))
+	var group sync.WaitGroup
+	for i, call := range calls {
+		group.Go(func() { results[i] = call() })
+	}
+	defer group.Wait()
+	const waiting = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = 7010002 AND NOT granted " +
+		"AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
+	for deadline := time.Now().Add(5 * time.Second); count(t, api, waiting) != len(calls); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			_ = holder.Rollback()
+			t.Fatal("the calls did not wait for the lock of the platform admins")
+		}
+	}
+	if err := holder.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	group.Wait()
+	slices.Sort(results)
+	return results
+}
+
+// Of two changes that would each take the other active platform admin, one is
+// refused.
+func TestIntegrationLastPlatformAdminConcurrent(t *testing.T) {
+	type pairCase struct {
+		first, second string // "revoke": of admin by bob, and of bob by admin
+	}
+	tests := map[string]pairCase{
+		"two revokes": {first: "revoke", second: "revoke"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			api := startAdminAPI(t)
+			admins := adminv1.NewPlatformAdminServiceClient(api.conn)
+			if _, err := admins.GrantPlatformAdmin(as(t, api.tokens["admin"]), &adminv1.GrantPlatformAdminRequest{UserId: bob}); err != nil {
+				t.Fatal(err)
+			}
+			change := func(kind, caller, userID string) func() codes.Code {
+				ctx := as(t, api.tokens[caller])
+				return func() codes.Code {
+					_, err := admins.RevokePlatformAdmin(ctx, &adminv1.RevokePlatformAdminRequest{UserId: userID})
+					return status.Code(err)
+				}
+			}
+
+			got := atOnce(t, api, change(tc.first, "member", admin), change(tc.second, "admin", bob))
+
+			if !slices.Equal(got, []codes.Code{codes.OK, codes.Aborted}) {
+				t.Errorf("results = %v, want one OK and one Aborted", got)
+			}
+			if left := count(t, api, "SELECT count(*) FROM platform_admins pa JOIN users u ON u.id = pa.user_id WHERE u.status = 'active'"); left != 1 {
+				t.Errorf("active admins = %d, want 1", left)
+			}
+			if platformAllows(t, api, admin) == platformAllows(t, api, bob) {
+				t.Errorf("OpenFGA does not have exactly one admin")
+			}
+		})
 	}
 }

@@ -26,3 +26,20 @@ func findProfile(ctx context.Context, users gateway.UserRepository, userID strin
 	}
 	return user, nil
 }
+
+// keepsPlatformAdmin refuses to revoke or deactivate the last active platform
+// admin. The platform admins must be locked, so that two such changes take
+// turns.
+func keepsPlatformAdmin(ctx context.Context, admins gateway.PlatformAdminStore, user model.User) error {
+	if !user.PlatformAdmin || user.Status != model.UserActive {
+		return nil
+	}
+	active, err := admins.CountActive(ctx)
+	if err != nil {
+		return fmt.Errorf("count active platform admins: %w", err)
+	}
+	if active <= 1 {
+		return apperror.ErrLastPlatformAdmin
+	}
+	return nil
+}

@@ -22,4 +22,5 @@ const (
 	PermissionPlatformUserCreate          Permission = "platform.user.create"
 	PermissionPlatformUserEdit            Permission = "platform.user.edit"
 	PermissionPlatformAdminGrant          Permission = "platform.admin.grant"
+	PermissionPlatformAdminRevoke         Permission = "platform.admin.revoke"
 )
