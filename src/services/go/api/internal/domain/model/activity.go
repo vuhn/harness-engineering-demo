@@ -17,6 +17,8 @@ const (
 
 	ActionUserCreate Action = "user.create"
 	ActionUserEdit   Action = "user.edit"
+
+	ActionPlatformAdminGrant Action = "platform_admin.grant"
 )
 
 // Activity is one successful change: who did what to which record. It carries no

@@ -149,6 +149,8 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	tenantAssistant := adminservice.NewTenantAssistantSetterService(permissions, accessWrites, activities)
 	tenantRenamer := adminservice.NewTenantRenamerService(permissions, data.tenants, activities)
 
+	adminGranter := adminservice.NewPlatformAdminGranterService(permissions, accessWrites, activities)
+
 	// the order matters: the request id first, and the response log outside the
 	// error interceptor, to see the status the caller gets
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(
@@ -164,6 +166,9 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 		Adder: memberAdder, Changer: memberRoleChanger, Remover: memberRemover,
 	}, validator))
 	adminv1.RegisterUserServiceServer(srv, adminhandler.NewUserHandler(userLister, userViewer, userCreator, userEditor, validator))
+	adminv1.RegisterPlatformAdminServiceServer(srv, adminhandler.NewPlatformAdminHandler(adminhandler.PlatformAdminUseCases{
+		Granter: adminGranter,
+	}, validator))
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 	return srv, nil
 }

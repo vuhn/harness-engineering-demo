@@ -50,10 +50,11 @@ func (u *UnitOfWork) Do(ctx context.Context, locks model.Locks, fn func(context.
 		return err
 	}
 	if err := fn(ctx, gateway.Repositories{
-		AccessRecords: accessRecordRepository{tx: tx},
-		Tenants:       &TenantRepository{db: tx},
-		Users:         &UserRepository{db: tx},
-		Memberships:   &MembershipRepository{db: tx},
+		AccessRecords:  accessRecordRepository{tx: tx},
+		Tenants:        &TenantRepository{db: tx},
+		Users:          &UserRepository{db: tx},
+		Memberships:    &MembershipRepository{db: tx},
+		PlatformAdmins: &PlatformAdminRepository{db: tx},
 	}); err != nil {
 		return err
 	}

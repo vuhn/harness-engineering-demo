@@ -25,6 +25,7 @@ type writeStores struct {
 	work    *gatewaymocks.MockUnitOfWork
 	writer  *gatewaymocks.MockAccessWriter
 	members *gatewaymocks.MockMembershipStore
+	admins  *gatewaymocks.MockPlatformAdminStore
 }
 
 func serveWrites(t *testing.T) (writeStores, *grpc.ClientConn) {
@@ -37,6 +38,7 @@ func serveWrites(t *testing.T) (writeStores, *grpc.ClientConn) {
 		work:    gatewaymocks.NewMockUnitOfWork(ctrl),
 		writer:  gatewaymocks.NewMockAccessWriter(ctrl),
 		members: gatewaymocks.NewMockMembershipStore(ctrl),
+		admins:  gatewaymocks.NewMockPlatformAdminStore(ctrl),
 	}
 	srv, err := newServer(config{tokenSecret: testSecret},
 		stores{users: m.users, access: m.access, tenants: m.tenants, work: m.work, writer: m.writer, members: m.members},
@@ -56,7 +58,8 @@ func (m writeStores) check(key model.Permission, allowed bool, err error) {
 func (m writeStores) unit(locks model.Locks) {
 	m.work.EXPECT().Do(gomock.Any(), locks, gomock.Any()).DoAndReturn(
 		func(ctx context.Context, _ model.Locks, fn func(context.Context, gateway.Repositories) error) error {
-			return fn(ctx, gateway.Repositories{Tenants: m.tenants, Users: m.users, Memberships: m.members})
+			return fn(ctx, gateway.Repositories{Tenants: m.tenants, Users: m.users, Memberships: m.members,
+				PlatformAdmins: m.admins})
 		})
 }
 
@@ -290,6 +293,32 @@ func TestRemoveMemberEndToEnd(t *testing.T) {
 	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
 		_, err := adminv1.NewMembershipServiceClient(conn).RemoveMember(ctx,
 			&adminv1.RemoveMemberRequest{TenantId: tenantUUID, UserId: memberUUID})
+		return err
+	})
+}
+
+// userFound is a change of the platform admins up to its user lookup.
+func (m writeStores) userFound(key model.Permission, user *model.User) {
+	m.check(key, true, nil)
+	m.unit(model.Locks{Access: model.AccessLockShared, PlatformAdmins: true})
+	m.users.EXPECT().FindUserProfile(gomock.Any(), memberUUID).Return(user, nil)
+}
+
+func TestGrantPlatformAdminEndToEnd(t *testing.T) {
+	const key = model.PermissionPlatformAdminGrant
+	token := issue(t)
+	tests := refusals(token, key)
+	tests["granted"] = writeCase{token: token, wantCode: codes.OK, setup: func(m writeStores) {
+		m.userFound(key, &model.User{ID: memberUUID, Status: model.UserActive})
+		m.admins.EXPECT().Add(gomock.Any(), memberUUID).Return(nil)
+		m.writer.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(nil)
+	}}
+	tests["deactivated"] = writeCase{token: token, wantCode: codes.FailedPrecondition, setup: func(m writeStores) {
+		m.userFound(key, &model.User{ID: memberUUID, Status: model.UserDeactivated})
+	}}
+	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
+		_, err := adminv1.NewPlatformAdminServiceClient(conn).GrantPlatformAdmin(ctx,
+			&adminv1.GrantPlatformAdminRequest{UserId: memberUUID})
 		return err
 	})
 }

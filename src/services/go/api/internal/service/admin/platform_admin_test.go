@@ -1,0 +1,78 @@
+package admin_test
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"testing"
+
+	"go.uber.org/mock/gomock"
+
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
+	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
+	"github.com/vuhn/harness-engineering-demo/api/internal/service/admin"
+	"github.com/vuhn/harness-engineering-demo/api/internal/usecase/admin/input"
+)
+
+const targetID = "u1"
+
+var (
+	adminLocks    = model.Locks{Access: model.AccessLockShared, PlatformAdmins: true}
+	platformTuple = model.AccessTuple{UserID: targetID, Relation: model.RelationPlatformAdmin, Object: model.PlatformObject}
+)
+
+// person is a user of the status, new for each call since a service may change it.
+func person(status model.UserStatus, isAdmin bool) *model.User {
+	return &model.User{ID: targetID, Username: "ann", Status: status, PlatformAdmin: isAdmin}
+}
+
+func userActivity(action model.Action) model.Activity {
+	return model.Activity{ActorID: "actor", Action: action, TargetID: targetID}
+}
+
+// found is a change of the platform admins up to the user lookup.
+func (m *writeMocks) found(permission model.Permission, user *model.User) {
+	m.allow(permission)
+	m.write(adminLocks)
+	m.users.EXPECT().FindUserProfile(gomock.Any(), targetID).Return(user, nil)
+}
+
+func TestGrantPlatformAdmin(t *testing.T) {
+	const key = model.PermissionPlatformAdminGrant
+	down := errors.New("down")
+	granted := &model.AccessChange{Writes: []model.AccessTuple{platformTuple}}
+	// the fake guard hands a store error back as it is; the real one makes it
+	// ErrUnavailable
+	tests := map[string]changeCase{
+		"granted": {wantName: "ann true", wantSent: granted, setup: func(m *writeMocks) {
+			m.found(key, person(model.UserActive, false))
+			m.admins.EXPECT().Add(gomock.Any(), targetID).Return(nil)
+			m.activities.EXPECT().Record(gomock.Any(), userActivity(model.ActionPlatformAdminGrant))
+		}},
+		"an admin already is sent the tuple again": {wantName: "ann true", wantSent: granted, setup: func(m *writeMocks) {
+			m.found(key, person(model.UserActive, true))
+			m.admins.EXPECT().Add(gomock.Any(), targetID).Return(nil)
+			m.activities.EXPECT().Record(gomock.Any(), userActivity(model.ActionPlatformAdminGrant))
+		}},
+		"refused":      {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) { m.refuse(key) }},
+		"unknown user": {wantErr: apperror.ErrNotFound, setup: func(m *writeMocks) { m.found(key, nil) }},
+		"deactivated": {wantErr: apperror.ErrUserDeactivated, setup: func(m *writeMocks) {
+			m.found(key, person(model.UserDeactivated, false))
+		}},
+		"the store fails": {wantErr: down, setup: func(m *writeMocks) {
+			m.found(key, person(model.UserActive, false))
+			m.admins.EXPECT().Add(gomock.Any(), targetID).Return(down)
+		}},
+	}
+	runChanges(t, tests, func(m *writeMocks) (string, error) {
+		out, err := admin.NewPlatformAdminGranterService(m.authorizer, m.guard, m.activities).
+			GrantPlatformAdmin(context.Background(), input.PlatformAdminGranter{Token: "token", UserID: targetID})
+		if err != nil {
+			return "", err
+		}
+		return userLine(out.Username, out.PlatformAdmin), nil
+	})
+}
+
+// userLine is what a case wants of an answered user.
+func userLine(name string, isAdmin bool) string { return name + " " + strconv.FormatBool(isAdmin) }
