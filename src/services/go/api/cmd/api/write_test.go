@@ -362,3 +362,19 @@ func TestDeactivateUserEndToEnd(t *testing.T) {
 		return err
 	})
 }
+
+func TestReactivateUserEndToEnd(t *testing.T) {
+	const key = model.PermissionPlatformUserReactivate
+	token := issue(t)
+	tests := refusals(token, key)
+	tests["reactivated"] = writeCase{token: token, wantCode: codes.OK, setup: func(m writeStores) {
+		m.check(key, true, nil)
+		m.users.EXPECT().SetUserStatus(gomock.Any(), memberUUID, model.UserActive).
+			Return(&model.User{ID: memberUUID, Status: model.UserActive}, nil)
+	}}
+	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
+		_, err := adminv1.NewUserServiceClient(conn).ReactivateUser(ctx,
+			&adminv1.ReactivateUserRequest{UserId: memberUUID})
+		return err
+	})
+}

@@ -25,6 +25,8 @@ func TestInputRules(t *testing.T) {
 		"revoke of x":      {in: input.PlatformAdminRevoker{UserID: "x"}, wantErr: invalid},
 		"a deactivation":   {in: input.UserDeactivator{UserID: "00000001-0000-4000-8000-00000000000a"}},
 		"deactivate x":     {in: input.UserDeactivator{UserID: "x"}, wantErr: invalid},
+		"a reactivation":   {in: input.UserReactivator{UserID: "00000001-0000-4000-8000-00000000000a"}},
+		"reactivate x":     {in: input.UserReactivator{UserID: "x"}, wantErr: invalid},
 		"grant of x":       {in: input.PlatformAdminGranter{UserID: "x"}, wantErr: invalid},
 		"members of":       {in: input.MemberLister{TenantID: "00000002-0000-4000-8000-00000000000A", PageSize: 100}},
 		"members page 101": {in: input.MemberLister{TenantID: "00000002-0000-4000-8000-00000000000A", PageSize: 101}, wantErr: invalid},

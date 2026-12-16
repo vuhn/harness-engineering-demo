@@ -47,3 +47,10 @@ type UserDeactivator struct {
 	Token  string
 	UserID string `validate:"required,uuid_rfc4122"`
 }
+
+// UserReactivator is the input of admin.UserReactivator.ReactivateUser.
+type UserReactivator struct {
+	// Token of the caller; empty when none was sent.
+	Token  string
+	UserID string `validate:"required,uuid_rfc4122"`
+}

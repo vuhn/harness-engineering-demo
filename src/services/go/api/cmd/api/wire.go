@@ -155,6 +155,8 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 
 	userDeactivator := adminservice.NewUserDeactivatorService(permissions, accessWrites, activities)
 
+	userReactivator := adminservice.NewUserReactivatorService(permissions, data.users, activities)
+
 	// the order matters: the request id first, and the response log outside the
 	// error interceptor, to see the status the caller gets
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(
@@ -170,7 +172,7 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 		Adder: memberAdder, Changer: memberRoleChanger, Remover: memberRemover,
 	}, validator))
 	adminv1.RegisterUserServiceServer(srv, adminhandler.NewUserHandler(adminhandler.UserUseCases{
-		Lister: userLister, Viewer: userViewer, Creator: userCreator, Editor: userEditor, Deactivator: userDeactivator,
+		Lister: userLister, Viewer: userViewer, Creator: userCreator, Editor: userEditor, Deactivator: userDeactivator, Reactivator: userReactivator,
 	}, validator))
 	adminv1.RegisterPlatformAdminServiceServer(srv, adminhandler.NewPlatformAdminHandler(adminhandler.PlatformAdminUseCases{
 		Granter: adminGranter, Revoker: adminRevoker,

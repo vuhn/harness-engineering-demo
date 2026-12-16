@@ -170,3 +170,33 @@ func TestDeactivateUser(t *testing.T) {
 		return userLine(out.Username, out.PlatformAdmin), nil
 	})
 }
+
+func TestReactivateUser(t *testing.T) {
+	const key = model.PermissionPlatformUserReactivate
+	// no case takes the lock or sends a tuple
+	tests := map[string]changeCase{
+		"reactivated": {wantName: "ann true", setup: func(m *writeMocks) {
+			m.allow(key)
+			m.users.EXPECT().SetUserStatus(gomock.Any(), targetID, model.UserActive).
+				Return(person(model.UserActive, true), nil)
+			m.activities.EXPECT().Record(gomock.Any(), userActivity(model.ActionUserReactivate))
+		}},
+		"refused": {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) { m.refuse(key) }},
+		"unknown user": {wantErr: apperror.ErrNotFound, setup: func(m *writeMocks) {
+			m.allow(key)
+			m.users.EXPECT().SetUserStatus(gomock.Any(), targetID, model.UserActive).Return(nil, nil)
+		}},
+		"the store fails": {wantErr: apperror.ErrUnavailable, setup: func(m *writeMocks) {
+			m.allow(key)
+			m.users.EXPECT().SetUserStatus(gomock.Any(), targetID, model.UserActive).Return(nil, errors.New("down"))
+		}},
+	}
+	runChanges(t, tests, func(m *writeMocks) (string, error) {
+		out, err := admin.NewUserReactivatorService(m.authorizer, m.users, m.activities).
+			ReactivateUser(context.Background(), input.UserReactivator{Token: "token", UserID: targetID})
+		if err != nil {
+			return "", err
+		}
+		return userLine(out.Username, out.PlatformAdmin), nil
+	})
+}

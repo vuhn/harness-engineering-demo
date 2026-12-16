@@ -236,4 +236,18 @@ func TestIntegrationDeactivateUser(t *testing.T) {
 	if !allows(t, api, alice, id, invite) {
 		t.Errorf("want the tuples kept: the status is what denies")
 	}
+
+	reactivate := func(caller, userID string) codes.Code {
+		_, err := users.ReactivateUser(as(t, api.tokens[caller]), &adminv1.ReactivateUserRequest{UserId: userID})
+		return status.Code(err)
+	}
+	check("a member reactivates", reactivate("member", alice), codes.PermissionDenied)
+	check("a member reactivates an unknown user", reactivate("member", unknownID), codes.PermissionDenied)
+	check("a deactivated user reactivates themselves", reactivate("tenant", alice), codes.Unauthenticated)
+	check("reactivate unknown", reactivate("admin", unknownID), codes.NotFound)
+	check("reactivate", reactivate("admin", strings.ToUpper(alice)), codes.OK)
+	check("reactivate again", reactivate("admin", alice), codes.OK)
+	check("the same token", deactivate("tenant", bob), codes.PermissionDenied)
+	_, err = auth.SignIn(as(t, ""), &apiv1.SignInRequest{Username: "alice", Password: "demo-password"})
+	check("sign in again", status.Code(err), codes.OK)
 }

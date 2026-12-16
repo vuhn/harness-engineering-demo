@@ -19,6 +19,7 @@ const (
 	ActionUserEdit   Action = "user.edit"
 
 	ActionUserDeactivate Action = "user.deactivate"
+	ActionUserReactivate Action = "user.reactivate"
 
 	ActionPlatformAdminGrant  Action = "platform_admin.grant"
 	ActionPlatformAdminRevoke Action = "platform_admin.revoke"

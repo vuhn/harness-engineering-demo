@@ -16,10 +16,10 @@ type UserUseCases struct {
 	Creator     admin.UserCreator
 	Editor      admin.UserEditor
 	Deactivator admin.UserDeactivator
+	Reactivator admin.UserReactivator
 }
 
-// UserHandler serves adminv1.UserService. An RPC it does not implement answers
-// UNIMPLEMENTED.
+// UserHandler serves adminv1.UserService.
 type UserHandler struct {
 	adminv1.UnimplementedUserServiceServer
 	usecases  UserUseCases
@@ -94,4 +94,17 @@ func (h *UserHandler) DeactivateUser(ctx context.Context, req *adminv1.Deactivat
 		return nil, err
 	}
 	return mapper.ToDeactivateUserResponse(out), nil
+}
+
+// ReactivateUser implements adminv1.UserServiceServer.
+func (h *UserHandler) ReactivateUser(ctx context.Context, req *adminv1.ReactivateUserRequest) (*adminv1.ReactivateUserResponse, error) {
+	in := mapper.ToUserReactivatorInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.usecases.Reactivator.ReactivateUser(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToReactivateUserResponse(out), nil
 }
