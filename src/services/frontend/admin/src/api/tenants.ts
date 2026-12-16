@@ -48,3 +48,36 @@ export const reactivateTenant = (id: string) => request<{ tenant: Tenant }>('POS
 
 export const deleteTenant = (id: string, confirmName: string) =>
   request<object>('POST', `${tenantPath(id)}:delete`, { confirm_name: confirmName })
+
+export interface Member {
+  user_id: string
+  username: string
+  display_name: string
+  user_status: 'active' | 'deactivated'
+  role: 'tenant_admin' | 'member' | 'custom'
+}
+
+/** The roles that can be given to a member: a custom role cannot. */
+export type BuiltInRole = 'tenant_admin' | 'member'
+
+export interface MemberPage {
+  members: Member[]
+  /** '' on the last page. */
+  next_page_token: string
+}
+
+const memberPath = (tenantId: string, userId: string) => `${tenantPath(tenantId)}/members/${encodeURIComponent(userId)}`
+
+/** One page of members, ordered by username. */
+export function listMembers(tenantId: string, pageToken: string) {
+  const search = pageToken ? `?${new URLSearchParams({ page_token: pageToken })}` : ''
+  return request<MemberPage>('GET', `${tenantPath(tenantId)}/members${search}`)
+}
+
+export const addMember = (tenantId: string, userId: string, role: BuiltInRole) =>
+  request<{ member: Member }>('POST', `${tenantPath(tenantId)}/members`, { user_id: userId, role })
+
+export const changeMemberRole = (tenantId: string, userId: string, role: BuiltInRole) =>
+  request<{ member: Member }>('PATCH', memberPath(tenantId, userId), { role })
+
+export const removeMember = (tenantId: string, userId: string) => request<object>('DELETE', memberPath(tenantId, userId))

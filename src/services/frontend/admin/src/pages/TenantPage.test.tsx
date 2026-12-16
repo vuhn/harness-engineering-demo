@@ -138,3 +138,132 @@ test('a refused delete keeps the dialog with the message', async () => {
   expect(await screen.findByText('the name does not match the tenant')).toBeTruthy()
   expect(screen.getByRole('dialog')).toBeTruthy()
 })
+
+const member = (name: string, role = 'member') => ({
+  user_id: `id-${name}`,
+  username: name,
+  display_name: name,
+  user_status: 'active',
+  role,
+})
+
+const members = (list: object[], next = '') => () => json({ members: list, next_page_token: next })
+
+const row = (name: RegExp) => screen.findByRole('row', { name })
+
+const pick = async (combobox: string, option: string) => {
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: combobox }))
+  // the option in the list: a select that already shows it has the title too
+  fireEvent.click(
+    await waitFor(() => {
+      const found = document.querySelector(`.ant-select-item-option[title="${option}"]`)
+      if (!found) throw new Error(`no option ${option}`)
+      return found
+    }),
+  )
+}
+
+const userSearch = () => json({ users: [{ id: 'id-ben', username: 'ben', display_name: 'ben', status: 'active' }], next_page_token: '' })
+
+test('lists the members with their role, a custom one included, and walks the pages', async () => {
+  serve({
+    'GET /v1/platform/tenants/t1/members': members([member('ann', 'tenant_admin'), member('cat', 'custom')], 'n1'),
+    'GET /v1/platform/tenants/t1/members?page_token=n1': members([member('dan')]),
+  })
+  open()
+  expect((await row(/ann/)).textContent).toContain('Tenant admin')
+  expect((await row(/cat/)).textContent).toContain('Custom role')
+  fireEvent.click(button('Next page'))
+  expect(await row(/dan/)).toBeTruthy()
+})
+
+test('adds a member and reads the counts again', async () => {
+  let added = false
+  const fetchMock = serve({
+    'GET /v1/platform/tenants/t1': () => json({ tenant: tenant(added ? { member_count: 6 } : {}), assistant_enabled: false }),
+    'GET /v1/platform/tenants/t1/members': () => members(added ? [member('ben')] : [])(),
+    'GET /v1/platform/users': userSearch,
+    'POST /v1/platform/tenants/t1/members': () => {
+      added = true
+      return json({ member: member('ben') })
+    },
+  })
+  open()
+  await heading('Acme')
+  await pick('User', 'ben (ben)')
+  fireEvent.click(button('Add member'))
+  expect(await row(/ben/)).toBeTruthy()
+  expect(await screen.findByText('6')).toBeTruthy()
+  expect(sent(fetchMock, 'POST')).toEqual(['/v1/platform/tenants/t1/members {"user_id":"id-ben","role":"member"}'])
+})
+
+test('says that a user is already a member', async () => {
+  serve({
+    'GET /v1/platform/users': userSearch,
+    'POST /v1/platform/tenants/t1/members': () => json({ message: 'the user is already a member' }, 409),
+  })
+  open()
+  await heading('Acme')
+  await pick('User', 'ben (ben)')
+  fireEvent.click(button('Add member'))
+  expect(await screen.findByText('the user is already a member')).toBeTruthy()
+})
+
+test('changes a role, offering only the built-in ones', async () => {
+  const fetchMock = serve({
+    'GET /v1/platform/tenants/t1/members': members([member('cat', 'custom')]),
+    'PATCH /v1/platform/tenants/t1/members/id-cat': () => json({ member: member('cat', 'member') }),
+  })
+  open()
+  await row(/cat/)
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Role of cat' }))
+  await waitFor(() => expect(document.querySelectorAll('.ant-select-item-option')).toHaveLength(2))
+  await pick('Role of cat', 'Member')
+  await waitFor(() => expect(screen.getByRole('row', { name: /cat/ }).textContent).not.toContain('Custom role'))
+  expect(sent(fetchMock, 'PATCH')).toEqual(['/v1/platform/tenants/t1/members/id-cat {"role":"member"}'])
+})
+
+const lastAdmin = () => json({ message: 'a tenant needs at least one active tenant admin' }, 409)
+
+test('a refused role change shows why and keeps the role', async () => {
+  serve({
+    'GET /v1/platform/tenants/t1/members': members([member('ann', 'tenant_admin')]),
+    'PATCH /v1/platform/tenants/t1/members/id-ann': lastAdmin,
+  })
+  open()
+  await row(/ann/)
+  await pick('Role of ann', 'Member')
+  expect(await screen.findByText('a tenant needs at least one active tenant admin')).toBeTruthy()
+  expect(screen.getByRole('row', { name: /ann/ }).textContent).toContain('Tenant admin')
+})
+
+test('removes a member only after a confirmation', async () => {
+  let removed = false
+  const fetchMock = serve({
+    'GET /v1/platform/tenants/t1/members': () => members(removed ? [] : [member('cat')])(),
+    'DELETE /v1/platform/tenants/t1/members/id-cat': () => {
+      removed = true
+      return json({})
+    },
+  })
+  open()
+  await row(/cat/)
+  fireEvent.click(button('Remove cat'))
+  expect(sent(fetchMock, 'DELETE')).toEqual([])
+  fireEvent.click(button('Remove'))
+  expect(await screen.findByText('No members.')).toBeTruthy()
+  expect(sent(fetchMock, 'DELETE')).toHaveLength(1)
+})
+
+test('a refused removal shows why and keeps the member', async () => {
+  serve({
+    'GET /v1/platform/tenants/t1/members': members([member('ann', 'tenant_admin')]),
+    'DELETE /v1/platform/tenants/t1/members/id-ann': lastAdmin,
+  })
+  open()
+  await row(/ann/)
+  fireEvent.click(button('Remove ann'))
+  fireEvent.click(button('Remove'))
+  expect(await screen.findByText('a tenant needs at least one active tenant admin')).toBeTruthy()
+  expect(screen.getByRole('row', { name: /ann/ })).toBeTruthy()
+})

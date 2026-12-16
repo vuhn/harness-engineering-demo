@@ -6,6 +6,7 @@ import { getTenant, type Tenant } from '../api/tenants'
 import { AssistantSwitch } from '../components/AssistantSwitch'
 import { LoadError } from '../components/LoadError'
 import { RenameTenantForm } from '../components/RenameTenantForm'
+import { TenantMembers } from '../components/TenantMembers'
 import { TenantStatusActions } from '../components/TenantStatusActions'
 import { tenantStatus } from '../components/tenantTags'
 import { useLoad } from '../components/useLoad'
@@ -58,6 +59,11 @@ export function TenantPage() {
                 ),
               },
             ]}
+          />
+          <TenantMembers
+            tenantId={data.tenant.id}
+            // the counts, read again without taking the page away
+            onChanged={() => getTenant(data.tenant.id).then(replace, () => {})}
           />
           <Typography.Title level={2}>Edit</Typography.Title>
           <RenameTenantForm tenant={data.tenant} onSaved={(tenant: Tenant) => replace({ ...data, tenant })} />
