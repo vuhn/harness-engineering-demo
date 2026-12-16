@@ -1,0 +1,11 @@
+request:
+  query: a
+  platformAdmin: true
+response:
+  users:
+    - id: 00000001-0000-4000-8000-000000000001
+      username: admin
+      displayName: Admin
+      status: active
+      platformAdmin: true
+      createdAt: 2026-01-01T00:00:00Z

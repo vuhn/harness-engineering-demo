@@ -1,9 +1,9 @@
 package integration
 
 import (
-	"slices"
 	"testing"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -11,60 +11,121 @@ import (
 )
 
 func TestIntegrationListTenants(t *testing.T) {
+	type listTenantsCase struct {
+		caller   string // "admin", "tenant" or "member"
+		file     string // case file with the request and the response
+		wantCode codes.Code
+		wantMsg  string // the message of the error, empty when the call succeeds
+	}
+	tests := map[string]listTenantsCase{
+		"every tenant":             {caller: "admin", file: "list_tenants_all", wantCode: codes.OK},
+		"the first page":           {caller: "admin", file: "list_tenants_page1", wantCode: codes.OK},
+		"the last page":            {caller: "admin", file: "list_tenants_page2", wantCode: codes.OK},
+		"a tenant admin is denied": {caller: "tenant", file: "list_tenants_denied", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"a member is denied":       {caller: "member", file: "list_tenants_denied", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+	}
 	api := startAdminAPI(t)
 	tenants := adminv1.NewTenantServiceClient(api.conn)
 
-	res, err := tenants.ListTenants(as(t, api.admin), &adminv1.ListTenantsRequest{PageSize: 2})
-	if err != nil {
-		t.Fatal(err)
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var req adminv1.ListTenantsRequest
+			var want adminv1.ListTenantsResponse
+			readCase(t, tc.file, &req, &want)
+
+			got, err := tenants.ListTenants(as(t, api.tokens[tc.caller]), &req)
+
+			if got := status.Convert(err); got.Code() != tc.wantCode || got.Message() != tc.wantMsg {
+				t.Errorf("error = %v %q, want %v %q", got.Code(), got.Message(), tc.wantCode, tc.wantMsg)
+			}
+			if diff := diffProto(&want, got); diff != "" {
+				t.Errorf("response (-want +got):\n%s", diff)
+			}
+		})
 	}
-	next, err := tenants.ListTenants(as(t, api.admin), &adminv1.ListTenantsRequest{PageSize: 2, PageToken: res.GetNextPageToken()})
-	if err != nil {
-		t.Fatal(err)
+}
+
+// A call that fails answers with its code and no data.
+func TestIntegrationListTenantsFailures(t *testing.T) {
+	type listTenantsCase struct {
+		caller string // "admin", "tenant" or "member"
+		// connect returns the connection the call goes through
+		connect  func(t *testing.T, api adminAPI) *grpc.ClientConn
+		wantCode codes.Code
+		wantMsg  string // the message of the error, empty when the call succeeds
 	}
-	got := append(summaries(res.GetTenants()), summaries(next.GetTenants())...)
-	if want := []string{"Acme 1/5", "Globex 1/5", "Initech 1/4"}; !slices.Equal(got, want) || next.GetNextPageToken() != "" {
-		t.Errorf("tenants = %q, last token %q, want %q", got, next.GetNextPageToken(), want)
+	tests := map[string]listTenantsCase{
+		"OpenFGA is unreachable": {
+			caller: "admin",
+			connect: func(t *testing.T, api adminAPI) *grpc.ClientConn {
+				down := api.fga
+				down.APIURL = "http://127.0.0.1:1"
+				return startAPI(t, api.url, down)
+			},
+			wantCode: codes.Unavailable,
+			wantMsg:  "unavailable",
+		},
+		"the admin is deactivated after signing in": {
+			caller: "admin",
+			connect: func(t *testing.T, api adminAPI) *grpc.ClientConn {
+				if _, err := api.db.Exec("UPDATE users SET status = 'deactivated' WHERE username = 'admin'"); err != nil {
+					t.Fatal(err)
+				}
+				return api.conn
+			},
+			wantCode: codes.Unauthenticated,
+			wantMsg:  "unauthenticated",
+		},
 	}
 
-	for _, token := range []string{api.tenant, api.member} {
-		if _, err := tenants.ListTenants(as(t, token), &adminv1.ListTenantsRequest{}); status.Code(err) != codes.PermissionDenied {
-			t.Errorf("a tenant user got %v, want PermissionDenied", err)
-		}
-	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			api := startAdminAPI(t)
+			conn := tc.connect(t, api)
 
-	down := api.fga
-	down.APIURL = "http://127.0.0.1:1"
-	_, err = adminv1.NewTenantServiceClient(startAPI(t, api.url, down)).ListTenants(as(t, api.admin), &adminv1.ListTenantsRequest{})
-	if status.Code(err) != codes.Unavailable {
-		t.Errorf("with OpenFGA unreachable got %v, want Unavailable", err)
-	}
+			got, err := adminv1.NewTenantServiceClient(conn).ListTenants(as(t, api.tokens[tc.caller]), &adminv1.ListTenantsRequest{})
 
-	// a deactivated admin's token is refused on the next request
-	if _, err := api.db.Exec("UPDATE users SET status = 'deactivated' WHERE username = 'admin'"); err != nil {
-		t.Fatal(err)
-	}
-	_, err = tenants.ListTenants(as(t, api.admin), &adminv1.ListTenantsRequest{})
-	if status.Code(err) != codes.Unauthenticated {
-		t.Errorf("a deactivated admin got %v, want Unauthenticated", err)
+			if e := status.Convert(err); e.Code() != tc.wantCode || e.Message() != tc.wantMsg {
+				t.Errorf("error = %v %q, want %v %q", e.Code(), e.Message(), tc.wantCode, tc.wantMsg)
+			}
+			if diff := diffProto(&adminv1.ListTenantsResponse{}, got); diff != "" {
+				t.Errorf("a failed call returned data (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 
 func TestIntegrationGetTenant(t *testing.T) {
+	type getTenantCase struct {
+		caller   string // "admin", "tenant" or "member"
+		file     string // case file with the request and the response
+		wantCode codes.Code
+		wantMsg  string // the message of the error, empty when the call succeeds
+	}
+	tests := map[string]getTenantCase{
+		"a platform admin":                     {caller: "admin", file: "get_tenant", wantCode: codes.OK},
+		"a tenant admin is denied":             {caller: "tenant", file: "get_tenant_denied", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"a member is denied":                   {caller: "member", file: "get_tenant_denied", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"a tenant admin is denied on unknown":  {caller: "tenant", file: "get_tenant_unknown", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"a member is denied on an unknown one": {caller: "member", file: "get_tenant_unknown", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+	}
 	api := startAdminAPI(t)
 	tenants := adminv1.NewTenantServiceClient(api.conn)
-	const acme = "00000002-0000-4000-8000-000000000001"
 
-	res, err := tenants.GetTenant(as(t, api.admin), &adminv1.GetTenantRequest{TenantId: acme})
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var req adminv1.GetTenantRequest
+			var want adminv1.GetTenantResponse
+			readCase(t, tc.file, &req, &want)
 
-	if err != nil || res.GetTenant().GetName() != "Acme" || res.GetTenant().GetMemberCount() != 5 || !res.GetAssistantEnabled() {
-		t.Errorf("GetTenant = %v, %v", res, err)
-	}
-	for _, token := range []string{api.tenant, api.member} {
-		for _, id := range []string{acme, "00000002-0000-4000-8000-0000000000ff"} {
-			if _, err := tenants.GetTenant(as(t, token), &adminv1.GetTenantRequest{TenantId: id}); status.Code(err) != codes.PermissionDenied {
-				t.Errorf("a tenant user got %v for %s, want PermissionDenied", err, id)
+			got, err := tenants.GetTenant(as(t, api.tokens[tc.caller]), &req)
+
+			if got := status.Convert(err); got.Code() != tc.wantCode || got.Message() != tc.wantMsg {
+				t.Errorf("error = %v %q, want %v %q", got.Code(), got.Message(), tc.wantCode, tc.wantMsg)
 			}
-		}
+			if diff := diffProto(&want, got); diff != "" {
+				t.Errorf("response (-want +got):\n%s", diff)
+			}
+		})
 	}
 }

@@ -1,0 +1,17 @@
+request:
+  pageSize: 2
+response:
+  tenants:
+    - id: 00000002-0000-4000-8000-000000000001
+      name: Acme
+      status: active
+      tenantAdminCount: 1
+      memberCount: 4
+      createdAt: 2026-02-01T00:00:00Z
+    - id: 00000002-0000-4000-8000-000000000002
+      name: Globex
+      status: active
+      tenantAdminCount: 1
+      memberCount: 2
+      createdAt: 2026-02-02T00:00:00Z
+  nextPageToken: WyJHbG9iZXgiLCIwMDAwMDAwMi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiXQ

@@ -2,8 +2,6 @@ package integration
 
 import (
 	"context"
-	"database/sql"
-	"strings"
 	"testing"
 	"time"
 
@@ -11,27 +9,30 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/testing/protocmp"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga"
-	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/postgres/postgrestest"
 	apiv1 "github.com/vuhn/harness-engineering-demo/proto/go/core/v1"
 )
 
 // signIn sends one attempt as the gateway would for the client address.
-func signIn(t *testing.T, client apiv1.AuthServiceClient, address, username, password string) (*apiv1.SignInResponse, codes.Code) {
+func signIn(t *testing.T, client apiv1.AuthServiceClient, address, username, password string) (*apiv1.SignInResponse, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	ctx = metadata.AppendToOutgoingContext(ctx, "x-forwarded-for", address)
-	resp, err := client.SignIn(ctx, &apiv1.SignInRequest{Username: username, Password: password})
-	return resp, status.Code(err)
+	return client.SignIn(ctx, &apiv1.SignInRequest{Username: username, Password: password})
 }
 
+// signInStep is one attempt. Steps run in order, because the limit on failed
+// attempts depends on the ones before.
 type signInStep struct {
 	address  string
 	username string
 	password string
 	wantCode codes.Code
+	wantMsg  string // the message of the error, empty when the attempt succeeds
+	wantUser string // the user the token is for, empty when the attempt fails
 }
 
 // checkToken verifies the token as T4 will have to: signed by the configured
@@ -49,14 +50,24 @@ func checkToken(t *testing.T, token, userID string) {
 	}
 }
 
-// runSteps sends the steps in order and checks that only a success answers a token.
+// runSteps sends the steps in order. A success answers a token for the wanted
+// user that lives 3600 seconds; a failure answers its error and no data.
 func runSteps(t *testing.T, client apiv1.AuthServiceClient, steps []signInStep) {
 	t.Helper()
 	for i, s := range steps {
-		resp, code := signIn(t, client, s.address, s.username, s.password)
-		hasToken := strings.Count(resp.GetAccessToken(), ".") == 2 && resp.GetExpiresIn() == 3600
-		if code != s.wantCode || hasToken != (s.wantCode == codes.OK) {
-			t.Fatalf("step %d (%s): code %v, token %v; want %v", i, s.username, code, hasToken, s.wantCode)
+		resp, err := signIn(t, client, s.address, s.username, s.password)
+		if e := status.Convert(err); e.Code() != s.wantCode || e.Message() != s.wantMsg {
+			t.Fatalf("step %d (%s): error = %v %q, want %v %q", i, s.username, e.Code(), e.Message(), s.wantCode, s.wantMsg)
+		}
+		if s.wantUser == "" {
+			if diff := diffProto(&apiv1.SignInResponse{}, resp); diff != "" {
+				t.Fatalf("step %d (%s): a failed attempt returned data (-want +got):\n%s", i, s.username, diff)
+			}
+			continue
+		}
+		checkToken(t, resp.GetAccessToken(), s.wantUser)
+		if diff := diffProto(&apiv1.SignInResponse{ExpiresIn: 3600}, resp, protocmp.IgnoreFields(&apiv1.SignInResponse{}, "access_token")); diff != "" {
+			t.Fatalf("step %d (%s): response (-want +got):\n%s", i, s.username, diff)
 		}
 	}
 }
@@ -69,35 +80,22 @@ func repeat(n int, s signInStep) []signInStep {
 	return steps
 }
 
-// The api command against a seeded Postgres.
+// The api command against the base fixtures.
 func TestIntegrationSignIn(t *testing.T) {
-	url := postgrestest.NewDatabase(t, "../../migrations")
-	postgrestest.Seed(t, url, "../../seeds")
-	db, err := sql.Open("pgx", url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	if _, err := db.Exec("UPDATE users SET status = 'deactivated' WHERE username = 'david'"); err != nil {
-		t.Fatal(err)
-	}
+	url := newDatabase(t) // david is deactivated in the base fixtures
 	// sign-in asks OpenFGA nothing, so nothing listens here
 	client := apiv1.NewAuthServiceClient(startAPI(t, url, openfga.Config{APIURL: "http://127.0.0.1:1", APIToken: "k",
 		StoreID: "01ARZ3NDEKTSV4RRFFQ69G5FAV", ModelID: "01ARZ3NDEKTSV4RRFFQ69G5FAW"}))
-	var adminID string
-	if err := db.QueryRow("SELECT id FROM users WHERE username = 'admin'").Scan(&adminID); err != nil {
-		t.Fatal(err)
-	}
-	resp, _ := signIn(t, client, "10.0.0.3", "admin", "demo-password")
-	checkToken(t, resp.GetAccessToken(), adminID)
-
+	const invalid = "invalid username or password"
 	steps := []signInStep{
-		{address: "10.0.0.1", username: "Admin", password: "demo-password", wantCode: codes.OK},
-		{address: "10.0.0.1", username: "david", password: "demo-password", wantCode: codes.Unauthenticated},
-		{address: "10.0.0.1", username: "nobody", password: "demo-password", wantCode: codes.Unauthenticated},
-		{address: "10.0.0.1", username: "admin\x00", password: "demo-password", wantCode: codes.Unauthenticated},
+		{address: "10.0.0.3", username: "admin", password: "demo-password", wantUser: admin},
+		{address: "10.0.0.1", username: "Admin", password: "demo-password", wantUser: admin},
+		{address: "10.0.0.1", username: "alice", password: "demo-password", wantUser: alice},
+		{address: "10.0.0.1", username: "david", password: "demo-password", wantCode: codes.Unauthenticated, wantMsg: invalid},
+		{address: "10.0.0.1", username: "nobody", password: "demo-password", wantCode: codes.Unauthenticated, wantMsg: invalid},
+		{address: "10.0.0.1", username: "admin\x00", password: "demo-password", wantCode: codes.Unauthenticated, wantMsg: invalid},
 	}
-	steps = append(steps, repeat(5, signInStep{address: "10.0.0.1", username: "admin", password: "wrong", wantCode: codes.Unauthenticated})...)
-	steps = append(steps, signInStep{address: "10.0.0.1", username: "admin", password: "demo-password", wantCode: codes.ResourceExhausted})
+	steps = append(steps, repeat(5, signInStep{address: "10.0.0.1", username: "admin", password: "wrong", wantCode: codes.Unauthenticated, wantMsg: invalid})...)
+	steps = append(steps, signInStep{address: "10.0.0.1", username: "admin", password: "demo-password", wantCode: codes.ResourceExhausted, wantMsg: "too many attempts"})
 	runSteps(t, client, steps)
 }

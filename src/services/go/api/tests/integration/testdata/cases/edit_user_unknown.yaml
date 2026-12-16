@@ -1,0 +1,4 @@
+# a user that does not exist
+request:
+  userId: 00000001-0000-4000-8000-0000000000ff
+  displayName: Mallory

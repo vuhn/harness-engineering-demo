@@ -1,0 +1,10 @@
+# id and createdAt are made by the server and are not compared
+request:
+  username: nora
+  displayName: Nora
+  password: a long password
+response:
+  user:
+    username: nora
+    displayName: Nora
+    status: active

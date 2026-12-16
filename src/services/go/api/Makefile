@@ -60,7 +60,7 @@ mock-check:
 
 ## test: unit tests
 test:
-	go vet ./... && go test -count=1 ./...
+	go vet ./... && go test -v -count=1 ./...
 
 ## db-up: start the local Postgres on 127.0.0.1:5433
 db-up:
@@ -109,10 +109,10 @@ run: db-up fga-up
 	@test -f .env.local || { echo "no .env.local: run make fga-setup first"; exit 1; }
 	@set -a; . ./.env.local; set +a; go run ./cmd/api
 
-## integration-test: the built commands (tests/integration) against the local Postgres and OpenFGA
-integration-test: db-up fga-up
-	@$(LIVE_ENV) go test -count=1 ./tests/integration/
+## integration-test: the built commands (tests/integration) in Testcontainers containers of their own: Postgres and OpenFGA (Docker only)
+integration-test:
+	@TEST_INTEGRATION=1 go test -v -count=1 ./tests/integration/
 
 ## live-test: every test, against the local Postgres and OpenFGA, in throwaway databases and stores
 live-test: db-up fga-up
-	@$(LIVE_ENV) go test -count=1 -p 1 ./...
+	@$(LIVE_ENV) go test -v -count=1 -p 1 ./...

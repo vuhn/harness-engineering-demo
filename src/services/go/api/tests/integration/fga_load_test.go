@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/openfga/go-sdk/client"
 	"go.uber.org/mock/gomock"
@@ -19,13 +20,13 @@ import (
 	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga"
 	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga/openfgatest"
 	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/postgres"
-	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/postgres/postgrestest"
 	"github.com/vuhn/harness-engineering-demo/api/internal/service"
 	"github.com/vuhn/harness-engineering-demo/api/internal/service/helper"
 	"github.com/vuhn/harness-engineering-demo/api/internal/usecase/input"
+	"github.com/vuhn/harness-engineering-demo/api/internal/usecase/output"
 )
 
-// seeded users and tenants
+// users and tenants of the base fixtures
 const (
 	admin   = "00000001-0000-4000-8000-000000000001"
 	alice   = "00000001-0000-4000-8000-000000000002"
@@ -37,7 +38,7 @@ const (
 
 const carol = "00000001-0000-4000-8000-000000000004"
 
-// records a page of the loader holds in these tests: fewer than the seeds have
+// records a page of the loader holds in these tests: fewer than the fixtures have
 const pageSize = 2
 
 type system struct {
@@ -47,7 +48,7 @@ type system struct {
 	client *client.OpenFgaClient
 }
 
-// newSystem is a seeded throwaway database and an empty throwaway store.
+// newSystem is a throwaway database with the base fixtures and an empty throwaway store.
 func newSystem(t *testing.T) system {
 	t.Helper()
 	dsl, err := os.ReadFile(moduleDir + "/openfga/model.fga")
@@ -55,8 +56,7 @@ func newSystem(t *testing.T) system {
 		t.Fatal(err)
 	}
 	fga := openfgatest.NewStore(t, string(dsl))
-	url := postgrestest.NewDatabase(t, moduleDir+"/migrations")
-	postgrestest.Seed(t, url, moduleDir+"/seeds")
+	url := newDatabase(t)
 	db, err := postgres.Open(context.Background(), url)
 	if err != nil {
 		t.Fatal(err)
@@ -109,15 +109,20 @@ func TestIntegrationLoadInPages(t *testing.T) {
 	loader := service.NewAccessLoaderService(postgres.NewUnitOfWork(s.db), openfga.NewAccessWriter(s.client), pageSize)
 	got, err := loader.LoadAccess(context.Background(), input.AccessLoader{})
 
-	if err != nil || got.PlatformAdmins != 3 {
-		t.Fatalf("LoadAccess = %+v, %v, want 3 platform admins", got, err)
+	// 3 platform admins, 3 tenants with 2 tuples each (active and assistant), 8 memberships: 17 tuples
+	want := &output.AccessLoader{PlatformAdmins: 3, Tenants: 3, Memberships: 8, Tuples: 17}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("LoadAccess (-want +got):\n%s", diff)
 	}
 	if !s.allowed(t, carol, "platform.tenant.create", "platform:main") {
 		t.Error("an admin on the second page may not act")
 	}
 }
 
-// The whole command: what each seed user may do after a load, and after another.
+// The whole command: what each fixture user may do after a load, and after another.
 func TestIntegrationLoad(t *testing.T) {
 	s := newSystem(t)
 	s.exec(t, "UPDATE tenants SET status = 'suspended' WHERE name = 'Globex'")
@@ -128,8 +133,8 @@ func TestIntegrationLoad(t *testing.T) {
 	s.exec(t, "INSERT INTO platform_admins (user_id) SELECT id FROM users WHERE username IN ('bob', 'carol')")
 	s.exec(t, "UPDATE users SET status = 'deactivated' WHERE username IN ('admin', 'carol')")
 
-	// 3 admins; 1 active tenant, 2 switches on; 14 memberships
-	const want = "loaded 20 tuples: 3 platform admins, 3 tenants, 14 memberships\n"
+	// 3 admins; 1 active tenant, 2 switches on; 8 memberships
+	const want = "loaded 14 tuples: 3 platform admins, 3 tenants, 8 memberships\n"
 	for range 2 {
 		if got := s.mustLoad(t); got != want {
 			t.Errorf("run = %q, want %q", got, want)

@@ -1,0 +1,15 @@
+# Globex is deleted in the fixtures this case runs on, so it is not listed
+request:
+  userId: 00000001-0000-4000-8000-000000000002
+response:
+  user:
+    id: 00000001-0000-4000-8000-000000000002
+    username: alice
+    displayName: Alice
+    status: active
+    createdAt: 2026-01-02T00:00:00Z
+  memberships:
+    - tenantId: 00000002-0000-4000-8000-000000000001
+      tenantName: Acme
+      tenantStatus: active
+      role: tenant_admin

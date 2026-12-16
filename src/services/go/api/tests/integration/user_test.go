@@ -1,146 +1,219 @@
 package integration
 
 import (
-	"maps"
-	"slices"
 	"testing"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/testing/protocmp"
 
 	adminv1 "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1"
-	apiv1 "github.com/vuhn/harness-engineering-demo/proto/go/core/v1"
 )
 
 func TestIntegrationListUsers(t *testing.T) {
+	type listUsersCase struct {
+		caller   string // "admin", "tenant" or "member"
+		file     string // case file with the request and the response
+		wantCode codes.Code
+		wantMsg  string // the message of the error, empty when the call succeeds
+	}
+	tests := map[string]listUsersCase{
+		"every user":      {caller: "admin", file: "list_users_all", wantCode: codes.OK},
+		"the first page":  {caller: "admin", file: "list_users_page1", wantCode: codes.OK},
+		"the second page": {caller: "admin", file: "list_users_page2", wantCode: codes.OK},
+		"the last page":   {caller: "admin", file: "list_users_page3", wantCode: codes.OK},
+		"a platform admin filters platform admins": {caller: "admin", file: "list_users_platform_admins", wantCode: codes.OK},
+		"a tenant admin is denied":                 {caller: "tenant", file: "list_users_denied", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"a member is denied":                       {caller: "member", file: "list_users_denied", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+	}
 	api := startAdminAPI(t)
 	users := adminv1.NewUserServiceClient(api.conn)
 
-	res, err := users.ListUsers(as(t, api.admin), &adminv1.ListUsersRequest{PageSize: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	next, err := users.ListUsers(as(t, api.admin), &adminv1.ListUsersRequest{PageSize: 2, PageToken: res.GetNextPageToken()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := append(usernames(res.GetUsers()), usernames(next.GetUsers())...)
-	if want := []string{"admin", "alice", "bob", "carol"}; !slices.Equal(got, want) || !res.GetUsers()[0].GetPlatformAdmin() {
-		t.Errorf("users = %q, want %q with admin a platform admin", got, want)
-	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var req adminv1.ListUsersRequest
+			var want adminv1.ListUsersResponse
+			readCase(t, tc.file, &req, &want)
 
-	admins := true
-	res, err = users.ListUsers(as(t, api.admin), &adminv1.ListUsersRequest{Query: "a", PlatformAdmin: &admins})
-	if err != nil || !slices.Equal(usernames(res.GetUsers()), []string{"admin"}) {
-		t.Errorf("admins = %q, %v", usernames(res.GetUsers()), err)
-	}
+			got, err := users.ListUsers(as(t, api.tokens[tc.caller]), &req)
 
-	for _, token := range []string{api.tenant, api.member} {
-		if _, err := users.ListUsers(as(t, token), &adminv1.ListUsersRequest{}); status.Code(err) != codes.PermissionDenied {
-			t.Errorf("a tenant user got %v, want PermissionDenied", err)
-		}
+			if got := status.Convert(err); got.Code() != tc.wantCode || got.Message() != tc.wantMsg {
+				t.Errorf("error = %v %q, want %v %q", got.Code(), got.Message(), tc.wantCode, tc.wantMsg)
+			}
+			if diff := diffProto(&want, got); diff != "" {
+				t.Errorf("response (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 
 func TestIntegrationGetUser(t *testing.T) {
-	api := startAdminAPI(t)
+	type getUserCase struct {
+		caller   string // "admin", "tenant" or "member"
+		file     string // case file with the request and the response
+		wantCode codes.Code
+		wantMsg  string // the message of the error, empty when the call succeeds
+	}
+	tests := map[string]getUserCase{
+		"a platform admin":                    {caller: "admin", file: "get_user", wantCode: codes.OK},
+		"a tenant admin is denied":            {caller: "tenant", file: "get_user_denied", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"a member is denied":                  {caller: "member", file: "get_user_denied", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"a tenant admin is denied on unknown": {caller: "tenant", file: "get_user_unknown", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"a member is denied on unknown":       {caller: "member", file: "get_user_unknown", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+	}
+	api := startAdminAPI(t, "deleted-globex")
 	users := adminv1.NewUserServiceClient(api.conn)
-	const alice = "00000001-0000-4000-8000-000000000002"
-	if _, err := api.db.Exec("UPDATE tenants SET status = 'deleted', deleted_at = now() WHERE name = 'Globex'"); err != nil {
-		t.Fatal(err)
-	}
 
-	res, err := users.GetUser(as(t, api.admin), &adminv1.GetUserRequest{UserId: alice})
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var req adminv1.GetUserRequest
+			var want adminv1.GetUserResponse
+			readCase(t, tc.file, &req, &want)
 
-	if err != nil || res.GetUser().GetUsername() != "alice" || len(res.GetMemberships()) != 1 ||
-		res.GetMemberships()[0].GetTenantName() != "Acme" {
-		t.Errorf("GetUser = %v, %v, want alice in Acme only", res, err)
-	}
-	for _, token := range []string{api.tenant, api.member} {
-		for _, id := range []string{alice, "00000001-0000-4000-8000-0000000000ff"} {
-			if _, err := users.GetUser(as(t, token), &adminv1.GetUserRequest{UserId: id}); status.Code(err) != codes.PermissionDenied {
-				t.Errorf("a tenant user got %v for %s, want PermissionDenied", err, id)
+			got, err := users.GetUser(as(t, api.tokens[tc.caller]), &req)
+
+			if got := status.Convert(err); got.Code() != tc.wantCode || got.Message() != tc.wantMsg {
+				t.Errorf("error = %v %q, want %v %q", got.Code(), got.Message(), tc.wantCode, tc.wantMsg)
 			}
-		}
+			if diff := diffProto(&want, got); diff != "" {
+				t.Errorf("response (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 
 // One of the callers creates the user; every other is told the name is taken.
 func TestIntegrationCreateUserConcurrent(t *testing.T) {
+	type concurrentCase struct {
+		file      string // case file: the request and the response of the caller that wins
+		usernames []string
+		wantMsg   string // what every other caller is told
+	}
+	tests := map[string]concurrentCase{
+		"the same name in different cases": {
+			file:      "create_user_concurrent",
+			usernames: []string{"nora", "Nora", "NORA", "noRa", "norA", "nORA"},
+			wantMsg:   "username is already taken",
+		},
+	}
 	api := startAdminAPI(t)
 	users := adminv1.NewUserServiceClient(api.conn)
-	names := []string{"nora", "Nora", "NORA", "noRa", "norA", "nORA"}
-	ctx := as(t, api.admin)
 
-	answers := make(chan codes.Code, len(names))
-	start := make(chan struct{})
-	for _, name := range names {
-		go func() {
-			<-start
-			_, err := users.CreateUser(ctx, &adminv1.CreateUserRequest{Username: name, DisplayName: "Nora", Password: "a long password"})
-			answers <- status.Code(err)
-		}()
+	type answer struct {
+		username string
+		response *adminv1.CreateUserResponse
+		err      error
 	}
-	close(start)
-	got := map[codes.Code]int{}
-	for range names {
-		got[<-answers]++
-	}
-
-	if want := map[codes.Code]int{codes.OK: 1, codes.AlreadyExists: len(names) - 1}; !maps.Equal(got, want) {
-		t.Errorf("answers = %v, want %v", got, want)
-	}
-	var rows int
-	if err := api.db.QueryRow("SELECT count(*) FROM users WHERE lower(username) = 'nora'").Scan(&rows); err != nil || rows != 1 {
-		t.Errorf("rows = %d, %v, want 1", rows, err)
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var req adminv1.CreateUserRequest
+			var want adminv1.CreateUserResponse
+			readCase(t, tc.file, &req, &want)
+			ctx := as(t, api.tokens["admin"])
+			answers := make(chan answer, len(tc.usernames))
+			start := make(chan struct{})
+			for _, username := range tc.usernames {
+				go func() {
+					<-start
+					r := proto.Clone(&req).(*adminv1.CreateUserRequest)
+					r.Username = username
+					got, err := users.CreateUser(ctx, r)
+					answers <- answer{username: username, response: got, err: err}
+				}()
+			}
+			close(start)
+			var created, refused int
+			for range tc.usernames {
+				a := <-answers
+				if a.err != nil {
+					// a refused caller is told the name is taken and gets no data
+					if e := status.Convert(a.err); e.Code() != codes.AlreadyExists || e.Message() != tc.wantMsg {
+						t.Errorf("%s: error = %v %q, want %v %q", a.username, e.Code(), e.Message(), codes.AlreadyExists, tc.wantMsg)
+					}
+					refused++
+					continue
+				}
+				// the winner gets the user it asked for; the server makes the id and the creation time
+				wantUser := proto.Clone(&want).(*adminv1.CreateUserResponse)
+				wantUser.User.Username = a.username
+				if diff := diffProto(wantUser, a.response, protocmp.IgnoreFields(&adminv1.User{}, "id", "created_at")); diff != "" {
+					t.Errorf("%s: response (-want +got):\n%s", a.username, diff)
+				}
+				created++
+			}
+			if created != 1 || refused != len(tc.usernames)-1 {
+				t.Errorf("created %d, refused %d, want 1 and %d", created, refused, len(tc.usernames)-1)
+			}
+		})
 	}
 }
 
 func TestIntegrationCreateUser(t *testing.T) {
+	type createUserCase struct {
+		caller   string // "admin", "tenant" or "member"
+		file     string // case file with the request and the response
+		wantCode codes.Code
+		wantMsg  string // the message of the error, empty when the call succeeds
+	}
+	tests := map[string]createUserCase{
+		"a platform admin":         {caller: "admin", file: "create_user", wantCode: codes.OK},
+		"a tenant admin is denied": {caller: "tenant", file: "create_user_denied", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"a member is denied":       {caller: "member", file: "create_user_denied", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+	}
 	api := startAdminAPI(t)
 	users := adminv1.NewUserServiceClient(api.conn)
-	auth := apiv1.NewAuthServiceClient(api.conn)
-	req := &adminv1.CreateUserRequest{Username: "nora", DisplayName: "Nora", Password: "a long password"}
-	for _, token := range []string{api.tenant, api.member} {
-		if _, err := users.CreateUser(as(t, token), req); status.Code(err) != codes.PermissionDenied {
-			t.Errorf("a tenant user got %v, want PermissionDenied", err)
-		}
-	}
 
-	res, err := users.CreateUser(as(t, api.admin), req)
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var req adminv1.CreateUserRequest
+			var want adminv1.CreateUserResponse
+			readCase(t, tc.file, &req, &want)
 
-	if err != nil || res.GetUser().GetStatus() != "active" || res.GetUser().GetPlatformAdmin() {
-		t.Fatalf("CreateUser = %v, %v", res, err)
-	}
-	found, err := users.ListUsers(as(t, api.admin), &adminv1.ListUsersRequest{Query: "NOR"})
-	if err != nil || !slices.Equal(usernames(found.GetUsers()), []string{"nora"}) {
-		t.Errorf("search = %q, %v", usernames(found.GetUsers()), err)
-	}
-	if _, err := auth.SignIn(as(t, ""), &apiv1.SignInRequest{Username: "nora", Password: req.Password}); err != nil {
-		t.Errorf("the new user cannot sign in: %v", err)
+			got, err := users.CreateUser(as(t, api.tokens[tc.caller]), &req)
+
+			if got := status.Convert(err); got.Code() != tc.wantCode || got.Message() != tc.wantMsg {
+				t.Errorf("error = %v %q, want %v %q", got.Code(), got.Message(), tc.wantCode, tc.wantMsg)
+			}
+			// the server makes the id and the creation time
+			if diff := diffProto(&want, got, protocmp.IgnoreFields(&adminv1.User{}, "id", "created_at")); diff != "" {
+				t.Errorf("response (-want +got):\n%s", diff)
+			}
+		})
 	}
 }
 
 func TestIntegrationEditUser(t *testing.T) {
+	type editUserCase struct {
+		caller   string // "admin", "tenant" or "member"
+		file     string // case file with the request and the response
+		wantCode codes.Code
+		wantMsg  string // the message of the error, empty when the call succeeds
+	}
+	tests := map[string]editUserCase{
+		"a platform admin":                    {caller: "admin", file: "edit_user", wantCode: codes.OK},
+		"a tenant admin is denied":            {caller: "tenant", file: "edit_user_denied", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"a member is denied":                  {caller: "member", file: "edit_user_denied", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"a tenant admin is denied on unknown": {caller: "tenant", file: "edit_user_unknown", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+		"a member is denied on unknown":       {caller: "member", file: "edit_user_unknown", wantCode: codes.PermissionDenied, wantMsg: "permission denied"},
+	}
 	api := startAdminAPI(t)
 	users := adminv1.NewUserServiceClient(api.conn)
-	const alice = "00000001-0000-4000-8000-000000000002"
-	for _, token := range []string{api.tenant, api.member} {
-		for _, id := range []string{alice, "00000001-0000-4000-8000-0000000000ff"} {
-			_, err := users.EditUser(as(t, token), &adminv1.EditUserRequest{UserId: id, DisplayName: "Mallory"})
-			if status.Code(err) != codes.PermissionDenied {
-				t.Errorf("a tenant user got %v for %s, want PermissionDenied", err, id)
+
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var req adminv1.EditUserRequest
+			var want adminv1.EditUserResponse
+			readCase(t, tc.file, &req, &want)
+
+			got, err := users.EditUser(as(t, api.tokens[tc.caller]), &req)
+
+			if got := status.Convert(err); got.Code() != tc.wantCode || got.Message() != tc.wantMsg {
+				t.Errorf("error = %v %q, want %v %q", got.Code(), got.Message(), tc.wantCode, tc.wantMsg)
 			}
-		}
-	}
-
-	res, err := users.EditUser(as(t, api.admin), &adminv1.EditUserRequest{UserId: alice, DisplayName: "Alice A"})
-
-	if err != nil || res.GetUser().GetDisplayName() != "Alice A" || res.GetUser().GetUsername() != "alice" {
-		t.Errorf("EditUser = %v, %v", res, err)
-	}
-	var name string
-	if err := api.db.QueryRow("SELECT display_name FROM users WHERE id = $1", alice).Scan(&name); err != nil || name != "Alice A" {
-		t.Errorf("display_name = %q, %v", name, err)
+			if diff := diffProto(&want, got); diff != "" {
+				t.Errorf("response (-want +got):\n%s", diff)
+			}
+		})
 	}
 }

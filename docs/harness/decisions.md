@@ -207,6 +207,13 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 - **Accepted cost:** `go test -race` and coverage do not reach into the built commands.
 - **Where:** `layer-structure.md` "Integration tests", `src/services/go/api/tests/integration/`, `make integration-test`.
 
+## Integration tests run on Testcontainers with YAML fixtures
+- **Reason:** the user's call (`prds/integration-test.md`): the tests must not depend on the seeds (made for manual testing) or on the developer's Postgres. Testcontainers (`testcontainers-go`) is the common standard; one container per run holds a migrated template database, and each test clones it (fast). Rows come from `testdata/fixtures/<dataset>/<table>.yaml` (`base`, plus a dataset that replaces a table's file for a scenario). Reads compare the response with the YAML in `testdata/cases/` using `go-cmp` and `protocmp`; writes send the YAML request and compare the response, without querying the database back.
+- **Rejected:** a shared database with the seeds (seed edits break tests); a hand-written Docker call (no standard); comparing against database queries.
+- **Speed and cleanup:** the data directory is a tmpfs (RAM) with `fsync` off, and the container is removed with its volumes at the end of the run, so no database or volume stays on disk. Measured: 8.9-10.6 s before, 8.4-10.0 s after, so RAM is no real gain here (the time is the command build, argon2 sign-ins and OpenFGA); it stays for the cleanup guarantee. Template cloning is what keeps one migration per run.
+- **Accepted cost:** Docker must run. OpenFGA also runs in a container of its own (`openfga/openfga:v1.23.1`, in-memory datastore, its own key), so the developer's OpenFGA and its database are never touched. A few tests still change rows with SQL as a setup step (a deactivated admin, the `fga-load` states).
+- **Where:** `src/services/go/api/tests/integration/` (`testdata_test.go`, `testdata/`), `tests/integration/postgres_container_test.go` (the container lives with the tests, outside the application layers), `make integration-test`.
+
 ## <Decision title>
 - **Reason:** why this was chosen.
 - **Rejected:** the alternatives and why they lost.

@@ -1,0 +1,29 @@
+request: {}
+response:
+  users:
+    - id: 00000001-0000-4000-8000-000000000001
+      username: admin
+      displayName: Admin
+      status: active
+      platformAdmin: true
+      createdAt: 2026-01-01T00:00:00Z
+    - id: 00000001-0000-4000-8000-000000000002
+      username: alice
+      displayName: Alice
+      status: active
+      createdAt: 2026-01-02T00:00:00Z
+    - id: 00000001-0000-4000-8000-000000000003
+      username: bob
+      displayName: Bob
+      status: active
+      createdAt: 2026-01-03T00:00:00Z
+    - id: 00000001-0000-4000-8000-000000000004
+      username: carol
+      displayName: Carol
+      status: active
+      createdAt: 2026-01-04T00:00:00Z
+    - id: 00000001-0000-4000-8000-000000000005
+      username: david
+      displayName: David
+      status: deactivated
+      createdAt: 2026-01-05T00:00:00Z

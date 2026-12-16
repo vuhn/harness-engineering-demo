@@ -1,0 +1,11 @@
+# the last page: a deactivated user is listed, and there is no next page token
+request:
+  pageSize: 2
+  pageToken: WyJjYXJvbCIsIjAwMDAwMDAxLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwNCJd
+response:
+  users:
+    - id: 00000001-0000-4000-8000-000000000005
+      username: david
+      displayName: David
+      status: deactivated
+      createdAt: 2026-01-05T00:00:00Z
