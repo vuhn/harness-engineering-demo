@@ -35,3 +35,16 @@ export const getTenant = (id: string) => request<TenantDetail>('GET', tenantPath
 
 export const createTenant = (name: string, adminUserId: string) =>
   request<{ tenant: Tenant }>('POST', '/v1/platform/tenants', { name, admin_user_id: adminUserId })
+
+export const renameTenant = (id: string, name: string) =>
+  request<{ tenant: Tenant }>('PATCH', tenantPath(id), { name })
+
+export const setTenantAssistant = (id: string, enabled: boolean) =>
+  request<{ tenant: Tenant }>('PUT', `${tenantPath(id)}/assistant`, { enabled })
+
+export const suspendTenant = (id: string) => request<{ tenant: Tenant }>('POST', `${tenantPath(id)}:suspend`, {})
+
+export const reactivateTenant = (id: string) => request<{ tenant: Tenant }>('POST', `${tenantPath(id)}:reactivate`, {})
+
+export const deleteTenant = (id: string, confirmName: string) =>
+  request<object>('POST', `${tenantPath(id)}:delete`, { confirm_name: confirmName })
