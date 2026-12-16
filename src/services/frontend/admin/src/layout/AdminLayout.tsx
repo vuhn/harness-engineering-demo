@@ -4,12 +4,12 @@ import { useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { clearToken } from '../api/session'
 
-// Each key is the path of its section. Sections without a page yet stay disabled.
+// Each key is the path of its section.
 const menu = [
   { key: '/', icon: <HomeOutlined />, label: <Link to="/">Home</Link> },
   { key: '/tenants', icon: <TeamOutlined />, label: <Link to="/tenants">Tenants</Link> },
   { key: '/users', icon: <UserOutlined />, label: <Link to="/users">Users</Link> },
-  { key: '/admins', icon: <SafetyOutlined />, label: 'Platform admins', disabled: true },
+  { key: '/admins', icon: <SafetyOutlined />, label: <Link to="/admins">Platform admins</Link> },
 ]
 
 export function AdminLayout() {

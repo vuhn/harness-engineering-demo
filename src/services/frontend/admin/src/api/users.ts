@@ -16,9 +16,10 @@ export interface UserPageOf {
 }
 
 /** One page of users, ordered by username. query is part of a username or display name; '' lists all. */
-export function listUsers(query: string, pageToken: string) {
+export function listUsers(query: string, pageToken: string, filter: { platformAdmin?: boolean } = {}) {
   const params = new URLSearchParams()
   if (query) params.set('query', query)
+  if (filter.platformAdmin !== undefined) params.set('platform_admin', String(filter.platformAdmin))
   if (pageToken) params.set('page_token', pageToken)
   const search = params.toString()
   return request<UserPageOf>('GET', `/v1/platform/users${search ? `?${search}` : ''}`)
@@ -54,3 +55,9 @@ export const editUser = (id: string, displayName: string) =>
 export const deactivateUser = (id: string) => request<{ user: User }>('POST', `${userPath(id)}:deactivate`, {})
 
 export const reactivateUser = (id: string) => request<{ user: User }>('POST', `${userPath(id)}:reactivate`, {})
+
+const adminPath = (id: string) => `/v1/platform/admins/${encodeURIComponent(id)}`
+
+export const grantPlatformAdmin = (id: string) => request<{ user: User }>('PUT', adminPath(id))
+
+export const revokePlatformAdmin = (id: string) => request<{ user: User }>('DELETE', adminPath(id))
