@@ -10,7 +10,7 @@ Rules around the shared protobuf contracts in `proto/` (see `docs/harness/proto-
 | api (platform admin) | `proto/admin/v1/*.proto` (`TenantService`, `UserService`, `MembershipService`, `PlatformAdminService`) | `vuhn.demo.api.admin.v1` | same server | `gateway` |
 | gateway (Go, `src/services/go/gateway`) | none; serves the REST routes annotated in the protos | | HTTP 8080 on 127.0.0.1 (`GATEWAY_ADDR`); calls `API_TARGET` | clients |
 
-`api` serves `AuthService` and, of the admin services, `TenantService`, `MembershipService`, and `UserService.ListUsers`, `GetUser`, `CreateUser` and `EditUser`. The gateway routes to every admin service; an admin RPC that `api` does not serve yet answers `UNIMPLEMENTED` (`501` at the gateway).
+`api` serves `AuthService` and the four admin services. The gateway routes to every admin service.
 
 The proto directories (`core`, `admin`) do not match their packages (`vuhn.demo.api.v1`, `vuhn.demo.api.admin.v1`); `PACKAGE_DIRECTORY_MATCH` is excepted in `proto/buf.yaml` (see `docs/harness/decisions.md`).
 
@@ -58,6 +58,7 @@ An error of `api` carries one `google.rpc.ErrorInfo` detail: `reason` is the err
 | `already_exists` | `ALREADY_EXISTS` | The name is taken or the user is already a member; the message says which. |
 | `user_deactivated` | `FAILED_PRECONDITION` | The user named is deactivated and may not be given access. |
 | `last_tenant_admin` | `ABORTED` | The change would leave the tenant without an active `tenant_admin`. |
+| `last_platform_admin` | `ABORTED` | The change would leave no active platform admin. |
 | `too_many_attempts` | `RESOURCE_EXHAUSTED` | Too many sign-in attempts. |
 | `unavailable` | `UNAVAILABLE` | A dependency is unavailable. |
 | `internal_error` | `INTERNAL` | Anything else. |
