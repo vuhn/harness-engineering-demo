@@ -58,3 +58,23 @@ func ToTenantCreatorInput(token string, req *adminv1.CreateTenantRequest) input.
 func ToCreateTenantResponse(out *output.TenantCreator) *adminv1.CreateTenantResponse {
 	return &adminv1.CreateTenantResponse{Tenant: toTenant(out.Tenant)}
 }
+
+// ToTenantRenamerInput maps the request and the caller's token to the usecase input.
+func ToTenantRenamerInput(token string, req *adminv1.RenameTenantRequest) input.TenantRenamer {
+	return input.TenantRenamer{Token: token, TenantID: req.GetTenantId(), Name: req.GetName()}
+}
+
+// ToRenameTenantResponse maps the usecase output to the response.
+func ToRenameTenantResponse(out *output.TenantRenamer) *adminv1.RenameTenantResponse {
+	return &adminv1.RenameTenantResponse{Tenant: toTenant(out.Tenant)}
+}
+
+// ToTenantAssistantSetterInput maps the request and the caller's token to the usecase input.
+func ToTenantAssistantSetterInput(token string, req *adminv1.SetTenantAssistantRequest) input.TenantAssistantSetter {
+	return input.TenantAssistantSetter{Token: token, TenantID: req.GetTenantId(), Enabled: req.GetEnabled()}
+}
+
+// ToSetTenantAssistantResponse maps the usecase output to the response.
+func ToSetTenantAssistantResponse(out *output.TenantAssistantSetter) *adminv1.SetTenantAssistantResponse {
+	return &adminv1.SetTenantAssistantResponse{Tenant: toTenant(out.Tenant)}
+}

@@ -122,3 +122,51 @@ func TestIntegrationWriteFailureRollsBack(t *testing.T) {
 		t.Errorf("tenants = %d, want 0", got)
 	}
 }
+
+func TestIntegrationRenameTenant(t *testing.T) {
+	api := startAdminAPI(t)
+	tenants := adminv1.NewTenantServiceClient(api.conn)
+	id := newTenant(t, api, "Before")
+
+	res, err := tenants.RenameTenant(as(t, api.tokens["admin"]), &adminv1.RenameTenantRequest{TenantId: id, Name: "Acme"})
+	_, denied := tenants.RenameTenant(as(t, api.tokens["tenant"]), &adminv1.RenameTenantRequest{TenantId: id, Name: "Mine"})
+	_, unknown := tenants.RenameTenant(as(t, api.tokens["admin"]), &adminv1.RenameTenantRequest{TenantId: unknownID, Name: "X"})
+
+	// a name may repeat: Acme of the fixtures keeps its own
+	if err != nil || res.GetTenant().GetName() != "Acme" || res.GetTenant().GetMemberCount() != 1 {
+		t.Errorf("rename = %v, %v", res, err)
+	}
+	if status.Code(denied) != codes.PermissionDenied || status.Code(unknown) != codes.NotFound {
+		t.Errorf("denied = %v, unknown = %v", denied, unknown)
+	}
+	if got := count(t, api, "SELECT count(*) FROM tenants WHERE name = 'Acme'"); got != 2 {
+		t.Errorf("tenants named Acme = %d, want 2", got)
+	}
+}
+
+// The switch takes effect on the next check, in that tenant only.
+func TestIntegrationSetTenantAssistant(t *testing.T) {
+	api := startAdminAPI(t)
+	tenants := adminv1.NewTenantServiceClient(api.conn)
+	id, other := newTenant(t, api, "One"), newTenant(t, api, "Two")
+	set := func(caller string, enabled bool) codes.Code {
+		_, err := tenants.SetTenantAssistant(as(t, api.tokens[caller]),
+			&adminv1.SetTenantAssistantRequest{TenantId: id, Enabled: enabled})
+		return status.Code(err)
+	}
+
+	if got := set("member", true); got != codes.PermissionDenied || allows(t, api, alice, id, webSearch) {
+		t.Errorf("a member switched it: %v", got)
+	}
+	for range 2 { // repeating succeeds
+		if got := set("admin", true); got != codes.OK {
+			t.Fatalf("on = %v", got)
+		}
+	}
+	if !allows(t, api, alice, id, webSearch) || allows(t, api, alice, other, webSearch) {
+		t.Errorf("after on: want the tool in this tenant only")
+	}
+	if got := set("admin", false); got != codes.OK || allows(t, api, alice, id, webSearch) {
+		t.Errorf("off = %v, tool allowed = %v", got, allows(t, api, alice, id, webSearch))
+	}
+}

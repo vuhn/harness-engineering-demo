@@ -153,3 +153,87 @@ func TestCreateTenant(t *testing.T) {
 		})
 	}
 }
+
+func TestRenameTenant(t *testing.T) {
+	type renameTenantMocks struct {
+		validator *helpermocks.MockValidator
+		usecase   *usecasemocks.MockTenantRenamer
+	}
+	type renameTenantCase struct {
+		setup   func(m renameTenantMocks)
+		want    *adminv1.RenameTenantResponse
+		wantErr error
+	}
+	in := input.TenantRenamer{Token: "tok", TenantID: "t1", Name: "New"}
+	tests := map[string]renameTenantCase{
+		"ok": {want: &adminv1.RenameTenantResponse{Tenant: &adminv1.Tenant{Id: "t1", CreatedAt: timestamppb.New(time.Time{})}}, setup: func(m renameTenantMocks) {
+			gomock.InOrder(
+				m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+				m.usecase.EXPECT().RenameTenant(gomock.Any(), in).Return(&output.TenantRenamer{Tenant: output.Tenant{ID: "t1"}}, nil),
+			)
+		}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m renameTenantMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrNotFound, setup: func(m renameTenantMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.usecase.EXPECT().RenameTenant(gomock.Any(), in).Return(nil, apperror.ErrNotFound)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			m := renameTenantMocks{validator: helpermocks.NewMockValidator(ctrl), usecase: usecasemocks.NewMockTenantRenamer(ctrl)}
+			tc.setup(m)
+
+			res, err := admin.NewTenantHandler(admin.TenantUseCases{Renamer: m.usecase}, m.validator).
+				RenameTenant(bearer(), &adminv1.RenameTenantRequest{TenantId: "t1", Name: "New"})
+
+			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
+				t.Errorf("RenameTenant = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestSetTenantAssistant(t *testing.T) {
+	type setTenantAssistantMocks struct {
+		validator *helpermocks.MockValidator
+		usecase   *usecasemocks.MockTenantAssistantSetter
+	}
+	type setTenantAssistantCase struct {
+		setup   func(m setTenantAssistantMocks)
+		want    *adminv1.SetTenantAssistantResponse
+		wantErr error
+	}
+	in := input.TenantAssistantSetter{Token: "tok", TenantID: "t1", Enabled: true}
+	tests := map[string]setTenantAssistantCase{
+		"ok": {want: &adminv1.SetTenantAssistantResponse{Tenant: &adminv1.Tenant{Id: "t1", CreatedAt: timestamppb.New(time.Time{})}}, setup: func(m setTenantAssistantMocks) {
+			gomock.InOrder(
+				m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+				m.usecase.EXPECT().SetTenantAssistant(gomock.Any(), in).Return(&output.TenantAssistantSetter{Tenant: output.Tenant{ID: "t1"}}, nil),
+			)
+		}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m setTenantAssistantMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrNotFound, setup: func(m setTenantAssistantMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.usecase.EXPECT().SetTenantAssistant(gomock.Any(), in).Return(nil, apperror.ErrNotFound)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			m := setTenantAssistantMocks{validator: helpermocks.NewMockValidator(ctrl), usecase: usecasemocks.NewMockTenantAssistantSetter(ctrl)}
+			tc.setup(m)
+
+			res, err := admin.NewTenantHandler(admin.TenantUseCases{AssistantSetter: m.usecase}, m.validator).
+				SetTenantAssistant(bearer(), &adminv1.SetTenantAssistantRequest{TenantId: "t1", Enabled: true})
+
+			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
+				t.Errorf("SetTenantAssistant = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}

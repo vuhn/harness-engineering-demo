@@ -30,3 +30,14 @@ type TenantViewer struct {
 type TenantCreator struct {
 	Tenant
 }
+
+// TenantRenamer is the output of admin.TenantRenamer.RenameTenant.
+type TenantRenamer struct {
+	Tenant
+}
+
+// TenantAssistantSetter is the output of
+// admin.TenantAssistantSetter.SetTenantAssistant.
+type TenantAssistantSetter struct {
+	Tenant
+}

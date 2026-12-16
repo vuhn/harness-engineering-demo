@@ -135,3 +135,27 @@ func (r *TenantRepository) CreateTenant(ctx context.Context, params model.Create
 	}
 	return &t, nil
 }
+
+// RenameTenant implements gateway.TenantRepository (db-design.md Q15).
+func (r *TenantRepository) RenameTenant(ctx context.Context, tenantID, name string) (*model.Tenant, error) {
+	var t model.Tenant
+	var status string
+	err := r.db.QueryRow(ctx, "UPDATE tenants SET name = $2, updated_at = now() WHERE id = $1 AND deleted_at IS NULL "+
+		"RETURNING id, name, status, created_at", tenantID, name).Scan(&t.ID, &t.Name, &status, &t.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	t.Status = model.TenantStatus(status)
+	return &t, nil
+}
+
+// SetAssistant implements gateway.TenantStore (db-design.md Q15).
+func (r *TenantRepository) SetAssistant(ctx context.Context, params model.SetAssistantParams) error {
+	_, err := r.db.Exec(ctx, "INSERT INTO tenant_features (tenant_id, feature, enabled, updated_by) VALUES ($1, 'assistant', $2, $3) "+
+		"ON CONFLICT (tenant_id, feature) DO UPDATE SET enabled = excluded.enabled, updated_by = excluded.updated_by, updated_at = now()",
+		params.TenantID, params.Enabled, params.ActorID)
+	return err
+}

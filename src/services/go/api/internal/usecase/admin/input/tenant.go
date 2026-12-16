@@ -27,3 +27,20 @@ type TenantCreator struct {
 	Name        string `validate:"required,max=200,excludesall=\x00"`
 	AdminUserID string `validate:"required,uuid_rfc4122"`
 }
+
+// TenantRenamer is the input of admin.TenantRenamer.RenameTenant.
+type TenantRenamer struct {
+	// Token of the caller; empty when none was sent.
+	Token    string
+	TenantID string `validate:"required,uuid_rfc4122"`
+	Name     string `validate:"required,max=200,excludesall=\x00"`
+}
+
+// TenantAssistantSetter is the input of
+// admin.TenantAssistantSetter.SetTenantAssistant.
+type TenantAssistantSetter struct {
+	// Token of the caller; empty when none was sent.
+	Token    string
+	TenantID string `validate:"required,uuid_rfc4122"`
+	Enabled  bool
+}

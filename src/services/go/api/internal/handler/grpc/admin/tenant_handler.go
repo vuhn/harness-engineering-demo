@@ -12,9 +12,11 @@ import (
 
 // TenantUseCases are the operations TenantHandler serves.
 type TenantUseCases struct {
-	Lister  admin.TenantLister
-	Viewer  admin.TenantViewer
-	Creator admin.TenantCreator
+	Lister          admin.TenantLister
+	Viewer          admin.TenantViewer
+	Creator         admin.TenantCreator
+	AssistantSetter admin.TenantAssistantSetter
+	Renamer         admin.TenantRenamer
 }
 
 // TenantHandler serves adminv1.TenantService. An RPC it does not implement
@@ -67,4 +69,30 @@ func (h *TenantHandler) CreateTenant(ctx context.Context, req *adminv1.CreateTen
 		return nil, err
 	}
 	return mapper.ToCreateTenantResponse(out), nil
+}
+
+// RenameTenant implements adminv1.TenantServiceServer.
+func (h *TenantHandler) RenameTenant(ctx context.Context, req *adminv1.RenameTenantRequest) (*adminv1.RenameTenantResponse, error) {
+	in := mapper.ToTenantRenamerInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.usecases.Renamer.RenameTenant(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToRenameTenantResponse(out), nil
+}
+
+// SetTenantAssistant implements adminv1.TenantServiceServer.
+func (h *TenantHandler) SetTenantAssistant(ctx context.Context, req *adminv1.SetTenantAssistantRequest) (*adminv1.SetTenantAssistantResponse, error) {
+	in := mapper.ToTenantAssistantSetterInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.usecases.AssistantSetter.SetTenantAssistant(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToSetTenantAssistantResponse(out), nil
 }

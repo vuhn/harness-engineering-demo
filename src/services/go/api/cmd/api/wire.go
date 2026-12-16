@@ -137,6 +137,8 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 
 	accessWrites := servicehelper.NewUnitAccessWriteGuard(data.work, data.writer)
 	tenantCreator := adminservice.NewTenantCreatorService(permissions, accessWrites, activities)
+	tenantAssistant := adminservice.NewTenantAssistantSetterService(permissions, accessWrites, activities)
+	tenantRenamer := adminservice.NewTenantRenamerService(permissions, data.tenants, activities)
 
 	// the order matters: the request id first, and the response log outside the
 	// error interceptor, to see the status the caller gets
@@ -147,7 +149,7 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
 	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(adminhandler.TenantUseCases{
-		Lister: tenantLister, Viewer: tenantViewer, Creator: tenantCreator,
+		Lister: tenantLister, Viewer: tenantViewer, Creator: tenantCreator, AssistantSetter: tenantAssistant, Renamer: tenantRenamer,
 	}, validator))
 	adminv1.RegisterUserServiceServer(srv, adminhandler.NewUserHandler(userLister, userViewer, userCreator, userEditor, validator))
 	healthpb.RegisterHealthServer(srv, health.NewServer())

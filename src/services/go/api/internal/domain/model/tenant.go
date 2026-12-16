@@ -38,3 +38,11 @@ type CreateTenantParams struct {
 	Name        string
 	AdminUserID string
 }
+
+// SetAssistantParams switches the AI assistant of a tenant.
+type SetAssistantParams struct {
+	TenantID string
+	Enabled  bool
+	// ActorID is who switched it.
+	ActorID string
+}

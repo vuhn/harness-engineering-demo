@@ -20,6 +20,13 @@ func TestInputRules(t *testing.T) {
 	invalid := apperror.ErrInvalidInput
 	tests := map[string]ruleCase{
 		"nothing set":      {in: input.TenantLister{}},
+		"a new name":       {in: input.TenantRenamer{TenantID: "00000002-0000-4000-8000-00000000000A", Name: strings.Repeat("é", 200)}},
+		"new name 201":     {in: input.TenantRenamer{TenantID: "00000002-0000-4000-8000-00000000000A", Name: strings.Repeat("a", 201)}, wantErr: invalid},
+		"new name empty":   {in: input.TenantRenamer{TenantID: "00000002-0000-4000-8000-00000000000A"}, wantErr: invalid},
+		"new name NUL":     {in: input.TenantRenamer{TenantID: "00000002-0000-4000-8000-00000000000A", Name: "a\x00"}, wantErr: invalid},
+		"rename no tenant": {in: input.TenantRenamer{Name: "a"}, wantErr: invalid},
+		"assistant off":    {in: input.TenantAssistantSetter{TenantID: "00000002-0000-4000-8000-00000000000A"}},
+		"assistant of x":   {in: input.TenantAssistantSetter{TenantID: "x"}, wantErr: invalid},
 		"new tenant":       {in: input.TenantCreator{Name: strings.Repeat("é", 200), AdminUserID: "00000001-0000-4000-8000-00000000000A"}},
 		"tenant name 201":  {in: input.TenantCreator{Name: strings.Repeat("a", 201), AdminUserID: "00000001-0000-4000-8000-00000000000A"}, wantErr: invalid},
 		"no tenant name":   {in: input.TenantCreator{AdminUserID: "00000001-0000-4000-8000-00000000000A"}, wantErr: invalid},

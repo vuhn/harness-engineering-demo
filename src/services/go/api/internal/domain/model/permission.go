@@ -6,11 +6,13 @@ type Permission string
 
 // The permissions the service checks.
 const (
-	PermissionPlatformTenantList   Permission = "platform.tenant.list"
-	PermissionPlatformTenantView   Permission = "platform.tenant.view"
-	PermissionPlatformTenantCreate Permission = "platform.tenant.create"
-	PermissionPlatformUserList     Permission = "platform.user.list"
-	PermissionPlatformUserView     Permission = "platform.user.view"
-	PermissionPlatformUserCreate   Permission = "platform.user.create"
-	PermissionPlatformUserEdit     Permission = "platform.user.edit"
+	PermissionPlatformTenantList          Permission = "platform.tenant.list"
+	PermissionPlatformTenantView          Permission = "platform.tenant.view"
+	PermissionPlatformTenantCreate        Permission = "platform.tenant.create"
+	PermissionPlatformTenantEdit          Permission = "platform.tenant.edit"
+	PermissionPlatformTenantAssistantEdit Permission = "platform.tenant.assistant.edit"
+	PermissionPlatformUserList            Permission = "platform.user.list"
+	PermissionPlatformUserView            Permission = "platform.user.view"
+	PermissionPlatformUserCreate          Permission = "platform.user.create"
+	PermissionPlatformUserEdit            Permission = "platform.user.edit"
 )

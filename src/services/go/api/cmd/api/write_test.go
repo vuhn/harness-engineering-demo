@@ -123,3 +123,46 @@ func TestCreateTenantEndToEnd(t *testing.T) {
 		return err
 	})
 }
+
+const tenantUUID = "00000002-0000-4000-8000-000000000001"
+
+// found is a change of one tenant up to its lookup.
+func (m writeStores) found(key model.Permission, tenant *model.Tenant) {
+	m.check(key, true, nil)
+	m.unit(model.Locks{Access: model.AccessLockShared, TenantID: tenantUUID})
+	m.tenants.EXPECT().FindTenant(gomock.Any(), tenantUUID).Return(tenant, nil)
+}
+
+func TestRenameTenantEndToEnd(t *testing.T) {
+	const key = model.PermissionPlatformTenantEdit
+	token := issue(t)
+	tests := refusals(token, key)
+	tests["renamed"] = writeCase{token: token, wantCode: codes.OK, setup: func(m writeStores) {
+		m.check(key, true, nil)
+		m.tenants.EXPECT().RenameTenant(gomock.Any(), tenantUUID, "New").Return(&model.Tenant{ID: tenantUUID}, nil)
+		m.tenants.EXPECT().CountMembers(gomock.Any(), []string{tenantUUID}).Return(nil, nil)
+	}}
+	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
+		_, err := adminv1.NewTenantServiceClient(conn).RenameTenant(ctx,
+			&adminv1.RenameTenantRequest{TenantId: tenantUUID, Name: "New"})
+		return err
+	})
+}
+
+func TestSetTenantAssistantEndToEnd(t *testing.T) {
+	const key = model.PermissionPlatformTenantAssistantEdit
+	token := issue(t)
+	tests := refusals(token, key)
+	tests["switched"] = writeCase{token: token, wantCode: codes.OK, setup: func(m writeStores) {
+		m.found(key, &model.Tenant{ID: tenantUUID, Status: model.TenantActive})
+		m.tenants.EXPECT().SetAssistant(gomock.Any(), gomock.Any()).Return(nil)
+		m.tenants.EXPECT().CountMembers(gomock.Any(), []string{tenantUUID}).Return(nil, nil)
+		m.writer.EXPECT().Apply(gomock.Any(), gomock.Any()).Return(nil)
+	}}
+	tests["deleted"] = writeCase{token: token, wantCode: codes.NotFound, setup: func(m writeStores) { m.found(key, nil) }}
+	runWrites(t, tests, func(ctx context.Context, conn *grpc.ClientConn) error {
+		_, err := adminv1.NewTenantServiceClient(conn).SetTenantAssistant(ctx,
+			&adminv1.SetTenantAssistantRequest{TenantId: tenantUUID, Enabled: true})
+		return err
+	})
+}

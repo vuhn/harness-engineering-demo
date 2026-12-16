@@ -192,6 +192,45 @@ func (c *MockTenantRepositoryListTenantsCall) DoAndReturn(f func(context.Context
 	return c
 }
 
+// RenameTenant mocks base method.
+func (m *MockTenantRepository) RenameTenant(ctx context.Context, tenantID, name string) (*model.Tenant, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RenameTenant", ctx, tenantID, name)
+	ret0, _ := ret[0].(*model.Tenant)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RenameTenant indicates an expected call of RenameTenant.
+func (mr *MockTenantRepositoryMockRecorder) RenameTenant(ctx, tenantID, name any) *MockTenantRepositoryRenameTenantCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RenameTenant", reflect.TypeOf((*MockTenantRepository)(nil).RenameTenant), ctx, tenantID, name)
+	return &MockTenantRepositoryRenameTenantCall{Call: call}
+}
+
+// MockTenantRepositoryRenameTenantCall wrap *gomock.Call
+type MockTenantRepositoryRenameTenantCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTenantRepositoryRenameTenantCall) Return(arg0 *model.Tenant, arg1 error) *MockTenantRepositoryRenameTenantCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTenantRepositoryRenameTenantCall) Do(f func(context.Context, string, string) (*model.Tenant, error)) *MockTenantRepositoryRenameTenantCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTenantRepositoryRenameTenantCall) DoAndReturn(f func(context.Context, string, string) (*model.Tenant, error)) *MockTenantRepositoryRenameTenantCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // MockTenantStore is a mock of TenantStore interface.
 type MockTenantStore struct {
 	ctrl     *gomock.Controller
@@ -407,6 +446,83 @@ func (c *MockTenantStoreListTenantsCall) Do(f func(context.Context, model.ListTe
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockTenantStoreListTenantsCall) DoAndReturn(f func(context.Context, model.ListTenantsParams) ([]model.Tenant, error)) *MockTenantStoreListTenantsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// RenameTenant mocks base method.
+func (m *MockTenantStore) RenameTenant(ctx context.Context, tenantID, name string) (*model.Tenant, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RenameTenant", ctx, tenantID, name)
+	ret0, _ := ret[0].(*model.Tenant)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RenameTenant indicates an expected call of RenameTenant.
+func (mr *MockTenantStoreMockRecorder) RenameTenant(ctx, tenantID, name any) *MockTenantStoreRenameTenantCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RenameTenant", reflect.TypeOf((*MockTenantStore)(nil).RenameTenant), ctx, tenantID, name)
+	return &MockTenantStoreRenameTenantCall{Call: call}
+}
+
+// MockTenantStoreRenameTenantCall wrap *gomock.Call
+type MockTenantStoreRenameTenantCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTenantStoreRenameTenantCall) Return(arg0 *model.Tenant, arg1 error) *MockTenantStoreRenameTenantCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTenantStoreRenameTenantCall) Do(f func(context.Context, string, string) (*model.Tenant, error)) *MockTenantStoreRenameTenantCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTenantStoreRenameTenantCall) DoAndReturn(f func(context.Context, string, string) (*model.Tenant, error)) *MockTenantStoreRenameTenantCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// SetAssistant mocks base method.
+func (m *MockTenantStore) SetAssistant(ctx context.Context, params model.SetAssistantParams) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetAssistant", ctx, params)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// SetAssistant indicates an expected call of SetAssistant.
+func (mr *MockTenantStoreMockRecorder) SetAssistant(ctx, params any) *MockTenantStoreSetAssistantCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetAssistant", reflect.TypeOf((*MockTenantStore)(nil).SetAssistant), ctx, params)
+	return &MockTenantStoreSetAssistantCall{Call: call}
+}
+
+// MockTenantStoreSetAssistantCall wrap *gomock.Call
+type MockTenantStoreSetAssistantCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTenantStoreSetAssistantCall) Return(arg0 error) *MockTenantStoreSetAssistantCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTenantStoreSetAssistantCall) Do(f func(context.Context, model.SetAssistantParams) error) *MockTenantStoreSetAssistantCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTenantStoreSetAssistantCall) DoAndReturn(f func(context.Context, model.SetAssistantParams) error) *MockTenantStoreSetAssistantCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
