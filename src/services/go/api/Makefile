@@ -12,6 +12,7 @@ MOCK_SOURCES := \
 	internal/domain/gateway/token_issuer.go \
 	internal/usecase/sign_in.go \
 	internal/usecase/helper/authorizer.go \
+	internal/usecase/helper/access_write_guard.go \
 	internal/domain/gateway/token_verifier.go \
 	internal/domain/gateway/access_checker.go \
 	internal/domain/gateway/tenant_repository.go \

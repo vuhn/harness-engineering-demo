@@ -214,6 +214,11 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 - **Accepted cost:** Docker must run. OpenFGA also runs in a container of its own (`openfga/openfga:v1.23.1`, in-memory datastore, its own key), so the developer's OpenFGA and its database are never touched. A few tests still change rows with SQL as a setup step (a deactivated admin, the `fga-load` states).
 - **Where:** `src/services/go/api/tests/integration/` (`testdata_test.go`, `testdata/`), `tests/integration/postgres_container_test.go` (the container lives with the tests, outside the application layers), `make integration-test`.
 
+## T6, T7 and T8 of platform-admin ship as one PR (2026-12-16)
+- **Reason:** the user's choice, to release sooner. One contract (`specs/platform-admin/tasks/T6-T8-contract.md`), one commit per plan step, both reviewers.
+- **Rejected:** one PR and one contract per task, as `plan.md` had it. Cost accepted: a larger review, and one problem holds back three features.
+- **Where:** `specs/platform-admin/plan.md`, "One task is one feature".
+
 ## <Decision title>
 - **Reason:** why this was chosen.
 - **Rejected:** the alternatives and why they lost.

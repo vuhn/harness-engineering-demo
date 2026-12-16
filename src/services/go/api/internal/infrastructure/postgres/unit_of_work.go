@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -18,6 +19,8 @@ const (
 	accessLockKey         int64 = 7_010_001
 	platformAdminsLockKey int64 = 7_010_002
 )
+
+const commitTimeout = 3 * time.Second
 
 // UnitOfWork implements gateway.UnitOfWork with a READ COMMITTED transaction.
 type UnitOfWork struct {
@@ -49,10 +52,11 @@ func (u *UnitOfWork) Do(ctx context.Context, locks model.Locks, fn func(context.
 	if err := fn(ctx, gateway.Repositories{AccessRecords: accessRecordRepository{tx: tx}}); err != nil {
 		return err
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return err
-	}
-	return nil
+	// fn may already have changed another store, so a caller who gives up now
+	// does not stop the commit that keeps the two in step
+	commitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), commitTimeout)
+	defer cancel()
+	return tx.Commit(commitCtx)
 }
 
 // lock takes the locks in one order, so that two units of work cannot each hold
