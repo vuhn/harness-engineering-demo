@@ -25,3 +25,8 @@ type TenantViewer struct {
 	Tenant
 	AssistantEnabled bool
 }
+
+// TenantCreator is the output of admin.TenantCreator.CreateTenant.
+type TenantCreator struct {
+	Tenant
+}

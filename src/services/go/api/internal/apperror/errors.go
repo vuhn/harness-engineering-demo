@@ -13,6 +13,8 @@ var (
 	ErrPermissionDenied = New(KindPermissionDenied, "permission_denied").WithMessage("permission denied")
 	// ErrNotFound means the record asked for does not exist.
 	ErrNotFound = New(KindNotFound, "not_found").WithMessage("not found")
+	// ErrUserDeactivated means the operation names a user who may not be given access.
+	ErrUserDeactivated = New(KindFailedPrecondition, "user_deactivated").WithMessage("user is deactivated")
 	// ErrAlreadyExists means a record of that name or key is already there.
 	ErrAlreadyExists = New(KindAlreadyExists, "already_exists").WithMessage("already exists")
 	// ErrTooManyAttempts means the caller must wait before trying again.

@@ -20,6 +20,11 @@ func TestInputRules(t *testing.T) {
 	invalid := apperror.ErrInvalidInput
 	tests := map[string]ruleCase{
 		"nothing set":      {in: input.TenantLister{}},
+		"new tenant":       {in: input.TenantCreator{Name: strings.Repeat("é", 200), AdminUserID: "00000001-0000-4000-8000-00000000000A"}},
+		"tenant name 201":  {in: input.TenantCreator{Name: strings.Repeat("a", 201), AdminUserID: "00000001-0000-4000-8000-00000000000A"}, wantErr: invalid},
+		"no tenant name":   {in: input.TenantCreator{AdminUserID: "00000001-0000-4000-8000-00000000000A"}, wantErr: invalid},
+		"tenant name NUL":  {in: input.TenantCreator{Name: "a\x00", AdminUserID: "00000001-0000-4000-8000-00000000000A"}, wantErr: invalid},
+		"no admin user":    {in: input.TenantCreator{Name: "a"}, wantErr: invalid},
 		"status active":    {in: input.TenantLister{Status: "active"}},
 		"status suspended": {in: input.TenantLister{Status: "suspended"}},
 		"status deleted":   {in: input.TenantLister{Status: "deleted"}, wantErr: invalid},

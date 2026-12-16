@@ -19,3 +19,11 @@ type TenantViewer struct {
 	Token    string
 	TenantID string `validate:"required,uuid_rfc4122"`
 }
+
+// TenantCreator is the input of admin.TenantCreator.CreateTenant.
+type TenantCreator struct {
+	// Token of the caller; empty when none was sent.
+	Token       string
+	Name        string `validate:"required,max=200,excludesall=\x00"`
+	AdminUserID string `validate:"required,uuid_rfc4122"`
+}

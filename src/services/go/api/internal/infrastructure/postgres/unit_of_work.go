@@ -49,7 +49,11 @@ func (u *UnitOfWork) Do(ctx context.Context, locks model.Locks, fn func(context.
 	if err := lock(ctx, tx, locks); err != nil {
 		return err
 	}
-	if err := fn(ctx, gateway.Repositories{AccessRecords: accessRecordRepository{tx: tx}}); err != nil {
+	if err := fn(ctx, gateway.Repositories{
+		AccessRecords: accessRecordRepository{tx: tx},
+		Tenants:       &TenantRepository{db: tx},
+		Users:         &UserRepository{db: tx},
+	}); err != nil {
 		return err
 	}
 	// fn may already have changed another store, so a caller who gives up now

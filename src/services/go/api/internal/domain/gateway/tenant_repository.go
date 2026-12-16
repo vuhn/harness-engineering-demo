@@ -22,3 +22,11 @@ type TenantRepository interface {
 	// is off until switched on.
 	AssistantEnabled(ctx context.Context, tenantID string) (bool, error)
 }
+
+// TenantStore is the tenants as one unit of work reads and changes them.
+type TenantStore interface {
+	TenantRepository
+	// CreateTenant adds an active tenant with its hidden root item and its first
+	// tenant_admin, and returns it.
+	CreateTenant(ctx context.Context, params model.CreateTenantParams) (*model.Tenant, error)
+}

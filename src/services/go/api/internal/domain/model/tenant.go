@@ -32,3 +32,9 @@ type MemberCounts struct {
 	// Members are everyone, admins and custom roles included.
 	Members int
 }
+
+// CreateTenantParams is a tenant to add with its first tenant_admin.
+type CreateTenantParams struct {
+	Name        string
+	AdminUserID string
+}

@@ -78,6 +78,8 @@ type stores struct {
 	users   gateway.UserRepository
 	tenants gateway.TenantRepository
 	access  gateway.AccessChecker
+	work    gateway.UnitOfWork
+	writer  gateway.AccessWriter
 }
 
 // build is the composition root: with newServer, the only code that names
@@ -96,6 +98,8 @@ func build(ctx context.Context, cfg config) (*grpc.Server, func(), error) {
 		users:   postgres.NewUserRepository(pool),
 		tenants: postgres.NewTenantRepository(pool),
 		access:  openfga.NewAccessChecker(fga),
+		work:    postgres.NewUnitOfWork(pool),
+		writer:  openfga.NewAccessWriter(fga),
 	}, slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 	if err != nil {
 		pool.Close()
@@ -131,6 +135,9 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	userCreator := adminservice.NewUserCreatorService(permissions, passwords, data.users, activities)
 	userEditor := adminservice.NewUserEditorService(permissions, data.users, activities)
 
+	accessWrites := servicehelper.NewUnitAccessWriteGuard(data.work, data.writer)
+	tenantCreator := adminservice.NewTenantCreatorService(permissions, accessWrites, activities)
+
 	// the order matters: the request id first, and the response log outside the
 	// error interceptor, to see the status the caller gets
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(
@@ -139,7 +146,9 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 		interceptor.ErrorInterceptor(logger),
 	))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
-	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(tenantLister, tenantViewer, validator))
+	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(adminhandler.TenantUseCases{
+		Lister: tenantLister, Viewer: tenantViewer, Creator: tenantCreator,
+	}, validator))
 	adminv1.RegisterUserServiceServer(srv, adminhandler.NewUserHandler(userLister, userViewer, userCreator, userEditor, validator))
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 	return srv, nil

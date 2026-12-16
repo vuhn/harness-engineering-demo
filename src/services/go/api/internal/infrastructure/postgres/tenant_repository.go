@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -24,14 +26,14 @@ const (
 
 // TenantRepository implements gateway.TenantRepository.
 type TenantRepository struct {
-	pool *pgxpool.Pool
+	db querier
 }
 
-var _ gateway.TenantRepository = (*TenantRepository)(nil)
+var _ gateway.TenantStore = (*TenantRepository)(nil)
 
 // NewTenantRepository returns a repository on the pool.
 func NewTenantRepository(pool *pgxpool.Pool) *TenantRepository {
-	return &TenantRepository{pool: pool}
+	return &TenantRepository{db: pool}
 }
 
 // ListTenants implements gateway.TenantRepository (db-design.md Q3).
@@ -44,7 +46,7 @@ func (r *TenantRepository) ListTenants(ctx context.Context, params model.ListTen
 	if params.Status != "" {
 		query, args = listTenantsOfStatus, append(args, string(params.Status))
 	}
-	rows, err := r.pool.Query(ctx, query, args...)
+	rows, err := r.db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -59,7 +61,7 @@ func (r *TenantRepository) ListTenants(ctx context.Context, params model.ListTen
 
 // CountMembers implements gateway.TenantRepository (db-design.md Q4).
 func (r *TenantRepository) CountMembers(ctx context.Context, tenantIDs []string) (map[string]model.MemberCounts, error) {
-	rows, err := r.pool.Query(ctx, "SELECT tenant_id, count(*), count(*) FILTER (WHERE role = 'tenant_admin') "+
+	rows, err := r.db.Query(ctx, "SELECT tenant_id, count(*), count(*) FILTER (WHERE role = 'tenant_admin') "+
 		"FROM tenant_memberships WHERE tenant_id = ANY($1) GROUP BY tenant_id", tenantIDs)
 	if err != nil {
 		return nil, err
@@ -80,7 +82,7 @@ func (r *TenantRepository) CountMembers(ctx context.Context, tenantIDs []string)
 func (r *TenantRepository) FindTenant(ctx context.Context, tenantID string) (*model.Tenant, error) {
 	var t model.Tenant
 	var status string
-	err := r.pool.QueryRow(ctx, "SELECT id, name, status, created_at FROM tenants WHERE id = $1 AND deleted_at IS NULL", tenantID).
+	err := r.db.QueryRow(ctx, "SELECT id, name, status, created_at FROM tenants WHERE id = $1 AND deleted_at IS NULL", tenantID).
 		Scan(&t.ID, &t.Name, &status, &t.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -95,10 +97,41 @@ func (r *TenantRepository) FindTenant(ctx context.Context, tenantID string) (*mo
 // AssistantEnabled implements gateway.TenantRepository (db-design.md Q5).
 func (r *TenantRepository) AssistantEnabled(ctx context.Context, tenantID string) (bool, error) {
 	var enabled bool
-	err := r.pool.QueryRow(ctx, "SELECT enabled FROM tenant_features WHERE tenant_id = $1 AND feature = 'assistant'", tenantID).
+	err := r.db.QueryRow(ctx, "SELECT enabled FROM tenant_features WHERE tenant_id = $1 AND feature = 'assistant'", tenantID).
 		Scan(&enabled)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}
 	return enabled, err
+}
+
+// CreateTenant implements gateway.TenantStore (db-design.md Q14). Its inserts
+// belong to one unit of work.
+func (r *TenantRepository) CreateTenant(ctx context.Context, params model.CreateTenantParams) (*model.Tenant, error) {
+	tenantID, err := uuid.NewV7()
+	if err != nil {
+		return nil, err
+	}
+	rootID, err := uuid.NewV7()
+	if err != nil {
+		return nil, err
+	}
+	t := model.Tenant{ID: tenantID.String(), Name: params.Name, Status: model.TenantActive}
+	if err := r.db.QueryRow(ctx, "INSERT INTO tenants (id, name) VALUES ($1, $2) RETURNING created_at", t.ID, t.Name).
+		Scan(&t.CreatedAt); err != nil {
+		return nil, err
+	}
+	if _, err := r.db.Exec(ctx, "INSERT INTO document_items (tenant_id, id, kind, name, created_by) VALUES ($1, $2, 'root', 'root', $3)",
+		t.ID, rootID.String(), params.AdminUserID); err != nil {
+		return nil, err
+	}
+	if _, err := r.db.Exec(ctx, "INSERT INTO document_item_paths (tenant_id, ancestor_id, descendant_id, depth) VALUES ($1, $2, $2, 0)",
+		t.ID, rootID.String()); err != nil {
+		return nil, err
+	}
+	if _, err := r.db.Exec(ctx, "INSERT INTO tenant_memberships (tenant_id, user_id, role) VALUES ($1, $2, 'tenant_admin')",
+		t.ID, params.AdminUserID); err != nil {
+		return nil, err
+	}
+	return &t, nil
 }

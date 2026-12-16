@@ -57,7 +57,7 @@ func TestListTenants(t *testing.T) {
 			m := listMocks{validator: helpermocks.NewMockValidator(ctrl), lister: usecasemocks.NewMockTenantLister(ctrl)}
 			tc.setup(m)
 
-			res, err := admin.NewTenantHandler(m.lister, usecasemocks.NewMockTenantViewer(ctrl), m.validator).ListTenants(bearer(), &adminv1.ListTenantsRequest{PageSize: 3})
+			res, err := admin.NewTenantHandler(admin.TenantUseCases{Lister: m.lister}, m.validator).ListTenants(bearer(), &adminv1.ListTenantsRequest{PageSize: 3})
 
 			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
 				t.Errorf("ListTenants = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
@@ -100,11 +100,55 @@ func TestGetTenant(t *testing.T) {
 			m := viewMocks{validator: helpermocks.NewMockValidator(ctrl), viewer: usecasemocks.NewMockTenantViewer(ctrl)}
 			tc.setup(m)
 
-			res, err := admin.NewTenantHandler(usecasemocks.NewMockTenantLister(ctrl), m.viewer, m.validator).
+			res, err := admin.NewTenantHandler(admin.TenantUseCases{Viewer: m.viewer}, m.validator).
 				GetTenant(bearer(), &adminv1.GetTenantRequest{TenantId: "t1"})
 
 			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
 				t.Errorf("GetTenant = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestCreateTenant(t *testing.T) {
+	type createMocks struct {
+		validator *helpermocks.MockValidator
+		creator   *usecasemocks.MockTenantCreator
+	}
+	type createCase struct {
+		setup   func(m createMocks)
+		want    *adminv1.CreateTenantResponse
+		wantErr error
+	}
+	in := input.TenantCreator{Token: "tok", Name: "New", AdminUserID: "u9"}
+	tests := map[string]createCase{
+		"ok": {want: &adminv1.CreateTenantResponse{Tenant: &adminv1.Tenant{Id: "t9", CreatedAt: timestamppb.New(time.Time{})}},
+			setup: func(m createMocks) {
+				gomock.InOrder(
+					m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+					m.creator.EXPECT().CreateTenant(gomock.Any(), in).
+						Return(&output.TenantCreator{Tenant: output.Tenant{ID: "t9"}}, nil),
+				)
+			}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m createMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrUserDeactivated, setup: func(m createMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.creator.EXPECT().CreateTenant(gomock.Any(), in).Return(nil, apperror.ErrUserDeactivated)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			m := createMocks{validator: helpermocks.NewMockValidator(ctrl), creator: usecasemocks.NewMockTenantCreator(ctrl)}
+			tc.setup(m)
+
+			res, err := admin.NewTenantHandler(admin.TenantUseCases{Creator: m.creator}, m.validator).
+				CreateTenant(bearer(), &adminv1.CreateTenantRequest{Name: "New", AdminUserId: "u9"})
+
+			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
+				t.Errorf("CreateTenant = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
 			}
 		})
 	}

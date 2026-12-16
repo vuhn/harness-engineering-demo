@@ -99,3 +99,47 @@ func TestToGetTenantResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestToTenantCreatorInput(t *testing.T) {
+	type inputCase struct {
+		token string
+		req   *adminv1.CreateTenantRequest
+		want  input.TenantCreator
+	}
+	tests := map[string]inputCase{
+		"every field": {token: "tok", req: &adminv1.CreateTenantRequest{Name: "New", AdminUserId: "u9"},
+			want: input.TenantCreator{Token: "tok", Name: "New", AdminUserID: "u9"}},
+		"nil request": {},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToTenantCreatorInput(tc.token, tc.req); got != tc.want {
+				t.Errorf("input = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToCreateTenantResponse(t *testing.T) {
+	type responseCase struct {
+		out  *output.TenantCreator
+		want *adminv1.CreateTenantResponse
+	}
+	created := time.Unix(1_800_000_000, 0)
+	tests := map[string]responseCase{
+		"every field": {
+			out: &output.TenantCreator{Tenant: output.Tenant{
+				ID: "t1", Name: "Acme", Status: "active", TenantAdminCount: 1, MemberCount: 5, CreatedAt: created}},
+			want: &adminv1.CreateTenantResponse{Tenant: &adminv1.Tenant{
+				Id: "t1", Name: "Acme", Status: "active", TenantAdminCount: 1, MemberCount: 5, CreatedAt: timestamppb.New(created)}},
+		},
+		"empty": {out: &output.TenantCreator{}, want: &adminv1.CreateTenantResponse{Tenant: &adminv1.Tenant{CreatedAt: timestamppb.New(time.Time{})}}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToCreateTenantResponse(tc.out); !proto.Equal(got, tc.want) {
+				t.Errorf("response = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

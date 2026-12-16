@@ -10,18 +10,24 @@ import (
 	adminv1 "github.com/vuhn/harness-engineering-demo/proto/go/admin/v1"
 )
 
+// TenantUseCases are the operations TenantHandler serves.
+type TenantUseCases struct {
+	Lister  admin.TenantLister
+	Viewer  admin.TenantViewer
+	Creator admin.TenantCreator
+}
+
 // TenantHandler serves adminv1.TenantService. An RPC it does not implement
 // answers UNIMPLEMENTED.
 type TenantHandler struct {
 	adminv1.UnimplementedTenantServiceServer
-	lister    admin.TenantLister
-	viewer    admin.TenantViewer
+	usecases  TenantUseCases
 	validator helper.Validator
 }
 
 // NewTenantHandler builds the handler.
-func NewTenantHandler(lister admin.TenantLister, viewer admin.TenantViewer, validator helper.Validator) *TenantHandler {
-	return &TenantHandler{lister: lister, viewer: viewer, validator: validator}
+func NewTenantHandler(usecases TenantUseCases, validator helper.Validator) *TenantHandler {
+	return &TenantHandler{usecases: usecases, validator: validator}
 }
 
 // ListTenants implements adminv1.TenantServiceServer.
@@ -30,7 +36,7 @@ func (h *TenantHandler) ListTenants(ctx context.Context, req *adminv1.ListTenant
 	if err := h.validator.Validate(ctx, in); err != nil {
 		return nil, err
 	}
-	out, err := h.lister.ListTenants(ctx, in)
+	out, err := h.usecases.Lister.ListTenants(ctx, in)
 	if err != nil {
 		return nil, err
 	}
@@ -43,9 +49,22 @@ func (h *TenantHandler) GetTenant(ctx context.Context, req *adminv1.GetTenantReq
 	if err := h.validator.Validate(ctx, in); err != nil {
 		return nil, err
 	}
-	out, err := h.viewer.GetTenant(ctx, in)
+	out, err := h.usecases.Viewer.GetTenant(ctx, in)
 	if err != nil {
 		return nil, err
 	}
 	return mapper.ToGetTenantResponse(out), nil
+}
+
+// CreateTenant implements adminv1.TenantServiceServer.
+func (h *TenantHandler) CreateTenant(ctx context.Context, req *adminv1.CreateTenantRequest) (*adminv1.CreateTenantResponse, error) {
+	in := mapper.ToTenantCreatorInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.usecases.Creator.CreateTenant(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToCreateTenantResponse(out), nil
 }

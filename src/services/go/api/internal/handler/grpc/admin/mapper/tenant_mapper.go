@@ -48,3 +48,13 @@ func ToTenantViewerInput(token string, req *adminv1.GetTenantRequest) input.Tena
 func ToGetTenantResponse(out *output.TenantViewer) *adminv1.GetTenantResponse {
 	return &adminv1.GetTenantResponse{Tenant: toTenant(out.Tenant), AssistantEnabled: out.AssistantEnabled}
 }
+
+// ToTenantCreatorInput maps the request and the caller's token to the usecase input.
+func ToTenantCreatorInput(token string, req *adminv1.CreateTenantRequest) input.TenantCreator {
+	return input.TenantCreator{Token: token, Name: req.GetName(), AdminUserID: req.GetAdminUserId()}
+}
+
+// ToCreateTenantResponse maps the usecase output to the response.
+func ToCreateTenantResponse(out *output.TenantCreator) *adminv1.CreateTenantResponse {
+	return &adminv1.CreateTenantResponse{Tenant: toTenant(out.Tenant)}
+}
