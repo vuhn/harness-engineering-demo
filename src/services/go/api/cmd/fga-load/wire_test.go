@@ -2,8 +2,9 @@ package main
 
 import (
 	"maps"
-	"reflect"
 	"testing"
+
+	"github.com/google/go-cmp/cmp"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga"
 )
@@ -36,8 +37,8 @@ func TestLoadConfig(t *testing.T) {
 			if err != nil {
 				msg = err.Error()
 			}
-			if !reflect.DeepEqual(got, tc.want) || msg != tc.wantMsg {
-				t.Errorf("loadConfig = %+v, %q", got, msg)
+			if diff := cmp.Diff(tc.want, got, cmp.AllowUnexported(config{})); diff != "" || msg != tc.wantMsg {
+				t.Errorf("loadConfig (-want +got):\n%s\nmessage = %q, want %q", diff, msg, tc.wantMsg)
 			}
 		})
 	}

@@ -3,10 +3,10 @@ package admin_test
 import (
 	"context"
 	"errors"
-	"reflect"
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"go.uber.org/mock/gomock"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
@@ -70,8 +70,8 @@ func TestEditUser(t *testing.T) {
 			out, err := adminservice.NewUserEditorService(m.auth, m.users, m.activities).
 				EditUser(context.Background(), input.UserEditor{Token: "tok", UserID: "u9", DisplayName: "New"})
 
-			if !errors.Is(err, tc.wantErr) || !reflect.DeepEqual(out, tc.want) {
-				t.Errorf("EditUser = %+v, %v, want %+v, %v", out, err, tc.want, tc.wantErr)
+			if diff := cmp.Diff(tc.want, out); diff != "" || !errors.Is(err, tc.wantErr) {
+				t.Errorf("EditUser (-want +got):\n%s\nerror = %v, want %v", diff, err, tc.wantErr)
 			}
 		})
 	}

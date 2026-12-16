@@ -3,9 +3,9 @@ package service_test
 import (
 	"context"
 	"errors"
-	"reflect"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
 	"go.uber.org/mock/gomock"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
@@ -120,8 +120,8 @@ func TestAccessLoader(t *testing.T) {
 			tc.setup(m)
 			got, err := service.NewAccessLoaderService(m.work, m.writer, 2).LoadAccess(context.Background(), input.AccessLoader{})
 			// a failure is unavailable and keeps what the store said
-			if !errors.Is(err, tc.wantErr) || errors.Is(err, apperror.ErrUnavailable) != (tc.wantErr != nil) || !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("LoadAccess = %+v, %v, want %+v, %v", got, err, tc.want, tc.wantErr)
+			if diff := cmp.Diff(tc.want, got); diff != "" || !errors.Is(err, tc.wantErr) || errors.Is(err, apperror.ErrUnavailable) != (tc.wantErr != nil) {
+				t.Errorf("LoadAccess (-want +got):\n%s\nerror = %v, want %v", diff, err, tc.wantErr)
 			}
 		})
 	}

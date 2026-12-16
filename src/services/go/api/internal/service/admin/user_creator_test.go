@@ -3,10 +3,10 @@ package admin_test
 import (
 	"context"
 	"errors"
-	"reflect"
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"go.uber.org/mock/gomock"
 	"google.golang.org/grpc/status"
 
@@ -81,8 +81,8 @@ func TestCreateUser(t *testing.T) {
 			out, err := adminservice.NewUserCreatorService(m.auth, m.passwords, m.users, m.activities).CreateUser(context.Background(),
 				input.UserCreator{Token: "tok", Username: "Ann", DisplayName: "Ann A", Password: "a long password"})
 
-			if !errors.Is(err, tc.wantErr) || !reflect.DeepEqual(out, tc.want) || message(err) != tc.wantMsg {
-				t.Errorf("CreateUser = %+v, %v, want %+v, %v %q", out, err, tc.want, tc.wantErr, tc.wantMsg)
+			if diff := cmp.Diff(tc.want, out); diff != "" || !errors.Is(err, tc.wantErr) || message(err) != tc.wantMsg {
+				t.Errorf("CreateUser (-want +got):\n%s\nerror = %v %q, want %v %q", diff, err, message(err), tc.wantErr, tc.wantMsg)
 			}
 		})
 	}

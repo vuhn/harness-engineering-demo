@@ -3,9 +3,9 @@ package admin_test
 import (
 	"context"
 	"errors"
-	"reflect"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
 	"go.uber.org/mock/gomock"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
@@ -79,8 +79,8 @@ func TestGetTenant(t *testing.T) {
 			out, err := adminservice.NewTenantViewerService(m.auth, m.tenants).
 				GetTenant(context.Background(), input.TenantViewer{Token: "tok", TenantID: "t1"})
 
-			if !errors.Is(err, tc.wantErr) || !reflect.DeepEqual(out, tc.want) {
-				t.Errorf("GetTenant = %+v, %v, want %+v, %v", out, err, tc.want, tc.wantErr)
+			if diff := cmp.Diff(tc.want, out); diff != "" || !errors.Is(err, tc.wantErr) {
+				t.Errorf("GetTenant (-want +got):\n%s\nerror = %v, want %v", diff, err, tc.wantErr)
 			}
 		})
 	}

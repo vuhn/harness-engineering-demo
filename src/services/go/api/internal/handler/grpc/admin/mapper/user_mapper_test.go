@@ -1,10 +1,10 @@
 package mapper_test
 
 import (
-	"reflect"
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -28,8 +28,9 @@ func TestToUserListerInput(t *testing.T) {
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			if got := mapper.ToUserListerInput("tok", tc.req); !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("ToUserListerInput = %+v, want %+v", got, tc.want)
+			got := mapper.ToUserListerInput("tok", tc.req)
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("ToUserListerInput (-want +got):\n%s", diff)
 			}
 		})
 	}

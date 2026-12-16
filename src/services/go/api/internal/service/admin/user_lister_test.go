@@ -3,10 +3,10 @@ package admin_test
 import (
 	"context"
 	"errors"
-	"reflect"
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"go.uber.org/mock/gomock"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
@@ -84,8 +84,8 @@ func TestListUsers(t *testing.T) {
 
 			out, err := adminservice.NewUserListerService(m.auth, m.users).ListUsers(context.Background(), tc.in)
 
-			if !errors.Is(err, tc.wantErr) || !reflect.DeepEqual(out, tc.want) {
-				t.Errorf("ListUsers = %+v, %v, want %+v, %v", out, err, tc.want, tc.wantErr)
+			if diff := cmp.Diff(tc.want, out); diff != "" || !errors.Is(err, tc.wantErr) {
+				t.Errorf("ListUsers (-want +got):\n%s\nerror = %v, want %v", diff, err, tc.wantErr)
 			}
 		})
 	}
