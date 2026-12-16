@@ -328,3 +328,26 @@ func TestIntegrationFindUserByID(t *testing.T) {
 		})
 	}
 }
+
+// The function may have changed another store by the time it returns, so a
+// caller who gave up meanwhile does not stop the commit.
+func TestIntegrationUnitOfWorkCommitsAfterCancel(t *testing.T) {
+	uow, pool := newUnitOfWork(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	err := uow.Do(ctx, model.Locks{TenantID: acme}, func(context.Context, gateway.Repositories) error {
+		cancel()
+		return nil
+	})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	var held int
+	if err := pool.QueryRow(context.Background(),
+		"SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND state = 'idle in transaction'").
+		Scan(&held); err != nil || held != 0 {
+		t.Errorf("open transactions = %d, %v, want 0", held, err)
+	}
+}

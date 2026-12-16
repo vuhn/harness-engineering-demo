@@ -62,3 +62,7 @@ body {
 .sign-in .ant-alert {
   margin-bottom: 16px;
 }
+
+.role-select {
+  min-width: 10rem;
+}

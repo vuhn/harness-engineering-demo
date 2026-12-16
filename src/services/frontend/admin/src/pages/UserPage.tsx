@@ -5,10 +5,9 @@ import { ApiError } from '../api/client'
 import { getUser, type Membership } from '../api/users'
 import { LoadError } from '../components/LoadError'
 import { RenameUserForm } from '../components/RenameUserForm'
+import { roleNames } from '../components/roles'
 import { useLoad } from '../components/useLoad'
 import { platformAdmin, userStatus } from '../components/userTags'
-
-const roles: Record<Membership['role'], string> = { tenant_admin: 'Tenant admin', member: 'Member', custom: 'Custom role' }
 
 const columns: TableColumnsType<Membership> = [
   { title: 'Tenant', dataIndex: 'tenant_name' },
@@ -18,7 +17,7 @@ const columns: TableColumnsType<Membership> = [
     render: (status: Membership['tenant_status']) =>
       status === 'active' ? <Tag color="green">Active</Tag> : <Tag color="orange">Suspended</Tag>,
   },
-  { title: 'Role', dataIndex: 'role', render: (role: Membership['role']) => roles[role] },
+  { title: 'Role', dataIndex: 'role', render: (role: Membership['role']) => roleNames[role] },
 ]
 
 // api answers 400 for an address that is not an ID, which names no user either.

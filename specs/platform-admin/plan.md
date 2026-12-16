@@ -13,6 +13,7 @@ What stays, to keep a large PR reviewable:
 - One commit per step (`T4.1`, `T4.2`, ...), each passing the project check, in the order written.
 - Every step carries its own automated test: an `api` RPC has a call in `cmd/api` and a live test in `tests/integration`, a gateway step a gateway e2e, a web step a Vitest. The web check of the task is on top of these, not instead.
 - One contract per task, approved before code, with an access row for every RPC.
+- **T6, T7 and T8 are one PR with one contract** (the user's choice, 2026-12-16, to release sooner; `tasks/T6-T8-contract.md`). The commits per step stay.
 - `task-reviewer` on every task, and `authz-reviewer` on every task that changes authorization (all of them: T1 changes `permissions-list.md`).
 - Each service's skill is loaded before editing it.
 
@@ -64,9 +65,9 @@ Labels: `infra` is the local environment only (containers, configuration); `prot
 | T3 | done | api, gateway, admin | Feature: sign-in | A user signs in and out on the web. | 20 | T1, T2 | `api` now needs a database and a secret (`make run`); the web app needs sign-in and a running stack | on the web: sign in as `admin`, try a wrong password, repeat until limited, sign out | revert |
 | T4 | done | api, gateway, admin, proto | Feature: tenant list | A platform admin sees the tenants on the web; the demo endpoint is gone. | 27 | T1, T2, T3 | `api` now needs OpenFGA too; `SayHello` is removed | on the web: `admin` sees three tenants; `alice` sees "not allowed" | revert |
 | T5 | done | api, admin | Feature: users | A platform admin lists, searches, creates, views and edits users on the web. | 24 | T1, T2, T3, T4 | additive | on the web: create a user, search for them, rename them, then sign in as them | revert |
-| T6 | todo | api, admin | Feature: create and manage a tenant | A platform admin creates and renames a tenant and switches its assistant on the web. | 23 | T2, T4, T5 | additive | on the web: create a tenant with a first admin, rename it, switch the assistant | revert |
-| T7 | todo | api, admin, proto | Feature: suspend and delete a tenant | A platform admin suspends, reactivates and deletes a tenant on the web. | 13.5 | T4, T6 | additive; the temporary breaking-check ignore is dropped | on the web: suspend, reactivate, then delete a tenant by typing its name | revert |
-| T8 | todo | api, admin | Feature: tenant members | A platform admin adds, changes and removes tenant members on the web. | 25 | T4, T6 | additive | on the web: add a member, change the role, remove them; try to remove the last tenant admin | revert |
+| T6 | built | api, admin | Feature: create and manage a tenant | A platform admin creates and renames a tenant and switches its assistant on the web. | 23 | T2, T4, T5 | additive | on the web: create a tenant with a first admin, rename it, switch the assistant | revert |
+| T7 | built | api, admin, proto | Feature: suspend and delete a tenant | A platform admin suspends, reactivates and deletes a tenant on the web. | 13.5 | T4, T6 | additive; the temporary breaking-check ignore is dropped | on the web: suspend, reactivate, then delete a tenant by typing its name | revert |
+| T8 | built | api, admin | Feature: tenant members | A platform admin adds, changes and removes tenant members on the web. | 25 | T4, T6 | additive | on the web: add a member, change the role, remove them; try to remove the last tenant admin | revert |
 | T9 | todo | api, admin, docs | Feature: platform admins and user status | A platform admin grants and revokes the role and deactivates and reactivates users on the web. | 23 | T5, T6, T7, T8 | additive | on the web: grant and revoke the role, deactivate a signed-in user, try to revoke the last admin | revert |
 
 Total estimate: 181.5 h. Critical path: T1 -> T2 -> T3 -> T4 -> T5 -> T6 -> T8 -> T9 (168 h). T7 and T8 can run in parallel.

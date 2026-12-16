@@ -78,6 +78,9 @@ type stores struct {
 	users   gateway.UserRepository
 	tenants gateway.TenantRepository
 	access  gateway.AccessChecker
+	members gateway.MembershipRepository
+	work    gateway.UnitOfWork
+	writer  gateway.AccessWriter
 }
 
 // build is the composition root: with newServer, the only code that names
@@ -96,6 +99,9 @@ func build(ctx context.Context, cfg config) (*grpc.Server, func(), error) {
 		users:   postgres.NewUserRepository(pool),
 		tenants: postgres.NewTenantRepository(pool),
 		access:  openfga.NewAccessChecker(fga),
+		members: postgres.NewMembershipRepository(pool),
+		work:    postgres.NewUnitOfWork(pool),
+		writer:  openfga.NewAccessWriter(fga),
 	}, slog.New(slog.NewJSONHandler(os.Stderr, nil)))
 	if err != nil {
 		pool.Close()
@@ -131,6 +137,18 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	userCreator := adminservice.NewUserCreatorService(permissions, passwords, data.users, activities)
 	userEditor := adminservice.NewUserEditorService(permissions, data.users, activities)
 
+	accessWrites := servicehelper.NewUnitAccessWriteGuard(data.work, data.writer)
+	tenantCreator := adminservice.NewTenantCreatorService(permissions, accessWrites, activities)
+	memberLister := adminservice.NewMemberListerService(permissions, data.tenants, data.members)
+	memberAdder := adminservice.NewMemberAdderService(permissions, accessWrites, activities)
+	memberRoleChanger := adminservice.NewMemberRoleChangerService(permissions, accessWrites, activities)
+	memberRemover := adminservice.NewMemberRemoverService(permissions, accessWrites, activities)
+	tenantDeleter := adminservice.NewTenantDeleterService(permissions, accessWrites, activities)
+	tenantReactivator := adminservice.NewTenantReactivatorService(permissions, accessWrites, activities)
+	tenantSuspender := adminservice.NewTenantSuspenderService(permissions, accessWrites, activities)
+	tenantAssistant := adminservice.NewTenantAssistantSetterService(permissions, accessWrites, activities)
+	tenantRenamer := adminservice.NewTenantRenamerService(permissions, data.tenants, activities)
+
 	// the order matters: the request id first, and the response log outside the
 	// error interceptor, to see the status the caller gets
 	srv := grpc.NewServer(grpc.ChainUnaryInterceptor(
@@ -139,7 +157,12 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 		interceptor.ErrorInterceptor(logger),
 	))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
-	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(tenantLister, tenantViewer, validator))
+	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(adminhandler.TenantUseCases{
+		Lister: tenantLister, Viewer: tenantViewer, Creator: tenantCreator, Members: memberLister, Deleter: tenantDeleter, Reactivator: tenantReactivator, Suspender: tenantSuspender, AssistantSetter: tenantAssistant, Renamer: tenantRenamer,
+	}, validator))
+	adminv1.RegisterMembershipServiceServer(srv, adminhandler.NewMembershipHandler(adminhandler.MembershipUseCases{
+		Adder: memberAdder, Changer: memberRoleChanger, Remover: memberRemover,
+	}, validator))
 	adminv1.RegisterUserServiceServer(srv, adminhandler.NewUserHandler(userLister, userViewer, userCreator, userEditor, validator))
 	healthpb.RegisterHealthServer(srv, health.NewServer())
 	return srv, nil

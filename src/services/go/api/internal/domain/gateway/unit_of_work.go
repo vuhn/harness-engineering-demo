@@ -19,6 +19,9 @@ type UnitOfWork interface {
 // Repositories are the stored data as one unit of work sees it.
 type Repositories struct {
 	AccessRecords AccessRecordRepository
+	Tenants       TenantStore
+	Memberships   MembershipStore
+	Users         UserRepository
 }
 
 // AccessRecordRepository reads every record that grants access, a page at a

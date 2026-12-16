@@ -12,11 +12,23 @@ MOCK_SOURCES := \
 	internal/domain/gateway/token_issuer.go \
 	internal/usecase/sign_in.go \
 	internal/usecase/helper/authorizer.go \
+	internal/usecase/helper/access_write_guard.go \
 	internal/domain/gateway/token_verifier.go \
 	internal/domain/gateway/access_checker.go \
 	internal/domain/gateway/tenant_repository.go \
+	internal/domain/gateway/membership_repository.go \
 	internal/usecase/admin/tenant_lister.go \
 	internal/usecase/admin/tenant_viewer.go \
+	internal/usecase/admin/member_remover.go \
+	internal/usecase/admin/member_role_changer.go \
+	internal/usecase/admin/member_adder.go \
+	internal/usecase/admin/member_lister.go \
+	internal/usecase/admin/tenant_deleter.go \
+	internal/usecase/admin/tenant_reactivator.go \
+	internal/usecase/admin/tenant_suspender.go \
+	internal/usecase/admin/tenant_assistant_setter.go \
+	internal/usecase/admin/tenant_renamer.go \
+	internal/usecase/admin/tenant_creator.go \
 	internal/usecase/admin/user_lister.go \
 	internal/usecase/admin/user_viewer.go \
 	internal/usecase/admin/user_creator.go \

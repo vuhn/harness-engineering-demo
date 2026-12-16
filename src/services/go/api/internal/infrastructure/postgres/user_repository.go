@@ -15,14 +15,14 @@ import (
 
 // UserRepository implements gateway.UserRepository.
 type UserRepository struct {
-	pool *pgxpool.Pool
+	db querier
 }
 
 var _ gateway.UserRepository = (*UserRepository)(nil)
 
 // NewUserRepository returns a repository on the pool.
 func NewUserRepository(pool *pgxpool.Pool) *UserRepository {
-	return &UserRepository{pool: pool}
+	return &UserRepository{db: pool}
 }
 
 // FindUser implements gateway.UserRepository (db-design.md Q1).
@@ -33,7 +33,7 @@ func (r *UserRepository) FindUser(ctx context.Context, username string) (*model.
 	}
 	var u model.User
 	var status string
-	err := r.pool.QueryRow(ctx, "SELECT id, password_hash, status FROM users WHERE lower(username) = lower($1)", username).
+	err := r.db.QueryRow(ctx, "SELECT id, password_hash, status FROM users WHERE lower(username) = lower($1)", username).
 		Scan(&u.ID, &u.PasswordHash, &status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -49,7 +49,7 @@ func (r *UserRepository) FindUser(ctx context.Context, username string) (*model.
 func (r *UserRepository) FindUserByID(ctx context.Context, userID string) (*model.User, error) {
 	var u model.User
 	var status string
-	err := r.pool.QueryRow(ctx, "SELECT id, status FROM users WHERE id = $1", userID).Scan(&u.ID, &status)
+	err := r.db.QueryRow(ctx, "SELECT id, status FROM users WHERE id = $1", userID).Scan(&u.ID, &status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -66,7 +66,7 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`)
 // ListUsers implements gateway.UserRepository (db-design.md Q7, Q8, Q9).
 func (r *UserRepository) ListUsers(ctx context.Context, params model.ListUsersParams) ([]model.User, error) {
 	query, args := listUsersQuery(params)
-	rows, err := r.pool.Query(ctx, query, args...)
+	rows, err := r.db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +108,7 @@ func listUsersQuery(params model.ListUsersParams) (string, []any) {
 func (r *UserRepository) FindUserProfile(ctx context.Context, userID string) (*model.User, error) {
 	var u model.User
 	var status string
-	err := r.pool.QueryRow(ctx, "SELECT u.id, u.username, u.display_name, u.status, u.created_at, pa.user_id IS NOT NULL "+
+	err := r.db.QueryRow(ctx, "SELECT u.id, u.username, u.display_name, u.status, u.created_at, pa.user_id IS NOT NULL "+
 		"FROM users u LEFT JOIN platform_admins pa ON pa.user_id = u.id WHERE u.id = $1", userID).
 		Scan(&u.ID, &u.Username, &u.DisplayName, &status, &u.CreatedAt, &u.PlatformAdmin)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -123,7 +123,7 @@ func (r *UserRepository) FindUserProfile(ctx context.Context, userID string) (*m
 
 // ListUserMemberships implements gateway.UserRepository (db-design.md Q10).
 func (r *UserRepository) ListUserMemberships(ctx context.Context, userID string) ([]model.UserMembership, error) {
-	rows, err := r.pool.Query(ctx, "SELECT t.id, t.name, t.status, m.role "+
+	rows, err := r.db.Query(ctx, "SELECT t.id, t.name, t.status, m.role "+
 		"FROM tenant_memberships m JOIN tenants t ON t.id = m.tenant_id "+
 		"WHERE m.user_id = $1 AND t.deleted_at IS NULL ORDER BY lower(t.name), t.id", userID)
 	if err != nil {
@@ -148,7 +148,7 @@ func (r *UserRepository) CreateUser(ctx context.Context, params model.CreateUser
 	}
 	var u model.User
 	var status string
-	err = r.pool.QueryRow(ctx, "INSERT INTO users (id, username, display_name, password_hash) VALUES ($1, $2, $3, $4) "+
+	err = r.db.QueryRow(ctx, "INSERT INTO users (id, username, display_name, password_hash) VALUES ($1, $2, $3, $4) "+
 		"ON CONFLICT ((lower(username))) DO NOTHING RETURNING id, username, display_name, status, created_at",
 		id.String(), params.Username, params.DisplayName, params.PasswordHash).
 		Scan(&u.ID, &u.Username, &u.DisplayName, &status, &u.CreatedAt)
@@ -166,7 +166,7 @@ func (r *UserRepository) CreateUser(ctx context.Context, params model.CreateUser
 func (r *UserRepository) RenameUser(ctx context.Context, userID, displayName string) (*model.User, error) {
 	var u model.User
 	var status string
-	err := r.pool.QueryRow(ctx, "UPDATE users SET display_name = $2, updated_at = now() WHERE id = $1 "+
+	err := r.db.QueryRow(ctx, "UPDATE users SET display_name = $2, updated_at = now() WHERE id = $1 "+
 		"RETURNING id, username, display_name, status, created_at, "+
 		"EXISTS (SELECT 1 FROM platform_admins pa WHERE pa.user_id = users.id)", userID, displayName).
 		Scan(&u.ID, &u.Username, &u.DisplayName, &status, &u.CreatedAt, &u.PlatformAdmin)

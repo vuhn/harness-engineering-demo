@@ -25,3 +25,29 @@ type TenantViewer struct {
 	Tenant
 	AssistantEnabled bool
 }
+
+// TenantCreator is the output of admin.TenantCreator.CreateTenant.
+type TenantCreator struct {
+	Tenant
+}
+
+// TenantRenamer is the output of admin.TenantRenamer.RenameTenant.
+type TenantRenamer struct {
+	Tenant
+}
+
+// TenantAssistantSetter is the output of
+// admin.TenantAssistantSetter.SetTenantAssistant.
+type TenantAssistantSetter struct {
+	Tenant
+}
+
+// TenantSuspender is the output of admin.TenantSuspender.SuspendTenant.
+type TenantSuspender struct {
+	Tenant
+}
+
+// TenantReactivator is the output of admin.TenantReactivator.ReactivateTenant.
+type TenantReactivator struct {
+	Tenant
+}

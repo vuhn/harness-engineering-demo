@@ -5,7 +5,7 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 ## The demo greeting contract is deleted in `v1`
 - **Reason:** `proto/core/v1/core.proto` held only the demo `SayHello`. Its only clients were the gateway and tests of this repo.
 - **Rejected:** a `v2` package, which `proto-conventions.md` asks of a breaking change and which would exist only to delete a demo.
-- **Accepted cost:** `buf breaking` ignores `core/v1/core.proto` until the removal is on `main`; the entry is then dropped (platform-admin T7).
+- **Accepted cost:** `buf breaking` ignored `core/v1/core.proto` until the removal was on `main`. Closed: platform-admin T7 dropped the entry (2026-12-16).
 - **Where:** `proto/buf.yaml`, `specs/platform-admin/system-design.md` "Removing `GreetingService`".
 
 ## Admin endpoints are kept apart from tenant endpoints
@@ -213,6 +213,11 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 - **Speed and cleanup:** the data directory is a tmpfs (RAM) with `fsync` off, and the container is removed with its volumes at the end of the run, so no database or volume stays on disk. Measured: 8.9-10.6 s before, 8.4-10.0 s after, so RAM is no real gain here (the time is the command build, argon2 sign-ins and OpenFGA); it stays for the cleanup guarantee. Template cloning is what keeps one migration per run.
 - **Accepted cost:** Docker must run. OpenFGA also runs in a container of its own (`openfga/openfga:v1.23.1`, in-memory datastore, its own key), so the developer's OpenFGA and its database are never touched. A few tests still change rows with SQL as a setup step (a deactivated admin, the `fga-load` states).
 - **Where:** `src/services/go/api/tests/integration/` (`testdata_test.go`, `testdata/`), `tests/integration/postgres_container_test.go` (the container lives with the tests, outside the application layers), `make integration-test`.
+
+## T6, T7 and T8 of platform-admin ship as one PR (2026-12-16)
+- **Reason:** the user's choice, to release sooner. One contract (`specs/platform-admin/tasks/T6-T8-contract.md`), one commit per plan step, both reviewers.
+- **Rejected:** one PR and one contract per task, as `plan.md` had it. Cost accepted: a larger review, and one problem holds back three features.
+- **Where:** `specs/platform-admin/plan.md`, "One task is one feature".
 
 ## <Decision title>
 - **Reason:** why this was chosen.

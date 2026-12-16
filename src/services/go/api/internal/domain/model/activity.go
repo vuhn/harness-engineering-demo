@@ -5,6 +5,16 @@ type Action string
 
 // The actions.
 const (
+	ActionTenantCreate        Action = "tenant.create"
+	ActionTenantEdit          Action = "tenant.edit"
+	ActionTenantAssistantEdit Action = "tenant.set_assistant"
+	ActionTenantSuspend       Action = "tenant.suspend"
+	ActionTenantReactivate    Action = "tenant.reactivate"
+	ActionTenantDelete        Action = "tenant.delete"
+	ActionMembershipCreate    Action = "membership.create"
+	ActionMembershipEdit      Action = "membership.edit"
+	ActionMembershipDelete    Action = "membership.delete"
+
 	ActionUserCreate Action = "user.create"
 	ActionUserEdit   Action = "user.edit"
 )

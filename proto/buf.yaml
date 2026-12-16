@@ -17,7 +17,3 @@ lint:
 breaking:
   use:
     - FILE
-  # Temporary (docs/harness/decisions.md): core.proto held only the demo GreetingService, which was
-  # removed with its file. Drop this entry once that removal is on main.
-  ignore:
-    - core/v1/core.proto
