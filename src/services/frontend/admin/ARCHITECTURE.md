@@ -1,6 +1,6 @@
 # Platform admin web app
 
-The React app for the platform admin (`docs/features-list.md`, PA1 to PA7). Today it has sign-in, sign-out, a home page, a tenant list, and the users: list and search, create, view and rename, all from the API. `docs/harness/layer-structure.md` does not apply to frontend apps.
+The React app for the platform admin (`docs/features-list.md`, PA1 to PA7). Today it has sign-in, sign-out, a home page, the tenants (list, create, view, rename, assistant switch, suspend, reactivate, delete and members) and the users (list and search, create, view and rename), all from the API. `docs/harness/layer-structure.md` does not apply to frontend apps.
 
 Stack: React and TypeScript, built by Vite; Ant Design for the UI; React Router; Vitest and Testing Library; oxlint (rules in `.oxlintrc.json`, including the Rules of Hooks). Needs Node 22.22 or later.
 
@@ -17,7 +17,7 @@ npm run check   # lint, tests, type check and build (part of scripts/check.sh)
 | `src/api/` | The only calls to the gateway (`client.ts`), sign-in (`auth.ts`), tenants (`tenants.ts`), users (`users.ts`) and the kept token (`session.ts`) |
 | `src/layout/` | The sidebar and content frame |
 | `src/pages/` | One component per route |
-| `src/components/` | Parts of pages: `TenantList.tsx`, the user forms, and the loading and failure handling (`useLoad.ts`, `LoadError.tsx`) |
+| `src/components/` | Parts of pages: `TenantList.tsx`, `TenantMembers.tsx`, the tenant and user forms, `ConfirmDialog.tsx` for destructive actions, `UserPicker.tsx`, and the loading and failure handling (`useLoad.ts`, `LoadError.tsx`) |
 
 ## Rules
 

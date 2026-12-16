@@ -8,11 +8,11 @@ Every folder named in this document is under `internal/`, except `cmd/`, `migrat
 
 | Layer | Folder | Files |
 | --- | --- | --- |
-| model | `domain/model` | `user.go`, `sign_in.go`, `permission.go`, `tenant.go`, `access.go`, `activity.go`, `lock.go` |
+| model | `domain/model` | `user.go`, `sign_in.go`, `permission.go`, `tenant.go`, `membership.go`, `access.go`, `activity.go`, `lock.go` |
 | errors | `internal/apperror` | `app_error.go` (`AppError` and its gRPC status), `errors.go` (the errors and their codes) |
 | gateway | `domain/gateway` | one interface per collaborator |
-| usecase | `usecase`, `usecase/admin` | one interface per operation, with `input/`, `output/`; `helper/authorizer.go` |
-| service | `service`, `service/admin` | one file per operation; `helper/` (authorizer, access tuples, page token) |
+| usecase | `usecase`, `usecase/admin` | one interface per operation, with `input/`, `output/`; `helper/authorizer.go`, `helper/access_write_guard.go` |
+| service | `service`, `service/admin` | one file per operation; `helper/` (authorizer, access write guard, access tuples, page token) |
 | infrastructure | `infrastructure/<technology>` | `postgres`, `openfga`, `argon2`, `jwt`, `memory`, `slog` (activity log) |
 | handler | `handler/grpc`, `handler/grpc/admin` | one handler per service, with `mapper/`; `helper/` (validator, client address, bearer token) |
 | middleware | `handler/interceptor` | `error_interceptor.go`, `logging_interceptor.go` |
@@ -33,7 +33,9 @@ Every operation behind an RPC except sign-in calls `usecase/helper.Authorizer` f
 
 Kept in `admin/` folders of `handler/grpc` (with `admin/mapper/`), `usecase` and `service` (`layer-structure.md` "Separating an audience"). `domain/` and `infrastructure/` are shared.
 
-`handler/grpc/admin.TenantHandler -> usecase/admin.TenantLister, TenantViewer -> service/admin -> Authorizer, gateway.TenantRepository -> infrastructure/postgres`.
+`handler/grpc/admin.TenantHandler -> usecase/admin` (one `Tenant*` interface per operation, and `MemberLister`) `-> service/admin -> Authorizer, gateway.TenantRepository, MembershipRepository -> infrastructure/postgres`.
+
+**Changes of access** (create, suspend, reactivate, delete, assistant switch, add, change and remove a member). `MembershipHandler` and `TenantHandler` -> `service/admin -> Authorizer`, then `AccessWriteGuard`: one unit of work locks `access` (shared) and the tenant row (create inserts it), the operation changes the rows through the transaction's repositories, the guard sends the tuples in one OpenFGA `Write`, then commits. A refused change or a failed `Write` stores nothing. A failed commit leaves the tuples, and repeating the action repairs it. The commit is not cancelled with the request. Rename takes no lock and writes no tuple. A change that would leave a tenant without an active `tenant_admin` is refused under the tenant lock.
 
 `handler/grpc/admin.UserHandler -> usecase/admin.UserLister, UserViewer, UserCreator, UserEditor -> service/admin -> Authorizer, gateway.UserRepository (also PasswordHasher, ActivityRecorder) -> infrastructure/postgres, argon2, slog`.
 

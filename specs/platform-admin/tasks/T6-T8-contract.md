@@ -156,5 +156,9 @@ Defaults, to confirm at approval:
 - `SetTenantAssistant`, rename and member changes are allowed on a suspended tenant.
 - The members list is a section of the tenant page, not its own route.
 
+## Changes during implementation
+- Commits are not one per step everywhere: T6.3 with T6.4, T7.1-T7.3, T8.1-T8.4 and T8.5-T8.7 share a commit, and T6.6 shares one with T7.4.
+- `GetTenant`'s response is unchanged; after a member change the page reads the tenant again for its counts.
+
 ## Blockers / Next step
-Implementation in progress.
+Implemented; review pending.

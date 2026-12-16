@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Harness engineering demo: a harness for building software with coding agents, plus two backend services and a web app. `src/services/go/api` is a Go gRPC service (layered per `docs/harness/layer-structure.md`) that implements the shared contract in `proto/`; `src/services/go/gateway` is the REST edge in front of it (`grpc-gateway`, no business layers); `src/services/frontend/admin` is the platform admin web app (React, Vite, Ant Design; sign-in, the tenant list and the user pages work); generated stubs live in `proto/go` and `proto/python` and are shared, never copied into a service.
+Harness engineering demo: a harness for building software with coding agents, plus two backend services and a web app. `src/services/go/api` is a Go gRPC service (layered per `docs/harness/layer-structure.md`) that implements the shared contract in `proto/`; `src/services/go/gateway` is the REST edge in front of it (`grpc-gateway`, no business layers); `src/services/frontend/admin` is the platform admin web app (React, Vite, Ant Design; sign-in, the tenant and user pages work); generated stubs live in `proto/go` and `proto/python` and are shared, never copied into a service.
 
 > Sections still holding `<...>` are not adopted yet (no Python service exists; the permission model is in `src/services/go/api/openfga/`, and `api`'s admin RPCs check it).
 
