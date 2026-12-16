@@ -1,0 +1,16 @@
+request:
+  pageSize: 2
+  pageToken: WyJhbGljZSIsIjAwMDAwMDAxLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwMiJd
+response:
+  users:
+    - id: 00000001-0000-4000-8000-000000000003
+      username: bob
+      displayName: Bob
+      status: active
+      createdAt: 2026-01-03T00:00:00Z
+    - id: 00000001-0000-4000-8000-000000000004
+      username: carol
+      displayName: Carol
+      status: active
+      createdAt: 2026-01-04T00:00:00Z
+  nextPageToken: WyJjYXJvbCIsIjAwMDAwMDAxLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAwMDAwNCJd

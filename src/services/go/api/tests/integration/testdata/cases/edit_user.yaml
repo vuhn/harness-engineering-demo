@@ -1,0 +1,10 @@
+request:
+  userId: 00000001-0000-4000-8000-000000000002
+  displayName: Alice A
+response:
+  user:
+    id: 00000001-0000-4000-8000-000000000002
+    username: alice
+    displayName: Alice A
+    status: active
+    createdAt: 2026-01-02T00:00:00Z

@@ -1,0 +1,10 @@
+# the caller that creates the user gets this; its username is the one it asked for
+request:
+  username: nora
+  displayName: Nora
+  password: a long password
+response:
+  user:
+    username: nora
+    displayName: Nora
+    status: active

@@ -1,0 +1,11 @@
+request:
+  pageSize: 2
+  pageToken: WyJHbG9iZXgiLCIwMDAwMDAwMi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDIiXQ
+response:
+  tenants:
+    - id: 00000002-0000-4000-8000-000000000003
+      name: Initech
+      status: active
+      tenantAdminCount: 1
+      memberCount: 2
+      createdAt: 2026-02-03T00:00:00Z

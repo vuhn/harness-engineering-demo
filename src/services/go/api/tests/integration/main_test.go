@@ -1,6 +1,10 @@
-// Package integration runs the built commands of api against the local Postgres
-// and OpenFGA, in throwaway databases and stores (make integration-test). Every
-// test is skipped when they are not configured.
+// Package integration runs the built commands of api against a Postgres in a
+// Testcontainers container, loaded per test with the YAML fixtures of
+// testdata/fixtures (never the seeds), and the local OpenFGA in throwaway
+// stores (make integration-test). Every test is skipped when it is not configured.
+//
+// A test of a call reads its request and the response it expects from
+// testdata/cases and compares the response with go-cmp.
 package integration
 
 import (
@@ -41,16 +45,39 @@ var buildCommands = sync.OnceValue(func() error {
 	return nil
 })
 
-func TestMain(m *testing.M) {
+func TestMain(m *testing.M) { os.Exit(run(m)) }
+
+// run starts the containers of this run when TEST_INTEGRATION is set (make
+// integration-test), and always removes them and the built commands at its end.
+// Without it every test is skipped and Docker is not used.
+func run(m *testing.M) int {
 	dir, err := os.MkdirTemp("", "api-integration-*")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return 1
 	}
 	binDir = dir
-	code := m.Run()
-	_ = os.RemoveAll(dir)
-	os.Exit(code)
+	defer os.RemoveAll(dir)
+	if os.Getenv("TEST_INTEGRATION") != "" {
+		ctx := context.Background()
+		pg, err := startPostgres(ctx, moduleDir+"/migrations")
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		defer pg.Terminate()
+		sharedPostgres = pg
+		fga, err := startOpenFGA(ctx)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		defer fga.Terminate()
+		// the helpers of openfgatest read the server from here
+		os.Setenv("TEST_FGA_API_URL", fga.url)
+		os.Setenv("TEST_FGA_API_TOKEN", fgaKey)
+	}
+	return m.Run()
 }
 
 // command is the built command name with only env as its environment. The

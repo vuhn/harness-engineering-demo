@@ -1,0 +1,4 @@
+- id: 00000003-0000-4000-8000-000000000001
+  tenant_id: 00000002-0000-4000-8000-000000000001
+  name: Auditor
+  description: A custom role

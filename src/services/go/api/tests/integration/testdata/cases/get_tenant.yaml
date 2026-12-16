@@ -1,0 +1,11 @@
+request:
+  tenantId: 00000002-0000-4000-8000-000000000001
+response:
+  tenant:
+    id: 00000002-0000-4000-8000-000000000001
+    name: Acme
+    status: active
+    tenantAdminCount: 1
+    memberCount: 4
+    createdAt: 2026-02-01T00:00:00Z
+  assistantEnabled: true
