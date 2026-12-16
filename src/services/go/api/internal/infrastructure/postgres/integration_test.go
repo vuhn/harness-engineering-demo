@@ -3,10 +3,10 @@ package postgres_test
 import (
 	"context"
 	"errors"
-	"reflect"
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
@@ -322,8 +322,8 @@ func TestIntegrationFindUserByID(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			got, err := postgres.NewUserRepository(pool).FindUserByID(context.Background(), tc.id)
 
-			if err != nil || !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("FindUserByID = %+v, %v, want %+v", got, err, tc.want)
+			if diff := cmp.Diff(tc.want, got); diff != "" || err != nil {
+				t.Errorf("FindUserByID (-want +got):\n%s\nerror = %v", diff, err)
 			}
 		})
 	}

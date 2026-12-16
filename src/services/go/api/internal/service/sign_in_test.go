@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"go.uber.org/mock/gomock"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
@@ -163,8 +163,8 @@ func TestPasswordSignIn(t *testing.T) {
 			if !errors.Is(err, tc.wantErr) || fmt.Sprint(err) != tc.wantText {
 				t.Errorf("err = %v, want %v reading %q", err, tc.wantErr, tc.wantText)
 			}
-			if !reflect.DeepEqual(out, tc.wantOut) {
-				t.Errorf("out = %+v, want %+v", out, tc.wantOut)
+			if diff := cmp.Diff(tc.wantOut, out); diff != "" {
+				t.Errorf("out (-want +got):\n%s", diff)
 			}
 		})
 	}

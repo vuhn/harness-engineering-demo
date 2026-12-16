@@ -3,10 +3,10 @@ package admin_test
 import (
 	"context"
 	"errors"
-	"reflect"
 	"testing"
 	"time"
 
+	"github.com/google/go-cmp/cmp"
 	"go.uber.org/mock/gomock"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
@@ -80,8 +80,8 @@ func TestGetUser(t *testing.T) {
 			out, err := adminservice.NewUserViewerService(m.auth, m.users).
 				GetUser(context.Background(), input.UserViewer{Token: "tok", UserID: "u9"})
 
-			if !errors.Is(err, tc.wantErr) || !reflect.DeepEqual(out, tc.want) {
-				t.Errorf("GetUser = %+v, %v, want %+v, %v", out, err, tc.want, tc.wantErr)
+			if diff := cmp.Diff(tc.want, out); diff != "" || !errors.Is(err, tc.wantErr) {
+				t.Errorf("GetUser (-want +got):\n%s\nerror = %v, want %v", diff, err, tc.wantErr)
 			}
 		})
 	}
