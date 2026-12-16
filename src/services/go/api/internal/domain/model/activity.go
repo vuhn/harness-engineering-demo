@@ -7,7 +7,7 @@ type Action string
 const (
 	ActionTenantCreate        Action = "tenant.create"
 	ActionTenantEdit          Action = "tenant.edit"
-	ActionTenantAssistantEdit Action = "tenant.assistant.edit"
+	ActionTenantAssistantEdit Action = "tenant.set_assistant"
 	ActionTenantSuspend       Action = "tenant.suspend"
 	ActionTenantReactivate    Action = "tenant.reactivate"
 	ActionTenantDelete        Action = "tenant.delete"
