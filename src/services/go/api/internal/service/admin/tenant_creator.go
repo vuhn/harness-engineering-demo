@@ -34,7 +34,7 @@ func NewTenantCreatorService(authorizer usecasehelper.Authorizer, guard usecaseh
 func (s *TenantCreatorService) CreateTenant(ctx context.Context, in input.TenantCreator) (*output.TenantCreator, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformTenantCreate, model.PlatformObject)
 	if err != nil {
-		return nil, fmt.Errorf("create tenant: %w", err)
+		return nil, err
 	}
 	var tenant *model.Tenant
 	locks := model.Locks{Access: model.AccessLockShared}
@@ -44,17 +44,17 @@ func (s *TenantCreatorService) CreateTenant(ctx context.Context, in input.Tenant
 		}
 		tenant, err = repos.Tenants.CreateTenant(ctx, model.CreateTenantParams{Name: in.Name, AdminUserID: in.AdminUserID})
 		if err != nil {
-			return nil, err
+			return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("create tenant: %w", err))
 		}
 		member, err := helper.MembershipTuple(model.Membership{TenantID: tenant.ID, UserID: in.AdminUserID, Role: model.RoleTenantAdmin})
 		if err != nil {
-			return nil, apperror.ErrInternal.WithCause(err)
+			return nil, err
 		}
 		tuples := helper.TenantTuples(model.TenantAccess{TenantID: tenant.ID, Status: tenant.Status})
 		return &model.AccessChange{Writes: append(tuples, *member)}, nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("create tenant: %w", err)
+		return nil, err
 	}
 	s.activities.Record(ctx, model.Activity{ActorID: actorID, Action: model.ActionTenantCreate,
 		TargetID: tenant.ID, TenantID: tenant.ID})
@@ -66,7 +66,7 @@ func (s *TenantCreatorService) CreateTenant(ctx context.Context, in input.Tenant
 func requireActiveUser(ctx context.Context, users gateway.UserRepository, userID string) error {
 	user, err := users.FindUserByID(ctx, userID)
 	if err != nil {
-		return fmt.Errorf("find user: %w", err)
+		return apperror.ErrUnavailable.WithCause(fmt.Errorf("find user: %w", err))
 	}
 	if user == nil {
 		return apperror.ErrNotFound.WithMessage("user not found")

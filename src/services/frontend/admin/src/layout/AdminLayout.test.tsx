@@ -51,3 +51,10 @@ test('a narrow screen keeps the menu closed until its button opens it', async ()
   expect(button.getAttribute('aria-expanded')).toBe('false')
   await waitFor(() => expect(document.activeElement).toBe(button))
 })
+
+test('the menu leads to the platform admins', () => {
+  renderAt('/admins')
+  expect(screen.getByRole('link', { name: 'Platform admins' }).getAttribute('href')).toBe('/admins')
+  expect(menuItem(/Platform admins/).className).toContain('ant-menu-item-selected')
+  expect(menuItem(/Platform admins/).getAttribute('aria-disabled')).not.toBe('true')
+})

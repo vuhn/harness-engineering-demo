@@ -33,11 +33,11 @@ func NewTenantListerService(authorizer usecasehelper.Authorizer, tenants gateway
 // ListTenants implements admin.TenantLister.
 func (s *TenantListerService) ListTenants(ctx context.Context, in input.TenantLister) (*output.TenantLister, error) {
 	if _, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformTenantList, model.PlatformObject); err != nil {
-		return nil, fmt.Errorf("list tenants: %w", err)
+		return nil, err
 	}
 	name, id, err := helper.DecodePageToken(in.PageToken)
 	if err != nil {
-		return nil, fmt.Errorf("list tenants: %w", err)
+		return nil, err
 	}
 	size := in.PageSize
 	if size == 0 {

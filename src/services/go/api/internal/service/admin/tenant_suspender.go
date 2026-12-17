@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/domain/gateway"
 	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
@@ -31,11 +30,11 @@ func NewTenantSuspenderService(authorizer usecasehelper.Authorizer, guard usecas
 func (s *TenantSuspenderService) SuspendTenant(ctx context.Context, in input.TenantSuspender) (*output.TenantSuspender, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformTenantSuspend, model.PlatformObject)
 	if err != nil {
-		return nil, fmt.Errorf("suspend tenant: %w", err)
+		return nil, err
 	}
 	tenant, err := switchStatus(ctx, s.guard, in.TenantID, model.TenantSuspended)
 	if err != nil {
-		return nil, fmt.Errorf("suspend tenant: %w", err)
+		return nil, err
 	}
 	s.activities.Record(ctx, model.Activity{ActorID: actorID, Action: model.ActionTenantSuspend,
 		TargetID: tenant.ID, TenantID: tenant.ID})

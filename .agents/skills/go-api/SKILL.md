@@ -26,7 +26,7 @@ Read `docs/harness/layer-structure.md` first. Skip a step that does not apply. F
 - Inputs live in `usecase/input/<domain>.go`, outputs in `usecase/output/<domain>.go`. An output has its own copied fields and never a `domain/model` type.
 - A gateway method with more than 3 parameters after `ctx` takes one `model.<Action><Model>Params`.
 - Only the composition root (`wire.go` or the project's equivalent) builds the graph, including the validator it injects into every handler (`handler/<transport>/helper.Validator` interface, implemented with `go-playground/validator`). Validator errors become `apperror.ErrInvalidInput`.
-- Errors are `apperror.AppError` (layer-structure.md "Application errors"). Return or wrap them; never build a gRPC status in a handler. Add the cause with `WithCause`, and put only text that is safe to show in `WithMessage`.
+- Errors are `apperror.AppError` (layer-structure.md "Application errors"). A dependency's error becomes one in `service/`, on the line that gets it: `return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("find user: %w", err))`. One that is already an `AppError` is returned as it is (`return nil, err`). Never return a bare `fmt.Errorf` or `errors.New` from `service/` or `handler/`. Never build a gRPC status in a handler. Add the cause with `WithCause`, and put only text that is safe to show in `WithMessage`.
 
 ## Production practices
 Examples and details: [references/best-practices.md](references/best-practices.md). Read it when a task touches any of these.

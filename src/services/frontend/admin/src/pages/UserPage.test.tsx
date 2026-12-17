@@ -98,3 +98,59 @@ test('a user who is not a platform admin sees not allowed and no data', async ()
   expect(await screen.findByText('You are not allowed to see users.')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Save name' })).toBeNull()
 })
+
+const posted = (fetchMock: ReturnType<typeof serve>) =>
+  fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST').map(([url]) => url)
+
+test('deactivating asks first and shows the new status', async () => {
+  const fetchMock = serve((init) =>
+    init?.method === 'POST' ? answer({ user: { ...ann, status: 'deactivated' } }) : answer({ user: ann, memberships: [] }),
+  )
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: 'Deactivate user' }))
+  expect(posted(fetchMock)).toEqual([])
+  fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }))
+
+  expect(await screen.findByRole('button', { name: 'Reactivate user' })).toBeTruthy()
+  expect(screen.getByText('Deactivated')).toBeTruthy()
+  expect(posted(fetchMock)).toEqual(['/v1/platform/users/u1:deactivate'])
+})
+
+test('the last admin stays active and the message is shown', async () => {
+  serve((init) =>
+    init?.method === 'POST'
+      ? answer({ message: 'at least one active platform admin is needed' }, 409)
+      : answer({ user: ann, memberships: [] }),
+  )
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: 'Deactivate user' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }))
+
+  expect(await screen.findByText('at least one active platform admin is needed')).toBeTruthy()
+  expect(screen.getByText('Active')).toBeTruthy()
+})
+
+test('reactivating shows the user as active', async () => {
+  const fetchMock = serve((init) =>
+    init?.method === 'POST' ? answer({ user: ann }) : answer({ user: { ...ann, status: 'deactivated' }, memberships: [] }),
+  )
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: 'Reactivate user' }))
+
+  expect(await screen.findByRole('button', { name: 'Deactivate user' })).toBeTruthy()
+  expect(posted(fetchMock)).toEqual(['/v1/platform/users/u1:reactivate'])
+})
+
+test('a refused reactivation says so', async () => {
+  serve((init) =>
+    init?.method === 'POST'
+      ? answer({ message: 'permission denied' }, 403)
+      : answer({ user: { ...ann, status: 'deactivated' }, memberships: [] }),
+  )
+  open()
+  fireEvent.click(await screen.findByRole('button', { name: 'Reactivate user' }))
+
+  expect(await screen.findByText('You are not allowed to reactivate users.')).toBeTruthy()
+  // the name also holds the spinner, while it fades out
+  expect(screen.getByRole('button', { name: /Reactivate user/ })).toBeTruthy()
+})

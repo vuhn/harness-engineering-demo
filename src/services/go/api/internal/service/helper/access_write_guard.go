@@ -39,7 +39,7 @@ func (g *UnitAccessWriteGuard) Write(ctx context.Context, locks model.Locks,
 		// A caller who goes away must not cut the write short: OpenFGA could
 		// apply it while the rows roll back. The writer has its own time limit.
 		if err := g.writer.Apply(context.WithoutCancel(ctx), *tuples); err != nil {
-			return fmt.Errorf("write access: %w", err)
+			return apperror.ErrUnavailable.WithCause(fmt.Errorf("write access: %w", err))
 		}
 		return nil
 	})
@@ -47,5 +47,5 @@ func (g *UnitAccessWriteGuard) Write(ctx context.Context, locks model.Locks,
 	if err == nil || errors.As(err, &known) {
 		return err
 	}
-	return apperror.ErrUnavailable.WithCause(err)
+	return apperror.ErrUnavailable.WithCause(fmt.Errorf("unit of work: %w", err))
 }

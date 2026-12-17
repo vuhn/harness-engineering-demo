@@ -16,7 +16,6 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/types/known/emptypb"
 
 	gatewaymocks "github.com/vuhn/harness-engineering-demo/api/internal/domain/gateway/mocks"
 	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
@@ -136,32 +135,6 @@ func TestListTenantsEndToEnd(t *testing.T) {
 			}
 			if got := summaries(res.GetTenants()); !slices.Equal(got, tc.wantTenant) {
 				t.Errorf("tenants = %q, want %q", got, tc.wantTenant)
-			}
-		})
-	}
-}
-
-// The RPCs of the admin services that are not built answer nothing.
-func TestUnbuiltAdminRPCs(t *testing.T) {
-	type unbuiltCase struct {
-		method string
-	}
-	tests := map[string]unbuiltCase{
-		"of a served service":        {method: adminv1.UserService_ReactivateUser_FullMethodName},
-		"of another served service":  {method: adminv1.UserService_DeactivateUser_FullMethodName},
-		"of a service not yet there": {method: adminv1.PlatformAdminService_GrantPlatformAdmin_FullMethodName},
-	}
-	for name, tc := range tests {
-		t.Run(name, func(t *testing.T) {
-			srv, err := newServer(config{tokenSecret: testSecret}, stores{}, slog.New(slog.DiscardHandler))
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			err = dial(t, srv).Invoke(as(t, ""), tc.method, &emptypb.Empty{}, &emptypb.Empty{})
-
-			if status.Code(err) != codes.Unimplemented {
-				t.Errorf("code = %v, want Unimplemented (%v)", status.Code(err), err)
 			}
 		})
 	}

@@ -34,7 +34,7 @@ func NewUserCreatorService(authorizer usecasehelper.Authorizer, passwords gatewa
 func (s *UserCreatorService) CreateUser(ctx context.Context, in input.UserCreator) (*output.UserCreator, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformUserCreate, model.PlatformObject)
 	if err != nil {
-		return nil, fmt.Errorf("create user: %w", err)
+		return nil, err
 	}
 	hash, err := s.passwords.Hash(ctx, in.Password)
 	if err != nil {

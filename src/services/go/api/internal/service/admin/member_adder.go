@@ -33,7 +33,7 @@ func NewMemberAdderService(authorizer usecasehelper.Authorizer, guard usecasehel
 func (s *MemberAdderService) AddMember(ctx context.Context, in input.MemberAdder) (*output.MemberAdder, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformMembershipCreate, model.PlatformObject)
 	if err != nil {
-		return nil, fmt.Errorf("add member: %w", err)
+		return nil, err
 	}
 	membership := model.Membership{TenantID: in.TenantID, UserID: in.UserID, Role: model.Role(in.Role)}
 	var out *output.MemberAdder
@@ -46,14 +46,14 @@ func (s *MemberAdderService) AddMember(ctx context.Context, in input.MemberAdder
 		}
 		added, err := repos.Memberships.AddMember(ctx, membership)
 		if err != nil {
-			return nil, err
+			return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("add membership: %w", err))
 		}
 		if !added {
 			return nil, apperror.ErrAlreadyExists.WithMessage("the user is already a member")
 		}
 		member, err := repos.Memberships.FindMember(ctx, model.MembershipKey{TenantID: in.TenantID, UserID: in.UserID})
 		if err != nil {
-			return nil, err
+			return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("find member: %w", err))
 		}
 		if member == nil {
 			return nil, apperror.ErrInternal.WithCause(fmt.Errorf("the added member is not there"))
@@ -62,7 +62,7 @@ func (s *MemberAdderService) AddMember(ctx context.Context, in input.MemberAdder
 		return roleChange(membership)
 	})
 	if err != nil {
-		return nil, fmt.Errorf("add member: %w", err)
+		return nil, err
 	}
 	s.activities.Record(ctx, model.Activity{ActorID: actorID, Action: model.ActionMembershipCreate,
 		TargetID: in.UserID, TenantID: in.TenantID})

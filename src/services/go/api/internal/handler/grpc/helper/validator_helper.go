@@ -40,5 +40,5 @@ func (s *StructValidator) Validate(ctx context.Context, v any) error {
 		first := verrs[0]
 		return apperror.ErrInvalidInput.WithMessage(fmt.Sprintf("%s failed %q", first.Field(), first.Tag()))
 	}
-	return fmt.Errorf("validate input: %w", err) // not a rule failure: becomes Internal
+	return apperror.ErrInternal.WithCause(fmt.Errorf("validate input: %w", err)) // not a rule failure
 }

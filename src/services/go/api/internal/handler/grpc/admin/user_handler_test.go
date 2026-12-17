@@ -20,23 +20,28 @@ import (
 
 // userMocks is what a UserHandler is built from.
 type userMocks struct {
-	validator *helpermocks.MockValidator
-	lister    *usecasemocks.MockUserLister
-	viewer    *usecasemocks.MockUserViewer
-	creator   *usecasemocks.MockUserCreator
-	editor    *usecasemocks.MockUserEditor
+	validator   *helpermocks.MockValidator
+	lister      *usecasemocks.MockUserLister
+	viewer      *usecasemocks.MockUserViewer
+	creator     *usecasemocks.MockUserCreator
+	editor      *usecasemocks.MockUserEditor
+	deactivator *usecasemocks.MockUserDeactivator
+	reactivator *usecasemocks.MockUserReactivator
 }
 
 func newUserHandler(t *testing.T) (userMocks, *admin.UserHandler) {
 	ctrl := gomock.NewController(t)
 	m := userMocks{
-		validator: helpermocks.NewMockValidator(ctrl),
-		lister:    usecasemocks.NewMockUserLister(ctrl),
-		viewer:    usecasemocks.NewMockUserViewer(ctrl),
-		creator:   usecasemocks.NewMockUserCreator(ctrl),
-		editor:    usecasemocks.NewMockUserEditor(ctrl),
+		validator:   helpermocks.NewMockValidator(ctrl),
+		lister:      usecasemocks.NewMockUserLister(ctrl),
+		viewer:      usecasemocks.NewMockUserViewer(ctrl),
+		creator:     usecasemocks.NewMockUserCreator(ctrl),
+		editor:      usecasemocks.NewMockUserEditor(ctrl),
+		deactivator: usecasemocks.NewMockUserDeactivator(ctrl),
+		reactivator: usecasemocks.NewMockUserReactivator(ctrl),
 	}
-	return m, admin.NewUserHandler(m.lister, m.viewer, m.creator, m.editor, m.validator)
+	return m, admin.NewUserHandler(admin.UserUseCases{Lister: m.lister, Viewer: m.viewer, Creator: m.creator,
+		Editor: m.editor, Deactivator: m.deactivator, Reactivator: m.reactivator}, m.validator)
 }
 
 func TestListUsersHandler(t *testing.T) {
@@ -181,6 +186,80 @@ func TestEditUserHandler(t *testing.T) {
 
 			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
 				t.Errorf("EditUser = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestDeactivateUserHandler(t *testing.T) {
+	type deactivateCase struct {
+		setup   func(m userMocks)
+		wantID  string
+		wantErr error
+	}
+	in := input.UserDeactivator{Token: "tok", UserID: "u1"}
+	tests := map[string]deactivateCase{
+		"ok": {wantID: "u1", setup: func(m userMocks) {
+			gomock.InOrder(
+				m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+				m.deactivator.EXPECT().DeactivateUser(gomock.Any(), in).
+					Return(&output.UserDeactivator{User: output.User{ID: "u1"}}, nil),
+			)
+		}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m userMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrLastPlatformAdmin, setup: func(m userMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.deactivator.EXPECT().DeactivateUser(gomock.Any(), in).Return(nil, apperror.ErrLastPlatformAdmin)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			m, handler := newUserHandler(t)
+			tc.setup(m)
+
+			res, err := handler.DeactivateUser(bearer(), &adminv1.DeactivateUserRequest{UserId: "u1"})
+
+			if !errors.Is(err, tc.wantErr) || res.GetUser().GetId() != tc.wantID {
+				t.Errorf("DeactivateUser = %v, %v, want %q, %v", res, err, tc.wantID, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestReactivateUserHandler(t *testing.T) {
+	type reactivateCase struct {
+		setup   func(m userMocks)
+		wantID  string
+		wantErr error
+	}
+	in := input.UserReactivator{Token: "tok", UserID: "u1"}
+	tests := map[string]reactivateCase{
+		"ok": {wantID: "u1", setup: func(m userMocks) {
+			gomock.InOrder(
+				m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+				m.reactivator.EXPECT().ReactivateUser(gomock.Any(), in).
+					Return(&output.UserReactivator{User: output.User{ID: "u1"}}, nil),
+			)
+		}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m userMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrNotFound, setup: func(m userMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.reactivator.EXPECT().ReactivateUser(gomock.Any(), in).Return(nil, apperror.ErrNotFound)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			m, handler := newUserHandler(t)
+			tc.setup(m)
+
+			res, err := handler.ReactivateUser(bearer(), &adminv1.ReactivateUserRequest{UserId: "u1"})
+
+			if !errors.Is(err, tc.wantErr) || res.GetUser().GetId() != tc.wantID {
+				t.Errorf("ReactivateUser = %v, %v, want %q, %v", res, err, tc.wantID, tc.wantErr)
 			}
 		})
 	}

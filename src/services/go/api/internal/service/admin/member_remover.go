@@ -33,7 +33,7 @@ func NewMemberRemoverService(authorizer usecasehelper.Authorizer, guard usecaseh
 func (s *MemberRemoverService) RemoveMember(ctx context.Context, in input.MemberRemover) error {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformMembershipDelete, model.PlatformObject)
 	if err != nil {
-		return fmt.Errorf("remove member: %w", err)
+		return err
 	}
 	key := model.MembershipKey{TenantID: in.TenantID, UserID: in.UserID}
 	found := false
@@ -43,20 +43,20 @@ func (s *MemberRemoverService) RemoveMember(ctx context.Context, in input.Member
 		}
 		member, err := repos.Memberships.FindMember(ctx, key)
 		if err != nil {
-			return nil, err
+			return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("find member: %w", err))
 		}
 		if found = member != nil; found {
 			if err := keepsAdmin(ctx, repos.Memberships, in.TenantID, *member, ""); err != nil {
 				return nil, err
 			}
 			if err := repos.Memberships.RemoveMember(ctx, key); err != nil {
-				return nil, err
+				return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("remove membership: %w", err))
 			}
 		}
 		return &model.AccessChange{Deletes: memberTuples(in.TenantID, in.UserID)}, nil
 	})
 	if err != nil {
-		return fmt.Errorf("remove member: %w", err)
+		return err
 	}
 	if !found {
 		return apperror.ErrNotFound.WithMessage("member not found")

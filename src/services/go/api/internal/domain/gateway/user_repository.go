@@ -31,4 +31,7 @@ type UserRepository interface {
 	// RenameUser sets the display name and returns the user. No such user is nil
 	// with no error.
 	RenameUser(ctx context.Context, userID, displayName string) (*model.User, error)
+	// SetUserStatus sets the status and returns the user. No such user is nil
+	// with no error.
+	SetUserStatus(ctx context.Context, userID string, status model.UserStatus) (*model.User, error)
 }

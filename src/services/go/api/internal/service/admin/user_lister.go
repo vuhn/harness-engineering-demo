@@ -30,12 +30,12 @@ func NewUserListerService(authorizer usecasehelper.Authorizer, users gateway.Use
 // ListUsers implements admin.UserLister.
 func (s *UserListerService) ListUsers(ctx context.Context, in input.UserLister) (*output.UserLister, error) {
 	if _, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformUserList, model.PlatformObject); err != nil {
-		return nil, fmt.Errorf("list users: %w", err)
+		return nil, err
 	}
 	// usernames are unique, so the page starts after a username alone
 	username, _, err := helper.DecodePageToken(in.PageToken)
 	if err != nil {
-		return nil, fmt.Errorf("list users: %w", err)
+		return nil, err
 	}
 	size := in.PageSize
 	if size == 0 {

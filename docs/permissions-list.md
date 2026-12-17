@@ -1,6 +1,6 @@
 # Knowledge Hub — Permissions List
 
-This is the permission source: what actions exist and who may do them. Features are in `features-list.md`. Change this file first when permissions change. So far code implements public sign-in, every `platform.tenant.*` and `platform.membership.*` key, `platform.user.create`, `platform.user.list`, `platform.user.view` and `platform.user.edit`, with their rules; no other key is checked yet.
+This is the permission source: what actions exist and who may do them. Features are in `features-list.md`. Change this file first when permissions change. So far code implements public sign-in and every `platform.*` key, with their rules; no `tenant.*` key is checked by an entry point yet.
 
 ## Key format
 
@@ -28,6 +28,7 @@ There is no sharing. Tenants also define custom roles (A2). A custom role grants
 
 - A check fails closed: an error or an unknown case is denied.
 - A deactivated user is denied everything.
+- A change of who may act (`platform.admin.*`, `platform.user.deactivate`, `platform.user.reactivate`) checks its key again at the moment it takes effect, so a caller who lost the right meanwhile is refused.
 - "Last active" counts active users only: a deactivated `tenant_admin` or platform admin can still be removed, demoted or revoked.
 - In a suspended or deleted tenant, every `tenant.*` permission is denied. `platform.*` permissions still work.
 - With the AI assistant switched off for a tenant (PA9), every AI action is denied there. Switching it needs `platform.tenant.assistant.edit`.

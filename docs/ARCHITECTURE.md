@@ -1,6 +1,6 @@
 # Knowledge Hub — System Architecture
 
-First system overview. It describes the **target**; today only the `api` gRPC service with sign-in, the platform admin's tenant and membership management, and user list, search, view, creation and rename, the `gateway` REST edge (`POST /v1/auth/login` and `/v1/platform/...`; no SSE or CORS yet), the platform admin web app (sign-in, sign-out, the tenant and user pages), the `api` database schema (`api/db-schema.md`), the local OpenFGA with the platform and tenant model and its operator commands (`fga-setup`, `fga-load`, checked by the admin RPCs), and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
+First system overview. It describes the **target**; today only the `api` gRPC service with sign-in, the platform admin's management of tenants, memberships, users (their status included) and platform admins, the `gateway` REST edge (`POST /v1/auth/login` and `/v1/platform/...`; no SSE or CORS yet), the platform admin web app (sign-in, sign-out, the tenant, user and platform admin pages), the `api` database schema (`api/db-schema.md`), the local OpenFGA with the platform and tenant model and its operator commands (`fga-setup`, `fga-load`, checked by the admin RPCs), and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
 
 Contents: [Decisions](#1-decisions) · [Components](#2-components) · [API and streaming](#3-api-and-streaming) · [Identity](#4-identity) · [Authorization](#5-authorization-openfga) · [Data model](#6-data-model) · [File upload](#7-file-upload-and-s3) · [Indexing](#8-indexing-for-ai-when-where-how) · [The agent](#9-the-agent) · [Retrieval and chat](#10-retrieval-and-chat) · [Events](#11-events-sqs) · [Environments](#12-environments) · [Limits and risks](#13-limits-assumptions-and-risks) · [Open questions](#14-open-questions)
 
@@ -78,7 +78,7 @@ flowchart LR
 
 - `api` stores users with an `argon2id` password hash and issues a stateless JWT access token that expires after 1 hour. There are no refresh tokens: the user logs in again when it expires.
 - The gateway forwards the token; `api` verifies it. No service trusts a user ID sent in a request body.
-- On every request `api` reads the user status and tenant status from Postgres, without cache, so deactivation (PA5) applies at once.
+- On every request `api` reads the user status from Postgres, without cache, so deactivation (PA5) applies at once. Tenant requests, once built, must read the tenant status the same way.
 - Login is rate limited and gives the same answer for an unknown user and a wrong password. The token is HS256; the limit is 5 failures in 15 minutes per username and client address, held in the memory of one `api` instance.
 - `api` to `agent` and `agent` to `api` calls use a service credential. For a chat, `api` also issues a **run token** bound to one user, tenant and conversation, valid for that run. `agent` sends it with every tool call, so tools act exactly as the asking user (AI11).
 
@@ -86,7 +86,7 @@ flowchart LR
 
 Permission keys from `permissions-list.md` are OpenFGA relations. Code checks permissions, never roles, and denies on any error.
 
-Partial sketch of the model (to be completed and tested in slice S1). It shows only the two `view` permissions, and not yet the custom roles (a `role` object with `assignee`, which adds tenant-wide view or edit):
+The `platform` and `tenant` types are built (`src/services/go/api/openfga/model.fga`). Partial sketch of the rest (folders and documents are not built). It shows only the two `view` permissions, and not yet the custom roles (a `role` object with `assignee`, which adds tenant-wide view or edit):
 
 ```text
 type tenant
@@ -118,7 +118,7 @@ type document
 - The hidden tenant root has **no** OpenFGA object. It grants nothing. A top-level folder is linked to its tenant only.
 - Checks use `HIGHER_CONSISTENCY`. There is no permission cache in any service (P8).
 
-**Writes across Postgres and OpenFGA.** `api` calls OpenFGA inside the database transaction, before the commit:
+**Writes across Postgres and OpenFGA** (built for tenant, membership and platform admin changes, through one write helper). `api` calls OpenFGA inside the database transaction, before the commit:
 
 1. Start the transaction, lock the rows being changed and save the change.
 2. Send all its tuple writes and deletes in one OpenFGA `Write` call, with a short timeout. If it fails, roll back and return the error.
@@ -128,7 +128,7 @@ There is no queue and no retry job. The accepted risk: OpenFGA can keep a change
 
 - For a new item the tuples point to nothing. For a revoke the result is less access.
 - Extra access can remain after a move, a new member or role assignment, a granted `tenant_admin` or `platform_admin`, or a permission added to a custom role, which Postgres never records at all. A reactivated tenant is still refused by the status read in section 4.
-- Nothing repairs it automatically. OpenFGA by default also rejects a write that adds an existing tuple or deletes a missing one, and one such tuple rejects the whole call. `api` must use the `Write` options that skip them tuple by tuple (`on_duplicate`, `on_missing`; tried against OpenFGA v1.23.1), or read first and send only the difference. A rejected call is never treated as success.
+- Nothing repairs it automatically. Repeating the action, or its reverse, does; `fga-load` adds tuples that Postgres implies and are missing, and removes none. OpenFGA by default also rejects a write that adds an existing tuple or deletes a missing one, and one such tuple rejects the whole call. `api` must use the `Write` options that skip them tuple by tuple (`on_duplicate`, `on_missing`; tried against OpenFGA v1.23.1), or read first and send only the difference. A rejected call is never treated as success.
 
 **Filtering lists and search (P10).** OpenFGA `ListObjects` returns a bounded result (by count or deadline, depending on server settings), so it is not used to build search filters. Instead:
 
@@ -491,7 +491,9 @@ Assumptions to confirm: duplicate names allowed; folder depth 32; 30 second inde
 | Tool calling problems are reported for `qwen3.5` on Ollama (mostly larger sizes) | Test tool calls and JSON output in slice S0; fall back to `qwen3:4b` |
 | One agent with many tools may be too much for a 4B model | Keep descriptions short, measure tool choice in the eval |
 | `features-list.md` speaks of `/think` and `/no_think`, a Qwen3 convention | Check how `qwen3.5` switches thinking before building the eval |
-| Permission keys contain dots | Confirm the OpenFGA model tooling accepts them in slice S1 |
+| A failed commit after a grant leaves a `platform_admin` tuple (full platform access) | Revoke that user |
+| A failed commit after a revoke leaves a row without a tuple, which still counts as an admin | `fga-load` |
+| The platform admin types a new user's password, which the user cannot change | Accepted for a local demo; add password change |
 | SQL narrowing and OpenFGA drift apart | SQL only narrows; OpenFGA decides |
 | Growth beyond demo scale | Partition chunks by tenant if the vector index gets too large, multipart upload, OCR, a search engine |
 

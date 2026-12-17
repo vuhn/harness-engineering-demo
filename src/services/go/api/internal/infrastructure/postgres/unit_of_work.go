@@ -50,10 +50,11 @@ func (u *UnitOfWork) Do(ctx context.Context, locks model.Locks, fn func(context.
 		return err
 	}
 	if err := fn(ctx, gateway.Repositories{
-		AccessRecords: accessRecordRepository{tx: tx},
-		Tenants:       &TenantRepository{db: tx},
-		Users:         &UserRepository{db: tx},
-		Memberships:   &MembershipRepository{db: tx},
+		AccessRecords:  accessRecordRepository{tx: tx},
+		Tenants:        &TenantRepository{db: tx},
+		Users:          &UserRepository{db: tx},
+		Memberships:    &MembershipRepository{db: tx},
+		PlatformAdmins: &PlatformAdminRepository{db: tx},
 	}); err != nil {
 		return err
 	}
@@ -85,7 +86,7 @@ func lock(ctx context.Context, tx pgx.Tx, locks model.Locks) error {
 		var id string
 		err := tx.QueryRow(ctx, "SELECT id FROM tenants WHERE id = $1 FOR NO KEY UPDATE", locks.TenantID).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("tenant: %w", apperror.ErrNotFound)
+			return apperror.ErrNotFound
 		}
 		if err != nil {
 			return err

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
@@ -43,7 +44,12 @@ func (s *AccessLoaderService) LoadAccess(ctx context.Context, _ input.AccessLoad
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("load access: %w", apperror.ErrUnavailable.WithCause(err))
+		// every step answers an AppError; anything else is the unit of work itself
+		var known *apperror.AppError
+		if errors.As(err, &known) {
+			return nil, err
+		}
+		return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("load access: unit of work: %w", err))
 	}
 	return &out, nil
 }
@@ -52,7 +58,7 @@ func (s *AccessLoaderService) loadPlatformAdmins(ctx context.Context, records ga
 	for after := ""; ; {
 		ids, err := records.ListPlatformAdminIDs(ctx, after, s.pageSize)
 		if err != nil {
-			return err
+			return apperror.ErrUnavailable.WithCause(fmt.Errorf("load access: list platform admins: %w", err))
 		}
 		var tuples []model.AccessTuple
 		for _, id := range ids {
@@ -73,7 +79,7 @@ func (s *AccessLoaderService) loadTenants(ctx context.Context, records gateway.A
 	for after := ""; ; {
 		tenants, err := records.ListTenantAccess(ctx, after, s.pageSize)
 		if err != nil {
-			return err
+			return apperror.ErrUnavailable.WithCause(fmt.Errorf("load access: list tenants: %w", err))
 		}
 		var tuples []model.AccessTuple
 		for _, t := range tenants {
@@ -94,7 +100,7 @@ func (s *AccessLoaderService) loadMemberships(ctx context.Context, records gatew
 	for after := (model.MembershipKey{}); ; {
 		memberships, err := records.ListMemberships(ctx, after, s.pageSize)
 		if err != nil {
-			return err
+			return apperror.ErrUnavailable.WithCause(fmt.Errorf("load access: list memberships: %w", err))
 		}
 		var tuples []model.AccessTuple
 		for _, m := range memberships {
@@ -122,7 +128,7 @@ func (s *AccessLoaderService) send(ctx context.Context, tuples []model.AccessTup
 		return nil
 	}
 	if err := s.writer.Apply(ctx, model.AccessChange{Writes: tuples}); err != nil {
-		return err
+		return apperror.ErrUnavailable.WithCause(fmt.Errorf("load access: write tuples: %w", err))
 	}
 	out.Tuples += len(tuples)
 	return nil

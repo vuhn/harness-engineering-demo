@@ -33,7 +33,7 @@ func NewUserEditorService(authorizer usecasehelper.Authorizer, users gateway.Use
 func (s *UserEditorService) EditUser(ctx context.Context, in input.UserEditor) (*output.UserEditor, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformUserEdit, model.PlatformObject)
 	if err != nil {
-		return nil, fmt.Errorf("edit user: %w", err)
+		return nil, err
 	}
 	user, err := s.users.RenameUser(ctx, in.UserID, in.DisplayName)
 	if err != nil {

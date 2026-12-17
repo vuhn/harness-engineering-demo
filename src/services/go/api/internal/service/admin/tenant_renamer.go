@@ -33,7 +33,7 @@ func NewTenantRenamerService(authorizer usecasehelper.Authorizer, tenants gatewa
 func (s *TenantRenamerService) RenameTenant(ctx context.Context, in input.TenantRenamer) (*output.TenantRenamer, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformTenantEdit, model.PlatformObject)
 	if err != nil {
-		return nil, fmt.Errorf("rename tenant: %w", err)
+		return nil, err
 	}
 	tenant, err := s.tenants.RenameTenant(ctx, in.TenantID, in.Name)
 	if err != nil {
@@ -46,7 +46,7 @@ func (s *TenantRenamerService) RenameTenant(ctx context.Context, in input.Tenant
 		TargetID: tenant.ID, TenantID: tenant.ID})
 	tenant, counts, err := countedTenant(ctx, s.tenants, *tenant)
 	if err != nil {
-		return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("rename tenant: %w", err))
+		return nil, err
 	}
 	return &output.TenantRenamer{Tenant: toTenant(*tenant, *counts)}, nil
 }

@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
@@ -110,9 +111,10 @@ func TestIntegrationCreateTenant(t *testing.T) {
 	}
 }
 
-// A write that OpenFGA refuses, after the check passed, leaves no row behind.
-func TestIntegrationWriteFailureRollsBack(t *testing.T) {
-	api := startAdminAPI(t)
+// startRefusingWrites starts a second api over the same data whose OpenFGA
+// answers every check and refuses every write. It counts the writes tried.
+func startRefusingWrites(t *testing.T, api adminAPI) (*grpc.ClientConn, *atomic.Int32) {
+	t.Helper()
 	real, err := url.Parse(api.fga.APIURL)
 	if err != nil {
 		t.Fatal(err)
@@ -130,9 +132,15 @@ func TestIntegrationWriteFailureRollsBack(t *testing.T) {
 	t.Cleanup(refusing.Close)
 	broken := api.fga
 	broken.APIURL = refusing.URL
-	conn := startAPI(t, api.url, broken)
+	return startAPI(t, api.url, broken), &writes
+}
 
-	_, err = adminv1.NewTenantServiceClient(conn).CreateTenant(as(t, api.tokens["admin"]),
+// A write that OpenFGA refuses, after the check passed, leaves no row behind.
+func TestIntegrationWriteFailureRollsBack(t *testing.T) {
+	api := startAdminAPI(t)
+	conn, writes := startRefusingWrites(t, api)
+
+	_, err := adminv1.NewTenantServiceClient(conn).CreateTenant(as(t, api.tokens["admin"]),
 		&adminv1.CreateTenantRequest{Name: "New", AdminUserId: alice})
 
 	if status.Code(err) != codes.Unavailable || writes.Load() == 0 {
