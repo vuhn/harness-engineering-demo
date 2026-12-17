@@ -9,7 +9,7 @@ Stop after: <stage or all>
 | DB design | db-design.md | pending |
 | Plan | plan.md | pending |
 | Build | PRs per plan.md | 0/0 |
-| Test | test section of plan.md | pending |
+| Test | testcases.md, test-runs/ | pending |
 | Release | release.md | pending |
 
 ## Blockers / Next step
