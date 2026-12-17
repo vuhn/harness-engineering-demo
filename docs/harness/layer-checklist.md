@@ -20,7 +20,7 @@ Used by `task-reviewer` (item 3) for the rules of `layer-structure.md` that a sc
 | 12 | Is generated code edited by hand, copied into the service, or generated into the service tree? Was the schema changed first? | 11 |
 | 13 | Does the service authorize first (input already validated by the handler), then use gateways? Any permission tuple, query text or payload formatting in it? | 12 |
 | 14 | Does a usecase method take `ctx` plus one input only, and return an output with its own fields (no model type)? Is a gateway method with more than 3 parameters grouped? | Operation signatures |
-| 16 | Does `infrastructure/` wrap, classify or log a dependency's error, or turn a missing record into an error? Does the service turn the failure into an application error that keeps the cause and names the step, without logging it? | 14 |
+| 16 | Does `infrastructure/` wrap, classify or log a dependency's error, or turn a missing record into an error? Does the service turn the failure into an application error, where it gets it, that keeps the cause and names the step, without logging it? Read every `return ... err` that follows a gateway call: a dependency's error returned as it is, or wrapped only in `fmt.Errorf`, is a finding even when a guard or interceptor would convert it later. An application error is returned as it is, not wrapped again. | 14 |
 | 15 | Is an admin operation in the `admin/` folders, and nothing shared placed there? Does an admin operation still call the authorizer? | Separating an audience |
 
 ## Proto contract (when the diff touches `.proto` files)

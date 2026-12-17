@@ -30,7 +30,7 @@ func NewUserViewerService(authorizer usecasehelper.Authorizer, users gateway.Use
 // is looked up, so a refused caller learns nothing about them.
 func (s *UserViewerService) GetUser(ctx context.Context, in input.UserViewer) (*output.UserViewer, error) {
 	if _, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformUserView, model.PlatformObject); err != nil {
-		return nil, fmt.Errorf("get user: %w", err)
+		return nil, err
 	}
 	user, err := s.users.FindUserProfile(ctx, in.UserID)
 	if err != nil {

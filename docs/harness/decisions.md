@@ -219,6 +219,12 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 - **Rejected:** one PR and one contract per task, as `plan.md` had it. Cost accepted: a larger review, and one problem holds back three features.
 - **Where:** `specs/platform-admin/plan.md`, "One task is one feature".
 
+## A service returns application errors only, and does not wrap one again
+- **Reason:** services returned `fmt.Errorf` around store errors and around application errors. The write guard turned the first into the right status, so behavior hid it, the log pointed at the guard instead of the failing call, and two review rounds passed it.
+- **Rejected:** relying on the guard or interceptor to convert; an operation name wrapped around every application error (the log already has the method, origin and stack).
+- **Accepted cost:** the check sees only `fmt.Errorf` and `errors.New`; a dependency's error returned as it is is left to review.
+- **Where:** `layer-structure.md` rule 14, `layer-checklist.md` item 16, the `go-api` skill, `src/services/go/api/architecture_test.go`.
+
 ## <Decision title>
 - **Reason:** why this was chosen.
 - **Rejected:** the alternatives and why they lost.

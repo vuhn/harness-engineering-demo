@@ -30,7 +30,7 @@ func NewTenantViewerService(authorizer usecasehelper.Authorizer, tenants gateway
 // tenant is looked up, so a refused caller learns nothing about it.
 func (s *TenantViewerService) GetTenant(ctx context.Context, in input.TenantViewer) (*output.TenantViewer, error) {
 	if _, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformTenantView, model.PlatformObject); err != nil {
-		return nil, fmt.Errorf("get tenant: %w", err)
+		return nil, err
 	}
 	tenant, err := s.tenants.FindTenant(ctx, in.TenantID)
 	if err != nil {

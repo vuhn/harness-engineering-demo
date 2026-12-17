@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/internal/domain/gateway"
 	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
 	"github.com/vuhn/harness-engineering-demo/api/internal/usecase/admin"
@@ -32,7 +33,7 @@ func NewTenantAssistantSetterService(authorizer usecasehelper.Authorizer, guard 
 func (s *TenantAssistantSetterService) SetTenantAssistant(ctx context.Context, in input.TenantAssistantSetter) (*output.TenantAssistantSetter, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformTenantAssistantEdit, model.PlatformObject)
 	if err != nil {
-		return nil, fmt.Errorf("set tenant assistant: %w", err)
+		return nil, err
 	}
 	var out *output.TenantAssistantSetter
 	err = s.guard.Write(ctx, lockTenant(in.TenantID), func(ctx context.Context, repos gateway.Repositories) (*model.AccessChange, error) {
@@ -43,7 +44,7 @@ func (s *TenantAssistantSetterService) SetTenantAssistant(ctx context.Context, i
 		if err := repos.Tenants.SetAssistant(ctx, model.SetAssistantParams{
 			TenantID: tenant.ID, Enabled: in.Enabled, ActorID: actorID,
 		}); err != nil {
-			return nil, err
+			return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("set assistant switch: %w", err))
 		}
 		tenant, counts, err := countedTenant(ctx, repos.Tenants, *tenant)
 		if err != nil {
@@ -58,7 +59,7 @@ func (s *TenantAssistantSetterService) SetTenantAssistant(ctx context.Context, i
 		return &model.AccessChange{Deletes: []model.AccessTuple{tuple}}, nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("set tenant assistant: %w", err)
+		return nil, err
 	}
 	s.activities.Record(ctx, model.Activity{ActorID: actorID, Action: model.ActionTenantAssistantEdit,
 		TargetID: in.TenantID, TenantID: in.TenantID})

@@ -35,7 +35,7 @@ func NewPlatformAdminGranterService(authorizer usecasehelper.Authorizer, guard u
 func (s *PlatformAdminGranterService) GrantPlatformAdmin(ctx context.Context, in input.PlatformAdminGranter) (*output.PlatformAdminGranter, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformAdminGrant, model.PlatformObject)
 	if err != nil {
-		return nil, fmt.Errorf("grant platform admin: %w", err)
+		return nil, err
 	}
 	var out output.PlatformAdminGranter
 	err = s.guard.Write(ctx, lockPlatformAdmins(), func(ctx context.Context, repos gateway.Repositories) (*model.AccessChange, error) {
@@ -50,14 +50,14 @@ func (s *PlatformAdminGranterService) GrantPlatformAdmin(ctx context.Context, in
 			return nil, apperror.ErrUserDeactivated
 		}
 		if err := repos.PlatformAdmins.Add(ctx, user.ID); err != nil {
-			return nil, fmt.Errorf("add platform admin: %w", err)
+			return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("add platform admin: %w", err))
 		}
 		user.PlatformAdmin = true
 		out = output.PlatformAdminGranter{User: toUser(*user)}
 		return &model.AccessChange{Writes: []model.AccessTuple{helper.PlatformAdminTuple(user.ID)}}, nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("grant platform admin: %w", err)
+		return nil, err
 	}
 	s.activities.Record(ctx, model.Activity{ActorID: actorID, Action: model.ActionPlatformAdminGrant, TargetID: out.ID})
 	return &out, nil

@@ -32,7 +32,7 @@ func NewTenantDeleterService(authorizer usecasehelper.Authorizer, guard usecaseh
 func (s *TenantDeleterService) DeleteTenant(ctx context.Context, in input.TenantDeleter) error {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformTenantDelete, model.PlatformObject)
 	if err != nil {
-		return fmt.Errorf("delete tenant: %w", err)
+		return err
 	}
 	err = s.guard.Write(ctx, lockTenant(in.TenantID), func(ctx context.Context, repos gateway.Repositories) (*model.AccessChange, error) {
 		tenant, err := findTenant(ctx, repos.Tenants, in.TenantID)
@@ -43,12 +43,12 @@ func (s *TenantDeleterService) DeleteTenant(ctx context.Context, in input.Tenant
 			return nil, apperror.ErrInvalidInput.WithMessage("the name does not match the tenant")
 		}
 		if err := repos.Tenants.SetStatus(ctx, tenant.ID, model.TenantDeleted); err != nil {
-			return nil, err
+			return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("set tenant status: %w", err))
 		}
 		return &model.AccessChange{Deletes: activeTuple(tenant.ID)}, nil
 	})
 	if err != nil {
-		return fmt.Errorf("delete tenant: %w", err)
+		return err
 	}
 	s.activities.Record(ctx, model.Activity{ActorID: actorID, Action: model.ActionTenantDelete,
 		TargetID: in.TenantID, TenantID: in.TenantID})

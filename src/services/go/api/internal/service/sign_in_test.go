@@ -106,7 +106,7 @@ func TestPasswordSignIn(t *testing.T) {
 				m.limiter.EXPECT().Reserve(gomock.Any(), key).Return(apperror.ErrTooManyAttempts)
 			},
 			wantErr:  apperror.ErrTooManyAttempts,
-			wantText: "sign in: too_many_attempts: too many attempts",
+			wantText: "too_many_attempts: too many attempts",
 		},
 		"store down: not counted": {
 			setup: func(m signInMocks) {
@@ -129,7 +129,7 @@ func TestPasswordSignIn(t *testing.T) {
 				)
 			},
 			wantErr:  apperror.ErrTooManyAttempts,
-			wantText: "sign in: too_many_attempts: too many attempts",
+			wantText: "too_many_attempts: too many attempts",
 		},
 		"signing fails: not counted": {
 			setup: func(m signInMocks) {

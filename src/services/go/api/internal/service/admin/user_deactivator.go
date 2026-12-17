@@ -34,7 +34,7 @@ func NewUserDeactivatorService(authorizer usecasehelper.Authorizer, guard usecas
 func (s *UserDeactivatorService) DeactivateUser(ctx context.Context, in input.UserDeactivator) (*output.UserDeactivator, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformUserDeactivate, model.PlatformObject)
 	if err != nil {
-		return nil, fmt.Errorf("deactivate user: %w", err)
+		return nil, err
 	}
 	var out output.UserDeactivator
 	err = s.guard.Write(ctx, lockPlatformAdmins(), func(ctx context.Context, repos gateway.Repositories) (*model.AccessChange, error) {
@@ -50,7 +50,7 @@ func (s *UserDeactivatorService) DeactivateUser(ctx context.Context, in input.Us
 		}
 		user, err = repos.Users.SetUserStatus(ctx, user.ID, model.UserDeactivated)
 		if err != nil {
-			return nil, fmt.Errorf("set user status: %w", err)
+			return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("set user status: %w", err))
 		}
 		if user == nil {
 			return nil, apperror.ErrNotFound.WithMessage("user not found")
@@ -59,7 +59,7 @@ func (s *UserDeactivatorService) DeactivateUser(ctx context.Context, in input.Us
 		return nil, nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("deactivate user: %w", err)
+		return nil, err
 	}
 	s.activities.Record(ctx, model.Activity{ActorID: actorID, Action: model.ActionUserDeactivate, TargetID: out.ID})
 	return &out, nil

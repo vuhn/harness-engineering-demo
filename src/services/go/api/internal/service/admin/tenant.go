@@ -21,7 +21,7 @@ func lockTenant(tenantID string) model.Locks {
 func findTenant(ctx context.Context, tenants gateway.TenantRepository, tenantID string) (*model.Tenant, error) {
 	tenant, err := tenants.FindTenant(ctx, tenantID)
 	if err != nil {
-		return nil, fmt.Errorf("find tenant: %w", err)
+		return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("find tenant: %w", err))
 	}
 	if tenant == nil {
 		return nil, apperror.ErrNotFound
@@ -46,7 +46,7 @@ func switchStatus(ctx context.Context, guard usecasehelper.AccessWriteGuard, ten
 			return nil, err
 		}
 		if err := repos.Tenants.SetStatus(ctx, tenant.ID, status); err != nil {
-			return nil, err
+			return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("set tenant status: %w", err))
 		}
 		tenant.Status = status
 		tenant, counts, err := countedTenant(ctx, repos.Tenants, *tenant)
@@ -69,7 +69,7 @@ func switchStatus(ctx context.Context, guard usecasehelper.AccessWriteGuard, ten
 func countedTenant(ctx context.Context, tenants gateway.TenantRepository, tenant model.Tenant) (*model.Tenant, *model.MemberCounts, error) {
 	counts, err := tenants.CountMembers(ctx, []string{tenant.ID})
 	if err != nil {
-		return nil, nil, fmt.Errorf("count members: %w", err)
+		return nil, nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("count members: %w", err))
 	}
 	c := counts[tenant.ID]
 	return &tenant, &c, nil

@@ -50,7 +50,7 @@ func NewPasswordSignInService(limiter gateway.SignInLimiter, users gateway.UserR
 func (s *PasswordSignInService) SignIn(ctx context.Context, in input.PasswordSignIn) (*output.PasswordSignIn, error) {
 	key := model.SignInKey{Username: strings.ToLower(in.Username), Address: in.ClientAddress}
 	if err := s.limiter.Reserve(ctx, key); err != nil {
-		return nil, fmt.Errorf("sign in: %w", err)
+		return nil, err
 	}
 	outcome := model.SignInAbandoned
 	defer func() { s.limiter.Finish(ctx, key, outcome) }()
@@ -67,7 +67,7 @@ func (s *PasswordSignInService) SignIn(ctx context.Context, in input.PasswordSig
 	if err != nil {
 		// being busy is a refusal, not a failure
 		if errors.Is(err, apperror.ErrTooManyAttempts) {
-			return nil, fmt.Errorf("sign in: %w", err)
+			return nil, err
 		}
 		return nil, apperror.ErrInternal.WithCause(fmt.Errorf("sign in: verify password: %w", err))
 	}

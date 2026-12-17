@@ -2,6 +2,7 @@
 package api_test
 
 import (
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -194,6 +195,95 @@ func TestCheckRejectsViolations(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			if got := check(tc.allowed, tc.thirdParty, tc.stubs, tc.importPath); got == "" {
 				t.Errorf("planted violation %s was not caught", tc.importPath)
+			}
+		})
+	}
+}
+
+// bareErrors returns where a file returns an error it made itself that is not an
+// application error (layer-structure.md rule 14). It cannot see a dependency's
+// error returned as it is; review does (layer-checklist.md item 16).
+func bareErrors(files *token.FileSet, f *ast.File) []string {
+	var found []string
+	ast.Inspect(f, func(n ast.Node) bool {
+		ret, ok := n.(*ast.ReturnStmt)
+		if !ok {
+			return true
+		}
+		for _, result := range ret.Results {
+			call, ok := result.(*ast.CallExpr)
+			if !ok {
+				continue
+			}
+			selector, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
+				continue
+			}
+			if pkg, ok := selector.X.(*ast.Ident); ok {
+				switch pkg.Name + "." + selector.Sel.Name {
+				case "fmt.Errorf", "errors.New":
+					found = append(found, files.Position(call.Pos()).String())
+				}
+			}
+		}
+		return true
+	})
+	return found
+}
+
+func TestServiceAndHandlerReturnApplicationErrors(t *testing.T) {
+	for _, root := range []string{"internal/service", "internal/handler"} {
+		seen := false
+		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() && d.Name() == "mocks" {
+				return fs.SkipDir
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return nil
+			}
+			seen = true
+			files := token.NewFileSet()
+			f, perr := parser.ParseFile(files, path, nil, 0)
+			if perr != nil {
+				return perr
+			}
+			for _, at := range bareErrors(files, f) {
+				t.Errorf("%s: return an apperror, with this as its cause", at)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !seen {
+			t.Errorf("%s has no source files: the check would pass vacuously", root)
+		}
+	}
+}
+
+func TestBareErrorRule(t *testing.T) {
+	type bareCase struct {
+		result string
+		found  int
+	}
+	tests := map[string]bareCase{
+		"a wrapped error":             {result: `fmt.Errorf("find: %w", err)`, found: 1},
+		"a new error":                 {result: `errors.New("down")`, found: 1},
+		"an application error":        {result: `apperror.ErrUnavailable.WithCause(fmt.Errorf("find: %w", err))`},
+		"an error passed on as it is": {result: `err`},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			files := token.NewFileSet()
+			f, err := parser.ParseFile(files, "x.go", "package x\nfunc f() error { return "+tc.result+" }", 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := bareErrors(files, f); len(got) != tc.found {
+				t.Errorf("%s: found %v, want %d", tc.result, got, tc.found)
 			}
 		})
 	}

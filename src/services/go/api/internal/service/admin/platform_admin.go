@@ -19,7 +19,7 @@ func lockPlatformAdmins() model.Locks {
 func findProfile(ctx context.Context, users gateway.UserRepository, userID string) (*model.User, error) {
 	user, err := users.FindUserProfile(ctx, userID)
 	if err != nil {
-		return nil, fmt.Errorf("find user: %w", err)
+		return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("find user: %w", err))
 	}
 	if user == nil {
 		return nil, apperror.ErrNotFound.WithMessage("user not found")
@@ -36,7 +36,7 @@ func keepsPlatformAdmin(ctx context.Context, admins gateway.PlatformAdminStore, 
 	}
 	active, err := admins.CountActive(ctx)
 	if err != nil {
-		return fmt.Errorf("count active platform admins: %w", err)
+		return apperror.ErrUnavailable.WithCause(fmt.Errorf("count active platform admins: %w", err))
 	}
 	if active <= 1 {
 		return apperror.ErrLastPlatformAdmin

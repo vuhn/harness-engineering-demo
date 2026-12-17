@@ -32,7 +32,7 @@ func NewMemberRoleChangerService(authorizer usecasehelper.Authorizer, guard usec
 func (s *MemberRoleChangerService) ChangeMemberRole(ctx context.Context, in input.MemberRoleChanger) (*output.MemberRoleChanger, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformMembershipEdit, model.PlatformObject)
 	if err != nil {
-		return nil, fmt.Errorf("change member role: %w", err)
+		return nil, err
 	}
 	membership := model.Membership{TenantID: in.TenantID, UserID: in.UserID, Role: model.Role(in.Role)}
 	var out *output.MemberRoleChanger
@@ -42,7 +42,7 @@ func (s *MemberRoleChangerService) ChangeMemberRole(ctx context.Context, in inpu
 		}
 		member, err := repos.Memberships.FindMember(ctx, model.MembershipKey{TenantID: in.TenantID, UserID: in.UserID})
 		if err != nil {
-			return nil, err
+			return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("find member: %w", err))
 		}
 		if member == nil {
 			return nil, apperror.ErrNotFound.WithMessage("member not found")
@@ -51,14 +51,14 @@ func (s *MemberRoleChangerService) ChangeMemberRole(ctx context.Context, in inpu
 			return nil, err
 		}
 		if err := repos.Memberships.SetRole(ctx, membership); err != nil {
-			return nil, err
+			return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("set member role: %w", err))
 		}
 		member.Role = membership.Role
 		out = &output.MemberRoleChanger{Member: toMember(*member)}
 		return roleChange(membership)
 	})
 	if err != nil {
-		return nil, fmt.Errorf("change member role: %w", err)
+		return nil, err
 	}
 	s.activities.Record(ctx, model.Activity{ActorID: actorID, Action: model.ActionMembershipEdit,
 		TargetID: in.UserID, TenantID: in.TenantID})

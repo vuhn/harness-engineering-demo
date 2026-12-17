@@ -35,7 +35,7 @@ func memberTuples(tenantID, userID string) []model.AccessTuple {
 func roleChange(m model.Membership) (*model.AccessChange, error) {
 	wanted, err := helper.MembershipTuple(m)
 	if err != nil {
-		return nil, apperror.ErrInternal.WithCause(err)
+		return nil, err
 	}
 	change := &model.AccessChange{Writes: []model.AccessTuple{*wanted}}
 	for _, tuple := range memberTuples(m.TenantID, m.UserID) {
@@ -56,7 +56,7 @@ func keepsAdmin(ctx context.Context, members gateway.MembershipStore, tenantID s
 	}
 	admins, err := members.CountActiveAdmins(ctx, tenantID)
 	if err != nil {
-		return fmt.Errorf("count active admins: %w", err)
+		return apperror.ErrUnavailable.WithCause(fmt.Errorf("count active admins: %w", err))
 	}
 	if admins <= 1 {
 		return apperror.ErrLastTenantAdmin

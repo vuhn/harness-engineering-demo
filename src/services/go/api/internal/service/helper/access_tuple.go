@@ -3,6 +3,7 @@ package helper
 import (
 	"fmt"
 
+	"github.com/vuhn/harness-engineering-demo/api/internal/apperror"
 	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
 )
 
@@ -43,7 +44,7 @@ func MembershipTuple(m model.Membership) (*model.AccessTuple, error) {
 	case model.RoleMember, model.RoleCustom:
 		tuple.Relation = model.RelationMember
 	default:
-		return nil, fmt.Errorf("membership of user %s: unknown role %q", m.UserID, m.Role)
+		return nil, apperror.ErrInternal.WithCause(fmt.Errorf("membership of user %s: unknown role %q", m.UserID, m.Role))
 	}
 	return &tuple, nil
 }

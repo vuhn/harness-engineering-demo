@@ -34,7 +34,7 @@ func NewUserReactivatorService(authorizer usecasehelper.Authorizer, guard usecas
 func (s *UserReactivatorService) ReactivateUser(ctx context.Context, in input.UserReactivator) (*output.UserReactivator, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformUserReactivate, model.PlatformObject)
 	if err != nil {
-		return nil, fmt.Errorf("reactivate user: %w", err)
+		return nil, err
 	}
 	var out output.UserReactivator
 	err = s.guard.Write(ctx, lockPlatformAdmins(), func(ctx context.Context, repos gateway.Repositories) (*model.AccessChange, error) {
@@ -43,7 +43,7 @@ func (s *UserReactivatorService) ReactivateUser(ctx context.Context, in input.Us
 		}
 		user, err := repos.Users.SetUserStatus(ctx, in.UserID, model.UserActive)
 		if err != nil {
-			return nil, fmt.Errorf("set user status: %w", err)
+			return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("set user status: %w", err))
 		}
 		if user == nil {
 			return nil, apperror.ErrNotFound.WithMessage("user not found")
@@ -52,7 +52,7 @@ func (s *UserReactivatorService) ReactivateUser(ctx context.Context, in input.Us
 		return nil, nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("reactivate user: %w", err)
+		return nil, err
 	}
 	s.activities.Record(ctx, model.Activity{ActorID: actorID, Action: model.ActionUserReactivate, TargetID: out.ID})
 	return &out, nil

@@ -2,7 +2,6 @@ package admin
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/vuhn/harness-engineering-demo/api/internal/domain/gateway"
 	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
@@ -31,11 +30,11 @@ func NewTenantReactivatorService(authorizer usecasehelper.Authorizer, guard usec
 func (s *TenantReactivatorService) ReactivateTenant(ctx context.Context, in input.TenantReactivator) (*output.TenantReactivator, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformTenantReactivate, model.PlatformObject)
 	if err != nil {
-		return nil, fmt.Errorf("reactivate tenant: %w", err)
+		return nil, err
 	}
 	tenant, err := switchStatus(ctx, s.guard, in.TenantID, model.TenantActive)
 	if err != nil {
-		return nil, fmt.Errorf("reactivate tenant: %w", err)
+		return nil, err
 	}
 	s.activities.Record(ctx, model.Activity{ActorID: actorID, Action: model.ActionTenantReactivate,
 		TargetID: tenant.ID, TenantID: tenant.ID})
