@@ -141,4 +141,4 @@ Defaults, to confirm at approval:
 - Oneself may be revoked or deactivated when another active admin exists; the confirmation says nothing extra.
 
 ## Blockers / Next step
-`task-reviewer` and `authz-reviewer` accepted in round 2 (round 1: Block on missing tests, Revise on the stale caller). The user approved the post-review changes. Left: PR review and merge; the browser check of the new screens.
+`task-reviewer` and `authz-reviewer` accepted in round 2 (round 1: Block on missing tests, Revise on the stale caller). The user approved the post-review changes. Done and merged with PR #26. The browser check of the new screens is not recorded.
