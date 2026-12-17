@@ -23,7 +23,7 @@ Short answer: **you do not call the stage skills one by one.** Call `/feature` o
 | DB design | Non-breaking migration design (expand/backfill/contract); runs `db-design-reviewer` | Check the "backward compatible because" column; approve |
 | Plan | Per-service tasks (15-30 min review each), hours, dependencies, release order; runs `plan-reviewer` | Check sizes and order; approve |
 | Build | One task at a time with tests, the project check, `task-reviewer`, and `authz-reviewer` for authorization changes | Review each PR-sized diff; say "next task" |
-| Test | Checklist from acceptance criteria, runs what it can, records real results | Do the manual parts; confirm |
+| Test | Test cases from acceptance criteria, runs what it can, records evidence per run | Approve the cases; do the manual parts; confirm |
 | Release docs | `release.md`: note, checklist, ordered guideline, rollback, what to watch | Approve; a person releases from it |
 
 4. After release, when errors appear: `/monitor-triage` with the logs. It writes a new `requirements.md` and the loop starts again.
