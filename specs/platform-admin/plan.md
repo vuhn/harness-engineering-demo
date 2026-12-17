@@ -68,7 +68,7 @@ Labels: `infra` is the local environment only (containers, configuration); `prot
 | T6 | built | api, admin | Feature: create and manage a tenant | A platform admin creates and renames a tenant and switches its assistant on the web. | 23 | T2, T4, T5 | additive | on the web: create a tenant with a first admin, rename it, switch the assistant | revert |
 | T7 | built | api, admin, proto | Feature: suspend and delete a tenant | A platform admin suspends, reactivates and deletes a tenant on the web. | 13.5 | T4, T6 | additive; the temporary breaking-check ignore is dropped | on the web: suspend, reactivate, then delete a tenant by typing its name | revert |
 | T8 | built | api, admin | Feature: tenant members | A platform admin adds, changes and removes tenant members on the web. | 25 | T4, T6 | additive | on the web: add a member, change the role, remove them; try to remove the last tenant admin | revert |
-| T9 | in progress | api, admin, docs | Feature: platform admins and user status | A platform admin grants and revokes the role and deactivates and reactivates users on the web. | 23 | T5, T6, T7, T8 | additive | on the web: grant and revoke the role, deactivate a signed-in user, try to revoke the last admin | revert |
+| T9 | built | api, admin, docs | Feature: platform admins and user status | A platform admin grants and revokes the role and deactivates and reactivates users on the web. | 23 | T5, T6, T7, T8 | additive | on the web: grant and revoke the role, deactivate a signed-in user, try to revoke the last admin | revert |
 
 Total estimate: 181.5 h. Critical path: T1 -> T2 -> T3 -> T4 -> T5 -> T6 -> T8 -> T9 (168 h). T7 and T8 can run in parallel.
 

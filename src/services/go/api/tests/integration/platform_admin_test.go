@@ -263,6 +263,49 @@ func TestIntegrationDeactivateUser(t *testing.T) {
 	check("acts as admin again", deactivate("member", unknownID), codes.NotFound)
 }
 
+// Two admins who each give up their own place at once both pass the second
+// check, so only the last-admin rule can refuse the second.
+func TestIntegrationLastPlatformAdminSelfConcurrent(t *testing.T) {
+	type selfCase struct {
+		first, second string // "revoke" or "deactivate", of oneself
+	}
+	tests := map[string]selfCase{
+		"two revokes":                {first: "revoke", second: "revoke"},
+		"two deactivations":          {first: "deactivate", second: "deactivate"},
+		"a revoke with deactivation": {first: "revoke", second: "deactivate"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			api := startAdminAPI(t)
+			admins := adminv1.NewPlatformAdminServiceClient(api.conn)
+			users := adminv1.NewUserServiceClient(api.conn)
+			if _, err := admins.GrantPlatformAdmin(as(t, api.tokens["admin"]), &adminv1.GrantPlatformAdminRequest{UserId: bob}); err != nil {
+				t.Fatal(err)
+			}
+			onSelf := func(kind, caller, userID string) func() codes.Code {
+				ctx := as(t, api.tokens[caller])
+				return func() codes.Code {
+					if kind == "deactivate" {
+						_, err := users.DeactivateUser(ctx, &adminv1.DeactivateUserRequest{UserId: userID})
+						return status.Code(err)
+					}
+					_, err := admins.RevokePlatformAdmin(ctx, &adminv1.RevokePlatformAdminRequest{UserId: userID})
+					return status.Code(err)
+				}
+			}
+
+			got := queued(t, api, onSelf(tc.first, "admin", admin), onSelf(tc.second, "member", bob))
+
+			if !slices.Equal(got, []codes.Code{codes.OK, codes.Aborted}) {
+				t.Errorf("results = %v, want OK then Aborted", got)
+			}
+			if left := count(t, api, "SELECT count(*) FROM platform_admins pa JOIN users u ON u.id = pa.user_id WHERE u.status = 'active'"); left != 1 {
+				t.Errorf("active admins = %d, want 1", left)
+			}
+		})
+	}
+}
+
 // A caller who is being revoked or deactivated cannot undo it with a request
 // that passed the first check while they could still act.
 func TestIntegrationLostRightWhileWaiting(t *testing.T) {

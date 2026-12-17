@@ -1,7 +1,7 @@
 # Task T9: platform admins and user status
 
 Feature: platform-admin | Plan row: T9 (T9.1-T9.7) | Deployables: api, admin, docs | Endpoint: `GrantPlatformAdmin`, `RevokePlatformAdmin`, `DeactivateUser`, `ReactivateUser`; user page, platform admins page | Est: 23 h (plan)
-Status: approved (user, 2026-12-16), with a commit per step, then push and a PR when the reviews accept
+Status: approved (user, 2026-12-16), with a commit per step, then push and a PR when the reviews accept. Implemented and reviewed. **Changed after that approval, not yet approved:** S12, S9 (reactivate takes the lock), the matching lock table of `db-design.md` and note in `system-design.md`, and one new rule in `permissions-list.md`
 Parent docs read: requirements AC2-AC4, AC11, AC14-AC16; system-design "Authorization", "Writes across Postgres and OpenFGA", "Rules that need stored data", "API contract"; db-design Q12, Q15, locks; plan T9; T6-T8 contract (ID spelling)
 
 ## 1. Task
@@ -87,7 +87,7 @@ Guard map:
 Invariant map:
 | Invariant | Test (name) |
 | --- | --- |
-| `KeepsAdmin` | `TestIntegrationLastPlatformAdminConcurrent` (two revokes, two deactivations, revoke with deactivation, queued on the lock: the second gets `403` or `401`, because its caller was the first one's target). `409` for the last admin is covered one request at a time (`TestIntegrationRevokePlatformAdmin`, `TestIntegrationDeactivateUser`) |
+| `KeepsAdmin` | `TestIntegrationLastPlatformAdminConcurrent` (two revokes, two deactivations, revoke with deactivation, queued on the lock: the second gets `403` or `401`, because its caller was the first one's target). `409` under concurrency: `TestIntegrationLastPlatformAdminSelfConcurrent` (each of two admins removes themselves) |
 | `NoStaleActor` | `TestIntegrationLostRightWhileWaiting` (revoked then grants themselves; deactivated then reactivates themselves), `TestPermissionAuthorizerConfirm` |
 | `Agree` | `TestIntegrationGrantRevokeConcurrent`, `TestIntegrationPlatformAdminWriteFailureRollsBack` (refused `Write`: row unchanged, `503`), `TestAccessWriteGuard` (failed commit) |
 
@@ -102,7 +102,7 @@ All checked on `platform:main`, held by `platform_admin`. Denied-case test for e
 | `ReactivateUser` | `platform.user.reactivate` | - | S9 |
 | Platform admins page, user page actions | none: navigation only | `api` decides | S10, S11 |
 
-All four keys are listed and in `openfga/model.fga`. No model, role or condition change; only the "code implements" sentence of `permissions-list.md`.
+All four keys are listed and in `openfga/model.fga`. No model, role or key change. `permissions-list.md` changes its "code implements" sentence and, after review round 1, gains the rule that a change of who may act checks its key again when it takes effect.
 
 ## 4. Impact
 | Endpoint / page | Table / caller | Change | Must stay the same | Proof |
@@ -141,4 +141,4 @@ Defaults, to confirm at approval:
 - Oneself may be revoked or deactivated when another active admin exists; the confirmation says nothing extra.
 
 ## Blockers / Next step
-Review round 1 (`task-reviewer`: Block on missing tests; `authz-reviewer`: Revise on the stale caller) fixed: S12 added, S9 changed, tests added. Waiting for round 2.
+`task-reviewer` and `authz-reviewer` accepted in round 2 (round 1: Block on missing tests, Revise on the stale caller). Left: the user's approval of the changes above, then push and PR; the browser check of the new screens.
