@@ -16,5 +16,5 @@ Source ask: `prds/platform-admin-requirement.md` (the 8 platform admin features,
 
 ## Blockers / Next step
 - Blockers: none
-- Next step: approve the T9 changes made after review (S12, S9, one rule in `permissions-list.md`), then push and open the PR. The browser check of the user, tenant member and platform admin screens is not recorded.
+- Next step: review and merge the T9 PR. The browser check of the user, tenant member and platform admin screens is not recorded.
 - Changed after requirements approval (user, 2026-12-14): admin endpoints kept apart from tenant endpoints (requirements.md, AC 17)

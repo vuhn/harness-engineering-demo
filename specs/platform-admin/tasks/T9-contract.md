@@ -1,7 +1,7 @@
 # Task T9: platform admins and user status
 
 Feature: platform-admin | Plan row: T9 (T9.1-T9.7) | Deployables: api, admin, docs | Endpoint: `GrantPlatformAdmin`, `RevokePlatformAdmin`, `DeactivateUser`, `ReactivateUser`; user page, platform admins page | Est: 23 h (plan)
-Status: approved (user, 2026-12-16), with a commit per step, then push and a PR when the reviews accept. Implemented and reviewed. **Changed after that approval, not yet approved:** S12, S9 (reactivate takes the lock), the matching lock table of `db-design.md` and note in `system-design.md`, and one new rule in `permissions-list.md`
+Status: approved (user, 2026-12-16), with a commit per step, then push and a PR when the reviews accept. Implemented and reviewed. Changes made after review round 1 approved (user, 2026-12-17): S12, S9 (reactivate takes the lock), the matching lock table of `db-design.md` and note in `system-design.md`, and one new rule in `permissions-list.md`
 Parent docs read: requirements AC2-AC4, AC11, AC14-AC16; system-design "Authorization", "Writes across Postgres and OpenFGA", "Rules that need stored data", "API contract"; db-design Q12, Q15, locks; plan T9; T6-T8 contract (ID spelling)
 
 ## 1. Task
@@ -141,4 +141,4 @@ Defaults, to confirm at approval:
 - Oneself may be revoked or deactivated when another active admin exists; the confirmation says nothing extra.
 
 ## Blockers / Next step
-`task-reviewer` and `authz-reviewer` accepted in round 2 (round 1: Block on missing tests, Revise on the stale caller). Left: the user's approval of the changes above, then push and PR; the browser check of the new screens.
+`task-reviewer` and `authz-reviewer` accepted in round 2 (round 1: Block on missing tests, Revise on the stale caller). The user approved the post-review changes. Left: PR review and merge; the browser check of the new screens.
