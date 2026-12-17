@@ -297,10 +297,16 @@ func TestRemoveMemberEndToEnd(t *testing.T) {
 	})
 }
 
-// userFound is a change of the platform admins up to its user lookup.
-func (m writeStores) userFound(key model.Permission, user *model.User) {
+// locked is a change of the platform admins up to the second check of the caller.
+func (m writeStores) locked(key model.Permission) {
 	m.check(key, true, nil)
 	m.unit(model.Locks{Access: model.AccessLockShared, PlatformAdmins: true})
+	m.check(key, true, nil)
+}
+
+// userFound is a change of the platform admins up to its user lookup.
+func (m writeStores) userFound(key model.Permission, user *model.User) {
+	m.locked(key)
 	m.users.EXPECT().FindUserProfile(gomock.Any(), memberUUID).Return(user, nil)
 }
 
@@ -368,7 +374,7 @@ func TestReactivateUserEndToEnd(t *testing.T) {
 	token := issue(t)
 	tests := refusals(token, key)
 	tests["reactivated"] = writeCase{token: token, wantCode: codes.OK, setup: func(m writeStores) {
-		m.check(key, true, nil)
+		m.locked(key)
 		m.users.EXPECT().SetUserStatus(gomock.Any(), memberUUID, model.UserActive).
 			Return(&model.User{ID: memberUUID, Status: model.UserActive}, nil)
 	}}

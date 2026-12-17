@@ -38,6 +38,9 @@ func (s *UserDeactivatorService) DeactivateUser(ctx context.Context, in input.Us
 	}
 	var out output.UserDeactivator
 	err = s.guard.Write(ctx, lockPlatformAdmins(), func(ctx context.Context, repos gateway.Repositories) (*model.AccessChange, error) {
+		if err := s.authorizer.Confirm(ctx, repos.Users, actorID, model.PermissionPlatformUserDeactivate, model.PlatformObject); err != nil {
+			return nil, err
+		}
 		user, err := findProfile(ctx, repos.Users, in.UserID)
 		if err != nil {
 			return nil, err
@@ -47,7 +50,7 @@ func (s *UserDeactivatorService) DeactivateUser(ctx context.Context, in input.Us
 		}
 		user, err = repos.Users.SetUserStatus(ctx, user.ID, model.UserDeactivated)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("set user status: %w", err)
 		}
 		if user == nil {
 			return nil, apperror.ErrNotFound.WithMessage("user not found")

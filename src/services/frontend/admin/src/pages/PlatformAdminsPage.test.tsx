@@ -136,3 +136,22 @@ test('after revoking oneself the page says not allowed and offers no change', as
   expect(await screen.findByText('You are not allowed to see platform admins.')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Make platform admin' })).toBeNull()
 })
+
+test('walks the pages, and reads from the first one again after a change', async () => {
+  const page = (next: string, ...list: object[]) => json({ users: list, next_page_token: next })
+  const fetchMock = serve({
+    [admins]: () => page('n2', user('u1', 'ann')),
+    'GET /v1/platform/users?platform_admin=true&page_token=n2': () => page('', user('u3', 'cat')),
+    'DELETE /v1/platform/admins/u3': () => json({ user: user('u3', 'cat', { platform_admin: false }) }),
+  })
+  open()
+  await screen.findByText('ANN')
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+  await screen.findByText('CAT')
+  fireEvent.click(screen.getByRole('button', { name: 'Revoke cat' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Revoke' }))
+
+  await screen.findByText('ANN')
+  expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('/v1/platform/users?platform_admin=true')
+})

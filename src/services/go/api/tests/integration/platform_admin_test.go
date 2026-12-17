@@ -114,52 +114,53 @@ func TestIntegrationRevokePlatformAdmin(t *testing.T) {
 	check("a deactivated admin", revoke("admin", bob), codes.OK)
 }
 
-// atOnce runs the calls while the test holds the lock of the platform admins,
-// and lets go once every one of them waits for it. All of them have then passed
-// the permission check, so only the rule under the lock can refuse one.
-func atOnce(t *testing.T, api adminAPI, calls ...func() codes.Code) []codes.Code {
+// queued runs the calls while the test holds the lock of the platform admins,
+// starting each once the ones before it wait for it, and then lets go. All of
+// them have passed the first permission check, and take the lock in the order
+// given, which is the order of the answers.
+func queued(t *testing.T, api adminAPI, calls ...func() codes.Code) []codes.Code {
 	t.Helper()
 	holder, err := api.db.Begin()
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = holder.Rollback() }()
 	// the key of postgres.platformAdminsLockKey
 	if _, err := holder.Exec("SELECT pg_advisory_xact_lock(7010002)"); err != nil {
 		t.Fatal(err)
 	}
 	results := make([]codes.Code, len(calls))
 	var group sync.WaitGroup
-	for i, call := range calls {
-		group.Go(func() { results[i] = call() })
-	}
+	// let go before waiting, also when the test stops here
 	defer group.Wait()
+	defer func() { _ = holder.Rollback() }()
 	const waiting = "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = 7010002 AND NOT granted " +
 		"AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
-	for deadline := time.Now().Add(5 * time.Second); count(t, api, waiting) != len(calls); time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			_ = holder.Rollback()
-			t.Fatal("the calls did not wait for the lock of the platform admins")
+	for i, call := range calls {
+		group.Go(func() { results[i] = call() })
+		for deadline := time.Now().Add(5 * time.Second); count(t, api, waiting) != i+1; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatalf("call %d did not wait for the lock of the platform admins", i)
+			}
 		}
 	}
 	if err := holder.Rollback(); err != nil {
 		t.Fatal(err)
 	}
 	group.Wait()
-	slices.Sort(results)
 	return results
 }
 
-// Of two changes that would each take the other active platform admin, one is
-// refused.
+// Of two admins who each take the other away at once, the second is refused: by
+// then it is no longer an admin, or no longer active.
 func TestIntegrationLastPlatformAdminConcurrent(t *testing.T) {
 	type pairCase struct {
 		first, second string // "revoke" or "deactivate": of admin by bob, and of bob by admin
+		want          codes.Code
 	}
 	tests := map[string]pairCase{
-		"two revokes":                {first: "revoke", second: "revoke"},
-		"two deactivations":          {first: "deactivate", second: "deactivate"},
-		"a revoke with deactivation": {first: "revoke", second: "deactivate"},
+		"two revokes":                {first: "revoke", second: "revoke", want: codes.PermissionDenied},
+		"two deactivations":          {first: "deactivate", second: "deactivate", want: codes.Unauthenticated},
+		"a revoke with deactivation": {first: "revoke", second: "deactivate", want: codes.PermissionDenied},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -180,10 +181,10 @@ func TestIntegrationLastPlatformAdminConcurrent(t *testing.T) {
 				}
 			}
 
-			got := atOnce(t, api, change(tc.first, "member", admin), change(tc.second, "admin", bob))
+			got := queued(t, api, change(tc.first, "member", admin), change(tc.second, "admin", bob))
 
-			if !slices.Equal(got, []codes.Code{codes.OK, codes.Aborted}) {
-				t.Errorf("results = %v, want one OK and one Aborted", got)
+			if !slices.Equal(got, []codes.Code{codes.OK, tc.want}) {
+				t.Errorf("results = %v, want %v then %v", got, codes.OK, tc.want)
 			}
 			if left := count(t, api, "SELECT count(*) FROM platform_admins pa JOIN users u ON u.id = pa.user_id WHERE u.status = 'active'"); left != 1 {
 				t.Errorf("active admins = %d, want 1", left)
@@ -250,4 +251,139 @@ func TestIntegrationDeactivateUser(t *testing.T) {
 	check("the same token", deactivate("tenant", bob), codes.PermissionDenied)
 	_, err = auth.SignIn(as(t, ""), &apiv1.SignInRequest{Username: "alice", Password: "demo-password"})
 	check("sign in again", status.Code(err), codes.OK)
+
+	// an admin who was deactivated, not revoked, is an admin again
+	if _, err := adminv1.NewPlatformAdminServiceClient(api.conn).GrantPlatformAdmin(as(t, api.tokens["admin"]),
+		&adminv1.GrantPlatformAdminRequest{UserId: bob}); err != nil {
+		t.Fatal(err)
+	}
+	check("deactivate an admin", deactivate("admin", bob), codes.OK)
+	check("while deactivated", deactivate("member", unknownID), codes.Unauthenticated)
+	check("reactivate an admin", reactivate("admin", bob), codes.OK)
+	check("acts as admin again", deactivate("member", unknownID), codes.NotFound)
+}
+
+// A caller who is being revoked or deactivated cannot undo it with a request
+// that passed the first check while they could still act.
+func TestIntegrationLostRightWhileWaiting(t *testing.T) {
+	type raceCase struct {
+		take, undo string
+		want       codes.Code
+	}
+	tests := map[string]raceCase{
+		"revoked, then grants themselves":          {take: "revoke", undo: "grant", want: codes.PermissionDenied},
+		"deactivated, then reactivates themselves": {take: "deactivate", undo: "reactivate", want: codes.Unauthenticated},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			api := startAdminAPI(t)
+			admins := adminv1.NewPlatformAdminServiceClient(api.conn)
+			users := adminv1.NewUserServiceClient(api.conn)
+			asAdmin, asBob := as(t, api.tokens["admin"]), as(t, api.tokens["member"])
+			if _, err := admins.GrantPlatformAdmin(asAdmin, &adminv1.GrantPlatformAdminRequest{UserId: bob}); err != nil {
+				t.Fatal(err)
+			}
+			calls := map[string]func() codes.Code{
+				"revoke": func() codes.Code {
+					_, err := admins.RevokePlatformAdmin(asAdmin, &adminv1.RevokePlatformAdminRequest{UserId: bob})
+					return status.Code(err)
+				},
+				"grant": func() codes.Code {
+					_, err := admins.GrantPlatformAdmin(asBob, &adminv1.GrantPlatformAdminRequest{UserId: bob})
+					return status.Code(err)
+				},
+				"deactivate": func() codes.Code {
+					_, err := users.DeactivateUser(asAdmin, &adminv1.DeactivateUserRequest{UserId: bob})
+					return status.Code(err)
+				},
+				"reactivate": func() codes.Code {
+					_, err := users.ReactivateUser(asBob, &adminv1.ReactivateUserRequest{UserId: bob})
+					return status.Code(err)
+				},
+			}
+
+			got := queued(t, api, calls[tc.take], calls[tc.undo])
+
+			if !slices.Equal(got, []codes.Code{codes.OK, tc.want}) {
+				t.Errorf("results = %v, want %v then %v", got, codes.OK, tc.want)
+			}
+			if n := count(t, api, "SELECT count(*) FROM platform_admins pa JOIN users u ON u.id = pa.user_id "+
+				"WHERE pa.user_id = $1 AND u.status = 'active'", bob); n != 0 {
+				t.Errorf("bob is an active admin still")
+			}
+		})
+	}
+}
+
+// The row and the tuple agree after grants and revokes of one user at once.
+func TestIntegrationGrantRevokeConcurrent(t *testing.T) {
+	api := startAdminAPI(t)
+	admins := adminv1.NewPlatformAdminServiceClient(api.conn)
+	admin := as(t, api.tokens["admin"])
+
+	for round := range 5 {
+		results := make([]codes.Code, 4)
+		var group sync.WaitGroup
+		for i := range results {
+			group.Go(func() {
+				var err error
+				if i%2 == 0 {
+					_, err = admins.GrantPlatformAdmin(admin, &adminv1.GrantPlatformAdminRequest{UserId: bob})
+				} else {
+					_, err = admins.RevokePlatformAdmin(admin, &adminv1.RevokePlatformAdminRequest{UserId: bob})
+				}
+				results[i] = status.Code(err)
+			})
+		}
+		group.Wait()
+
+		if !slices.Equal(results, []codes.Code{codes.OK, codes.OK, codes.OK, codes.OK}) {
+			t.Fatalf("round %d: results = %v", round, results)
+		}
+		rows := count(t, api, "SELECT count(*) FROM platform_admins WHERE user_id = $1", bob)
+		if platformAllows(t, api, bob) != (rows == 1) {
+			t.Fatalf("round %d: rows = %d, and OpenFGA disagrees", round, rows)
+		}
+	}
+}
+
+// A write that OpenFGA refuses, after the check passed, changes no row.
+func TestIntegrationPlatformAdminWriteFailureRollsBack(t *testing.T) {
+	type failCase struct {
+		grantFirst bool
+		revoke     bool
+		wantRows   int
+	}
+	tests := map[string]failCase{
+		"grant":  {wantRows: 0},
+		"revoke": {grantFirst: true, revoke: true, wantRows: 1},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			api := startAdminAPI(t)
+			if tc.grantFirst {
+				_, err := adminv1.NewPlatformAdminServiceClient(api.conn).GrantPlatformAdmin(as(t, api.tokens["admin"]),
+					&adminv1.GrantPlatformAdminRequest{UserId: bob})
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			conn, writes := startRefusingWrites(t, api)
+			admins := adminv1.NewPlatformAdminServiceClient(conn)
+
+			var err error
+			if tc.revoke {
+				_, err = admins.RevokePlatformAdmin(as(t, api.tokens["admin"]), &adminv1.RevokePlatformAdminRequest{UserId: bob})
+			} else {
+				_, err = admins.GrantPlatformAdmin(as(t, api.tokens["admin"]), &adminv1.GrantPlatformAdminRequest{UserId: bob})
+			}
+
+			if status.Code(err) != codes.Unavailable || writes.Load() == 0 {
+				t.Errorf("code = %v (%v), writes tried = %d, want Unavailable after a write", status.Code(err), err, writes.Load())
+			}
+			if got := count(t, api, "SELECT count(*) FROM platform_admins WHERE user_id = $1", bob); got != tc.wantRows {
+				t.Errorf("rows = %d, want %d", got, tc.wantRows)
+			}
+		})
+	}
 }

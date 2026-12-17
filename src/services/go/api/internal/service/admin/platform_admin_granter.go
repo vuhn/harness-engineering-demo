@@ -39,6 +39,9 @@ func (s *PlatformAdminGranterService) GrantPlatformAdmin(ctx context.Context, in
 	}
 	var out output.PlatformAdminGranter
 	err = s.guard.Write(ctx, lockPlatformAdmins(), func(ctx context.Context, repos gateway.Repositories) (*model.AccessChange, error) {
+		if err := s.authorizer.Confirm(ctx, repos.Users, actorID, model.PermissionPlatformAdminGrant, model.PlatformObject); err != nil {
+			return nil, err
+		}
 		user, err := findProfile(ctx, repos.Users, in.UserID)
 		if err != nil {
 			return nil, err
@@ -47,7 +50,7 @@ func (s *PlatformAdminGranterService) GrantPlatformAdmin(ctx context.Context, in
 			return nil, apperror.ErrUserDeactivated
 		}
 		if err := repos.PlatformAdmins.Add(ctx, user.ID); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("add platform admin: %w", err)
 		}
 		user.PlatformAdmin = true
 		out = output.PlatformAdminGranter{User: toUser(*user)}

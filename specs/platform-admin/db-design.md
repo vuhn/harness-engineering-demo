@@ -96,11 +96,11 @@ No new table and no `ALTER`. The index DDL is in section 7.
   | Operation | `access` advisory lock | Then |
   | --- | --- | --- |
   | create, suspend, reactivate, delete tenant; assistant switch; add, change, remove member | shared | the tenant row: `SELECT ... FROM tenants WHERE id = $1 FOR NO KEY UPDATE` (create inserts it instead) |
-  | grant, revoke platform admin; deactivate user | shared | `pg_advisory_xact_lock(<platform_admins>)` |
+  | grant, revoke platform admin; deactivate, reactivate user | shared | `pg_advisory_xact_lock(<platform_admins>)` |
   | `fga-load` | exclusive | nothing else |
-  | rename tenant; create, edit, reactivate user | none | row locks of the statement only |
+  | rename tenant; create, edit user | none | row locks of the statement only |
 
-  Deactivate writes no tuple but must take the `platform_admins` lock, so that it cannot race a revoke. `NO KEY UPDATE`, not `UPDATE`, lets inserts that only reference the tenant (documents, later) go on while `api` waits for OpenFGA. The two advisory keys are named constants in `infrastructure/postgres/`.
+  Deactivate writes no tuple but must take the `platform_admins` lock, so that it cannot race a revoke. Reactivate takes it too (changed in T9, 2026-12-17): all four check their caller again under it. `NO KEY UPDATE`, not `UPDATE`, lets inserts that only reference the tenant (documents, later) go on while `api` waits for OpenFGA. The two advisory keys are named constants in `infrastructure/postgres/`.
 - **Not added:** a `last_login_at` or failed-attempt column (the limit is in memory), a unique tenant name, an index on `status` (three values; filtered while walking the name index), a member-count column (counted per page).
 
 ## 7. Indexes

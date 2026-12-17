@@ -155,7 +155,7 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 
 	userDeactivator := adminservice.NewUserDeactivatorService(permissions, accessWrites, activities)
 
-	userReactivator := adminservice.NewUserReactivatorService(permissions, data.users, activities)
+	userReactivator := adminservice.NewUserReactivatorService(permissions, accessWrites, activities)
 
 	// the order matters: the request id first, and the response log outside the
 	// error interceptor, to see the status the caller gets

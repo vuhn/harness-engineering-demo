@@ -1,6 +1,6 @@
 # Platform admin web app
 
-The React app for the platform admin (`docs/features-list.md`, PA1 to PA7). Today it has sign-in, sign-out, a home page, the tenants (list, create, view, rename, assistant switch, suspend, reactivate, delete and members) the users (list and search, create, view, rename, deactivate and reactivate) and the platform admins (list, grant and revoke), all from the API. `docs/harness/layer-structure.md` does not apply to frontend apps.
+The React app for the platform admin (`docs/features-list.md`, PA1 to PA7). Today it has sign-in, sign-out, a home page, the tenants (list, create, view, rename, assistant switch, suspend, reactivate, delete and members), the users (list and search, create, view, rename, deactivate and reactivate) and the platform admins (list, grant and revoke), all from the API. `docs/harness/layer-structure.md` does not apply to frontend apps.
 
 Stack: React and TypeScript, built by Vite; Ant Design for the UI; React Router; Vitest and Testing Library; oxlint (rules in `.oxlintrc.json`, including the Rules of Hooks). Needs Node 22.22 or later.
 

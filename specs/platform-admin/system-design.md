@@ -132,6 +132,8 @@ flowchart LR
 ### The one authorizer
 Every operation behind an RPC except sign-in calls `Authorize(ctx, token, permission, object)` first. It verifies the token, reads the user's status and runs the OpenFGA check, and returns the caller's ID. The other exception is `AccessLoader` (below), an operator command that no handler or RPC exposes. An operation therefore cannot learn who is calling without also being checked. The token travels as an ordinary field of the usecase input (the handler reads it from gRPC metadata), so nothing is kept in context values (`layer-structure.md` rule 10). The check uses `HIGHER_CONSISTENCY` and a short timeout; there is no cache.
 
+A change of who may act (grant, revoke, deactivate, reactivate) checks the caller a second time once it holds the `platform_admins` lock (`Confirm`, added in T9), so that a caller who lost the right while waiting changes nothing.
+
 **Differs from AC 2:** a handler validates input before calling its usecase (rule 5), so a request that is both malformed and unauthenticated gets `400`, not `401`. It reveals nothing about stored data. Approving this design amends AC 2 to say so.
 
 ### Model

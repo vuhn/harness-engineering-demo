@@ -16,32 +16,44 @@ import (
 // UserReactivatorService implements admin.UserReactivator.
 type UserReactivatorService struct {
 	authorizer usecasehelper.Authorizer
-	users      gateway.UserRepository
+	guard      usecasehelper.AccessWriteGuard
 	activities gateway.ActivityRecorder
 }
 
 var _ admin.UserReactivator = (*UserReactivatorService)(nil)
 
 // NewUserReactivatorService builds the service.
-func NewUserReactivatorService(authorizer usecasehelper.Authorizer, users gateway.UserRepository,
+func NewUserReactivatorService(authorizer usecasehelper.Authorizer, guard usecasehelper.AccessWriteGuard,
 	activities gateway.ActivityRecorder) *UserReactivatorService {
-	return &UserReactivatorService{authorizer: authorizer, users: users, activities: activities}
+	return &UserReactivatorService{authorizer: authorizer, guard: guard, activities: activities}
 }
 
-// ReactivateUser implements admin.UserReactivator. It needs no lock: it can only
-// add an active platform admin, never take the last one away.
+// ReactivateUser implements admin.UserReactivator. No tuple changes. It takes the
+// lock of the platform admins so that a caller who is being deactivated or
+// revoked cannot reactivate, themselves included.
 func (s *UserReactivatorService) ReactivateUser(ctx context.Context, in input.UserReactivator) (*output.UserReactivator, error) {
 	actorID, err := s.authorizer.Authorize(ctx, in.Token, model.PermissionPlatformUserReactivate, model.PlatformObject)
 	if err != nil {
 		return nil, fmt.Errorf("reactivate user: %w", err)
 	}
-	user, err := s.users.SetUserStatus(ctx, in.UserID, model.UserActive)
+	var out output.UserReactivator
+	err = s.guard.Write(ctx, lockPlatformAdmins(), func(ctx context.Context, repos gateway.Repositories) (*model.AccessChange, error) {
+		if err := s.authorizer.Confirm(ctx, repos.Users, actorID, model.PermissionPlatformUserReactivate, model.PlatformObject); err != nil {
+			return nil, err
+		}
+		user, err := repos.Users.SetUserStatus(ctx, in.UserID, model.UserActive)
+		if err != nil {
+			return nil, fmt.Errorf("set user status: %w", err)
+		}
+		if user == nil {
+			return nil, apperror.ErrNotFound.WithMessage("user not found")
+		}
+		out = output.UserReactivator{User: toUser(*user)}
+		return nil, nil
+	})
 	if err != nil {
-		return nil, apperror.ErrUnavailable.WithCause(fmt.Errorf("reactivate user: %w", err))
+		return nil, fmt.Errorf("reactivate user: %w", err)
 	}
-	if user == nil {
-		return nil, apperror.ErrNotFound.WithMessage("user not found")
-	}
-	s.activities.Record(ctx, model.Activity{ActorID: actorID, Action: model.ActionUserReactivate, TargetID: user.ID})
-	return &output.UserReactivator{User: toUser(*user)}, nil
+	s.activities.Record(ctx, model.Activity{ActorID: actorID, Action: model.ActionUserReactivate, TargetID: out.ID})
+	return &out, nil
 }

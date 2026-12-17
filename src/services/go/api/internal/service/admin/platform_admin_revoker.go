@@ -38,6 +38,9 @@ func (s *PlatformAdminRevokerService) RevokePlatformAdmin(ctx context.Context, i
 	}
 	var out output.PlatformAdminRevoker
 	err = s.guard.Write(ctx, lockPlatformAdmins(), func(ctx context.Context, repos gateway.Repositories) (*model.AccessChange, error) {
+		if err := s.authorizer.Confirm(ctx, repos.Users, actorID, model.PermissionPlatformAdminRevoke, model.PlatformObject); err != nil {
+			return nil, err
+		}
 		user, err := findProfile(ctx, repos.Users, in.UserID)
 		if err != nil {
 			return nil, err
@@ -47,7 +50,7 @@ func (s *PlatformAdminRevokerService) RevokePlatformAdmin(ctx context.Context, i
 		}
 		if user.PlatformAdmin {
 			if err := repos.PlatformAdmins.Remove(ctx, user.ID); err != nil {
-				return nil, err
+				return nil, fmt.Errorf("remove platform admin: %w", err)
 			}
 			user.PlatformAdmin = false
 		}

@@ -30,10 +30,16 @@ func userActivity(action model.Action) model.Activity {
 	return model.Activity{ActorID: "actor", Action: action, TargetID: targetID}
 }
 
-// found is a change of the platform admins up to the user lookup.
-func (m *writeMocks) found(permission model.Permission, user *model.User) {
+// locked is a change of the platform admins up to the second check of the caller.
+func (m *writeMocks) locked(permission model.Permission, answer error) {
 	m.allow(permission)
 	m.write(adminLocks)
+	m.authorizer.EXPECT().Confirm(gomock.Any(), m.users, "actor", permission, model.PlatformObject).Return(answer)
+}
+
+// found is a change of the platform admins up to the user lookup.
+func (m *writeMocks) found(permission model.Permission, user *model.User) {
+	m.locked(permission, nil)
 	m.users.EXPECT().FindUserProfile(gomock.Any(), targetID).Return(user, nil)
 }
 
@@ -53,6 +59,9 @@ func TestGrantPlatformAdmin(t *testing.T) {
 			m.found(key, person(model.UserActive, true))
 			m.admins.EXPECT().Add(gomock.Any(), targetID).Return(nil)
 			m.activities.EXPECT().Record(gomock.Any(), userActivity(model.ActionPlatformAdminGrant))
+		}},
+		"the right is lost while waiting": {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) {
+			m.locked(key, apperror.ErrPermissionDenied)
 		}},
 		"refused":      {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) { m.refuse(key) }},
 		"unknown user": {wantErr: apperror.ErrNotFound, setup: func(m *writeMocks) { m.found(key, nil) }},
@@ -104,6 +113,9 @@ func TestRevokePlatformAdmin(t *testing.T) {
 			m.found(key, person(model.UserActive, true))
 			m.admins.EXPECT().CountActive(gomock.Any()).Return(1, nil)
 		}},
+		"the right is lost while waiting": {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) {
+			m.locked(key, apperror.ErrPermissionDenied)
+		}},
 		"refused":      {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) { m.refuse(key) }},
 		"unknown user": {wantErr: apperror.ErrNotFound, setup: func(m *writeMocks) { m.found(key, nil) }},
 		"the count fails": {wantErr: down, setup: func(m *writeMocks) {
@@ -154,6 +166,9 @@ func TestDeactivateUser(t *testing.T) {
 			m.found(key, person(model.UserActive, true))
 			m.admins.EXPECT().CountActive(gomock.Any()).Return(1, nil)
 		}},
+		"the right is lost while waiting": {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) {
+			m.locked(key, apperror.ErrPermissionDenied)
+		}},
 		"refused":      {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) { m.refuse(key) }},
 		"unknown user": {wantErr: apperror.ErrNotFound, setup: func(m *writeMocks) { m.found(key, nil) }},
 		"the store fails": {wantErr: down, setup: func(m *writeMocks) {
@@ -173,26 +188,30 @@ func TestDeactivateUser(t *testing.T) {
 
 func TestReactivateUser(t *testing.T) {
 	const key = model.PermissionPlatformUserReactivate
-	// no case takes the lock or sends a tuple
+	down := errors.New("down")
+	// no case sends a tuple
 	tests := map[string]changeCase{
 		"reactivated": {wantName: "ann true", setup: func(m *writeMocks) {
-			m.allow(key)
+			m.locked(key, nil)
 			m.users.EXPECT().SetUserStatus(gomock.Any(), targetID, model.UserActive).
 				Return(person(model.UserActive, true), nil)
 			m.activities.EXPECT().Record(gomock.Any(), userActivity(model.ActionUserReactivate))
 		}},
+		"the right is lost while waiting": {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) {
+			m.locked(key, apperror.ErrPermissionDenied)
+		}},
 		"refused": {wantErr: apperror.ErrPermissionDenied, setup: func(m *writeMocks) { m.refuse(key) }},
 		"unknown user": {wantErr: apperror.ErrNotFound, setup: func(m *writeMocks) {
-			m.allow(key)
+			m.locked(key, nil)
 			m.users.EXPECT().SetUserStatus(gomock.Any(), targetID, model.UserActive).Return(nil, nil)
 		}},
-		"the store fails": {wantErr: apperror.ErrUnavailable, setup: func(m *writeMocks) {
-			m.allow(key)
-			m.users.EXPECT().SetUserStatus(gomock.Any(), targetID, model.UserActive).Return(nil, errors.New("down"))
+		"the store fails": {wantErr: down, setup: func(m *writeMocks) {
+			m.locked(key, nil)
+			m.users.EXPECT().SetUserStatus(gomock.Any(), targetID, model.UserActive).Return(nil, down)
 		}},
 	}
 	runChanges(t, tests, func(m *writeMocks) (string, error) {
-		out, err := admin.NewUserReactivatorService(m.authorizer, m.users, m.activities).
+		out, err := admin.NewUserReactivatorService(m.authorizer, m.guard, m.activities).
 			ReactivateUser(context.Background(), input.UserReactivator{Token: "token", UserID: targetID})
 		if err != nil {
 			return "", err

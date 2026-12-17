@@ -85,3 +85,49 @@ func TestPermissionAuthorizer(t *testing.T) {
 		})
 	}
 }
+
+// The second check reads the user from the unit of work, never the pool.
+func TestPermissionAuthorizerConfirm(t *testing.T) {
+	type confirmMocks struct {
+		inUnit *gatewaymocks.MockUserRepository
+		access *gatewaymocks.MockAccessChecker
+	}
+	type confirmCase struct {
+		setup   func(m confirmMocks)
+		wantErr error
+	}
+	const key = model.PermissionPlatformAdminGrant
+	active := &model.User{ID: "u1", Status: model.UserActive}
+	tests := map[string]confirmCase{
+		"still allowed": {setup: func(m confirmMocks) {
+			m.inUnit.EXPECT().FindUserByID(gomock.Any(), "u1").Return(active, nil)
+			m.access.EXPECT().Check(gomock.Any(), "u1", key, model.PlatformObject).Return(true, nil)
+		}},
+		"deactivated meanwhile": {wantErr: apperror.ErrUnauthenticated, setup: func(m confirmMocks) {
+			m.inUnit.EXPECT().FindUserByID(gomock.Any(), "u1").Return(&model.User{ID: "u1", Status: model.UserDeactivated}, nil)
+		}},
+		"revoked meanwhile": {wantErr: apperror.ErrPermissionDenied, setup: func(m confirmMocks) {
+			m.inUnit.EXPECT().FindUserByID(gomock.Any(), "u1").Return(active, nil)
+			m.access.EXPECT().Check(gomock.Any(), "u1", key, model.PlatformObject).Return(false, nil)
+		}},
+		"the check fails": {wantErr: apperror.ErrUnavailable, setup: func(m confirmMocks) {
+			m.inUnit.EXPECT().FindUserByID(gomock.Any(), "u1").Return(active, nil)
+			m.access.EXPECT().Check(gomock.Any(), "u1", key, model.PlatformObject).Return(false, errors.New("down"))
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			m := confirmMocks{inUnit: gatewaymocks.NewMockUserRepository(ctrl), access: gatewaymocks.NewMockAccessChecker(ctrl)}
+			tc.setup(m)
+			authorizer := helper.NewPermissionAuthorizer(gatewaymocks.NewMockTokenVerifier(ctrl),
+				gatewaymocks.NewMockUserRepository(ctrl), m.access)
+
+			err := authorizer.Confirm(context.Background(), m.inUnit, "u1", key, model.PlatformObject)
+
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("Confirm = %v, want %v", err, tc.wantErr)
+			}
+		})
+	}
+}

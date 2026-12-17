@@ -8,6 +8,7 @@ import (
 	context "context"
 	reflect "reflect"
 
+	gateway "github.com/vuhn/harness-engineering-demo/api/internal/domain/gateway"
 	model "github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -71,6 +72,44 @@ func (c *MockAuthorizerAuthorizeCall) Do(f func(context.Context, string, model.P
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockAuthorizerAuthorizeCall) DoAndReturn(f func(context.Context, string, model.Permission, model.Object) (string, error)) *MockAuthorizerAuthorizeCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// Confirm mocks base method.
+func (m *MockAuthorizer) Confirm(ctx context.Context, users gateway.UserRepository, userID string, permission model.Permission, object model.Object) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Confirm", ctx, users, userID, permission, object)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// Confirm indicates an expected call of Confirm.
+func (mr *MockAuthorizerMockRecorder) Confirm(ctx, users, userID, permission, object any) *MockAuthorizerConfirmCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Confirm", reflect.TypeOf((*MockAuthorizer)(nil).Confirm), ctx, users, userID, permission, object)
+	return &MockAuthorizerConfirmCall{Call: call}
+}
+
+// MockAuthorizerConfirmCall wrap *gomock.Call
+type MockAuthorizerConfirmCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAuthorizerConfirmCall) Return(arg0 error) *MockAuthorizerConfirmCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAuthorizerConfirmCall) Do(f func(context.Context, gateway.UserRepository, string, model.Permission, model.Object) error) *MockAuthorizerConfirmCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAuthorizerConfirmCall) DoAndReturn(f func(context.Context, gateway.UserRepository, string, model.Permission, model.Object) error) *MockAuthorizerConfirmCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
