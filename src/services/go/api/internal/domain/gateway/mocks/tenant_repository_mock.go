@@ -153,6 +153,45 @@ func (c *MockTenantRepositoryFindTenantCall) DoAndReturn(f func(context.Context,
 	return c
 }
 
+// ListActiveTenantsOfUser mocks base method.
+func (m *MockTenantRepository) ListActiveTenantsOfUser(ctx context.Context, params model.ListUserTenantsParams) ([]model.UserMembership, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListActiveTenantsOfUser", ctx, params)
+	ret0, _ := ret[0].([]model.UserMembership)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListActiveTenantsOfUser indicates an expected call of ListActiveTenantsOfUser.
+func (mr *MockTenantRepositoryMockRecorder) ListActiveTenantsOfUser(ctx, params any) *MockTenantRepositoryListActiveTenantsOfUserCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListActiveTenantsOfUser", reflect.TypeOf((*MockTenantRepository)(nil).ListActiveTenantsOfUser), ctx, params)
+	return &MockTenantRepositoryListActiveTenantsOfUserCall{Call: call}
+}
+
+// MockTenantRepositoryListActiveTenantsOfUserCall wrap *gomock.Call
+type MockTenantRepositoryListActiveTenantsOfUserCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTenantRepositoryListActiveTenantsOfUserCall) Return(arg0 []model.UserMembership, arg1 error) *MockTenantRepositoryListActiveTenantsOfUserCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTenantRepositoryListActiveTenantsOfUserCall) Do(f func(context.Context, model.ListUserTenantsParams) ([]model.UserMembership, error)) *MockTenantRepositoryListActiveTenantsOfUserCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTenantRepositoryListActiveTenantsOfUserCall) DoAndReturn(f func(context.Context, model.ListUserTenantsParams) ([]model.UserMembership, error)) *MockTenantRepositoryListActiveTenantsOfUserCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListTenants mocks base method.
 func (m *MockTenantRepository) ListTenants(ctx context.Context, params model.ListTenantsParams) ([]model.Tenant, error) {
 	m.ctrl.T.Helper()
@@ -407,6 +446,45 @@ func (c *MockTenantStoreFindTenantCall) Do(f func(context.Context, string) (*mod
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockTenantStoreFindTenantCall) DoAndReturn(f func(context.Context, string) (*model.Tenant, error)) *MockTenantStoreFindTenantCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListActiveTenantsOfUser mocks base method.
+func (m *MockTenantStore) ListActiveTenantsOfUser(ctx context.Context, params model.ListUserTenantsParams) ([]model.UserMembership, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListActiveTenantsOfUser", ctx, params)
+	ret0, _ := ret[0].([]model.UserMembership)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListActiveTenantsOfUser indicates an expected call of ListActiveTenantsOfUser.
+func (mr *MockTenantStoreMockRecorder) ListActiveTenantsOfUser(ctx, params any) *MockTenantStoreListActiveTenantsOfUserCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListActiveTenantsOfUser", reflect.TypeOf((*MockTenantStore)(nil).ListActiveTenantsOfUser), ctx, params)
+	return &MockTenantStoreListActiveTenantsOfUserCall{Call: call}
+}
+
+// MockTenantStoreListActiveTenantsOfUserCall wrap *gomock.Call
+type MockTenantStoreListActiveTenantsOfUserCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTenantStoreListActiveTenantsOfUserCall) Return(arg0 []model.UserMembership, arg1 error) *MockTenantStoreListActiveTenantsOfUserCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTenantStoreListActiveTenantsOfUserCall) Do(f func(context.Context, model.ListUserTenantsParams) ([]model.UserMembership, error)) *MockTenantStoreListActiveTenantsOfUserCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTenantStoreListActiveTenantsOfUserCall) DoAndReturn(f func(context.Context, model.ListUserTenantsParams) ([]model.UserMembership, error)) *MockTenantStoreListActiveTenantsOfUserCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

@@ -1,6 +1,6 @@
 # api service architecture
 
-Go gRPC service. It follows `docs/harness/layer-structure.md` (module `github.com/vuhn/harness-engineering-demo/api`). It serves `AuthService.SignIn` and the platform admin's services. Contract: `docs/service-contracts.md`; schemas: `proto/core/v1/auth.proto` and `proto/admin/v1`; stubs: `proto/go` (shared, generated, never copied here).
+Go gRPC service. It follows `docs/harness/layer-structure.md` (module `github.com/vuhn/harness-engineering-demo/api`). It serves `AuthService.SignIn`, `TenantService.ListMyTenants` and the platform admin's services. Contract: `docs/service-contracts.md`; schemas: `proto/core/v1` and `proto/admin/v1`; stubs: `proto/go` (shared, generated, never copied here).
 
 A request runs `handler/grpc -> usecase (interface) -> service -> gateway (interface) -> infrastructure`.
 
@@ -11,8 +11,8 @@ Every folder named in this document is under `internal/`, except `cmd/`, `migrat
 | model | `domain/model` | `user.go`, `sign_in.go`, `permission.go`, `tenant.go`, `membership.go`, `access.go`, `activity.go`, `lock.go` |
 | errors | `internal/apperror` | `app_error.go` (`AppError` and its gRPC status), `errors.go` (the errors and their codes) |
 | gateway | `domain/gateway` | one interface per collaborator |
-| usecase | `usecase`, `usecase/admin` | one interface per operation, with `input/`, `output/`; `helper/authorizer.go`, `helper/access_write_guard.go` |
-| service | `service`, `service/admin` | one file per operation; `helper/` (authorizer, access write guard, access tuples, page token) |
+| usecase | `usecase`, `usecase/admin` | one interface per operation, with `input/`, `output/`; `helper/authorizer.go`, `helper/tenant_authorizer.go`, `helper/caller_identifier.go`, `helper/access_write_guard.go` |
+| service | `service`, `service/admin` | one file per operation; `helper/` (authorizer, tenant authorizer, caller identifier, access write guard, access tuples, page token) |
 | infrastructure | `infrastructure/<technology>` | `postgres`, `openfga`, `argon2`, `jwt`, `memory`, `slog` (activity log) |
 | handler | `handler/grpc`, `handler/grpc/admin` | one handler per service, with `mapper/`; `helper/` (validator, client address, bearer token) |
 | middleware | `handler/interceptor` | `error_interceptor.go`, `logging_interceptor.go` |
@@ -27,7 +27,17 @@ It is public. The service reserves an attempt before it reads anything, so paral
 
 ### The authorizer
 
-Every operation behind an RPC except sign-in calls `usecase/helper.Authorizer` first: `service/helper.PermissionAuthorizer` verifies the token (`infrastructure/jwt`, HS256 only), reads the user's status (`UserRepository.FindUserByID`, on every request) and checks the permission (`infrastructure/openfga.AccessChecker`, `HIGHER_CONSISTENCY`, 2 s, no cache). No valid token or a deactivated user is `401`, a refused check `403`, a store failure `503`. It returns the caller's ID, so no operation learns who calls without being checked.
+Every platform operation behind an RPC calls `usecase/helper.Authorizer` first: `service/helper.PermissionAuthorizer` verifies the token (`infrastructure/jwt`, HS256 only), reads the user's status (`UserRepository.FindUserByID`, on every request) and checks the permission (`infrastructure/openfga.AccessChecker`, `HIGHER_CONSISTENCY`, 2 s, no cache). No valid token or a deactivated user is `401`, a refused check `403`, a store failure `503`. It returns the caller's ID, so no operation learns who calls without being checked.
+
+### The tenant authorizer
+
+Every operation inside a tenant calls `usecase/helper.TenantAuthorizer` first: `service/helper.TenantPermissionAuthorizer` identifies the caller (token and user status, as above), reads the tenant's status (`TenantRepository.FindTenant`, on every request) and checks the key on the tenant. It differs from the authorizer above in its refusals: a tenant that is unknown, deleted or suspended is `404` before OpenFGA is asked, and a refused caller gets `403` only when they hold `tenant.profile.view` there, else `404`. A store failure is `503`. No RPC uses it yet; folders and documents (with keys checked on the item) come with `specs/documents-management` T3.
+
+### Own tenants
+
+`handler/grpc.TenantHandler -> usecase.MyTenantLister -> service.MyTenantListerService -> CallerIdentifier, gateway.TenantRepository -> infrastructure/postgres`.
+
+It lists the active tenants of the caller, whose ID comes from the token, and checks no permission (`docs/permissions-list.md` "Own tenants"). `CallerIdentifier` is therefore a separate interface: `architecture_test.go` fails when anything but this operation and the tenant authorizer uses it.
 
 ### Platform admin operations
 
@@ -65,7 +75,7 @@ A list is paged by key: `service/helper/page_token.go` makes and reads the opaqu
 
 **Locks.** A unit of work takes them in one order: the `access` advisory lock (shared by changes, exclusive for the load), then a tenant row or the `platform_admins` advisory lock. The keys are constants in `infrastructure/postgres`.
 
-Rules checked by `architecture_test.go`: business layers import only the standard library and inner layers; generated stubs are imported only by `handler/` and `cmd/`; messages are converted only in `mapper/`.
+Rules checked by `architecture_test.go`: business layers import only the standard library and inner layers; generated stubs are imported only by `handler/` and `cmd/`; messages are converted only in `mapper/`; only the own-tenants operation identifies a caller without a permission.
 
 Errors: `infrastructure/` passes a dependency's error up as it is, and a missing single record is `nil` with no error. `service/` turns it into an application error on the line that gets it, naming the step, without logging it, and returns one it is handed as it is (`architecture_test.go` refuses a bare `fmt.Errorf` or `errors.New`): `apperror.ErrUnavailable.WithCause(fmt.Errorf("sign in: find user: %w", err))` for a store (`layer-structure.md` rule 14). Handlers return errors as they are; `interceptor.ErrorInterceptor`, registered in `cmd/api`, answers with the status, message and code of the `AppError`, and logs anything else as internal (`layer-structure.md` "Application errors").
 
@@ -108,7 +118,7 @@ Migration is not application code. There is no migration program: the `Makefile`
 
 ## Authorization
 
-Sign-in is public (`docs/permissions-list.md`). Every other RPC goes through the authorizer (above): the handler reads the bearer token from the metadata and validates the input, and the service calls `Authorizer` before any gateway call. Any error is a denial. The server binds to `127.0.0.1` by default; set `API_ADDR` deliberately to expose it.
+Sign-in is public, and own tenants needs only an active user (`docs/permissions-list.md`). Every other RPC goes through an authorizer (above): the handler reads the bearer token from the metadata and validates the input, and the service calls the authorizer before any gateway call. Any error is a denial. The server binds to `127.0.0.1` by default; set `API_ADDR` deliberately to expose it.
 
 ## Run
 

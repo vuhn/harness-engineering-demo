@@ -1,0 +1,17 @@
+# Acme is open, Globex suspended and Initech deleted.
+- id: 00000002-0000-4000-8000-000000000001
+  name: Acme
+  status: active
+  created_at: 2026-02-01T00:00:00Z
+  updated_at: 2026-02-01T00:00:00Z
+- id: 00000002-0000-4000-8000-000000000002
+  name: Globex
+  status: suspended
+  created_at: 2026-02-02T00:00:00Z
+  updated_at: 2026-02-02T00:00:00Z
+- id: 00000002-0000-4000-8000-000000000003
+  name: Initech
+  status: deleted
+  created_at: 2026-02-03T00:00:00Z
+  updated_at: 2026-02-03T00:00:00Z
+  deleted_at: 2026-02-04T00:00:00Z

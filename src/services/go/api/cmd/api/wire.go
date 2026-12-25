@@ -126,8 +126,10 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 		jwt.NewTokenIssuer([]byte(cfg.tokenSecret), tokenIssuer, service.TokenLifetime, time.Now),
 	)
 
-	permissions := servicehelper.NewPermissionAuthorizer(
-		jwt.NewTokenVerifier([]byte(cfg.tokenSecret), tokenIssuer, time.Now), data.users, data.access)
+	tokens := jwt.NewTokenVerifier([]byte(cfg.tokenSecret), tokenIssuer, time.Now)
+	myTenantLister := service.NewMyTenantListerService(servicehelper.NewTokenCallerIdentifier(tokens, data.users), data.tenants)
+
+	permissions := servicehelper.NewPermissionAuthorizer(tokens, data.users, data.access)
 	tenantLister := adminservice.NewTenantListerService(permissions, data.tenants)
 	tenantViewer := adminservice.NewTenantViewerService(permissions, data.tenants)
 
@@ -165,6 +167,7 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 		interceptor.ErrorInterceptor(logger),
 	))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
+	apiv1.RegisterTenantServiceServer(srv, grpchandler.NewTenantHandler(myTenantLister, validator))
 	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(adminhandler.TenantUseCases{
 		Lister: tenantLister, Viewer: tenantViewer, Creator: tenantCreator, Members: memberLister, Deleter: tenantDeleter, Reactivator: tenantReactivator, Suspender: tenantSuspender, AssistantSetter: tenantAssistant, Renamer: tenantRenamer,
 	}, validator))

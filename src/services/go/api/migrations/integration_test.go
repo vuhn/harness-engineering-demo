@@ -266,6 +266,12 @@ func TestIntegrationQueriesUseIndexes(t *testing.T) {
 				"ORDER BY lower(name), id LIMIT 51",
 			wantIndex: "tenants_name_idx",
 		},
+		"own tenants": {
+			query: "SELECT t.id, t.name, t.status, m.role FROM tenant_memberships m JOIN tenants t ON t.id = m.tenant_id " +
+				"WHERE m.user_id = '00000001-0000-4000-8000-000000000002' AND t.status = 'active' AND (lower(t.name), t.id) > (lower('B'), " + id + ") " +
+				"ORDER BY lower(t.name), t.id LIMIT 51",
+			wantIndex: "tenant_memberships_user_idx",
+		},
 		"tenant members": {
 			query: "SELECT u.id, u.username, u.display_name, u.status, m.role FROM tenant_memberships m " +
 				"CROSS JOIN LATERAL (SELECT id, username, display_name, status FROM users WHERE id = m.user_id OFFSET 0) u " +

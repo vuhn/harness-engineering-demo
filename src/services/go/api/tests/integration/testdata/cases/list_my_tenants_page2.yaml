@@ -1,0 +1,8 @@
+request:
+  pageSize: 1
+  pageToken: WyJBY21lIiwiMDAwMDAwMDItMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIl0
+response:
+  tenants:
+    - id: 00000002-0000-4000-8000-000000000002
+      name: Globex
+      role: member

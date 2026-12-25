@@ -59,6 +59,23 @@ func (r *TenantRepository) ListTenants(ctx context.Context, params model.ListTen
 	})
 }
 
+// ListActiveTenantsOfUser implements gateway.TenantRepository. It reads the
+// user's memberships by tenant_memberships_user_idx: a user has few.
+func (r *TenantRepository) ListActiveTenantsOfUser(ctx context.Context, params model.ListUserTenantsParams) ([]model.UserMembership, error) {
+	after := params.After.ID
+	if after == "" {
+		after = noID
+	}
+	rows, err := r.db.Query(ctx, "SELECT t.id, t.name, t.status, m.role "+
+		"FROM tenant_memberships m JOIN tenants t ON t.id = m.tenant_id "+
+		"WHERE m.user_id = $1 AND t.status = 'active' AND (lower(t.name), t.id) > (lower($2), $3) "+
+		"ORDER BY lower(t.name), t.id LIMIT $4", params.UserID, params.After.Name, after, params.Limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, scanUserMembership)
+}
+
 // CountMembers implements gateway.TenantRepository (db-design.md Q4).
 func (r *TenantRepository) CountMembers(ctx context.Context, tenantIDs []string) (map[string]model.MemberCounts, error) {
 	rows, err := r.db.Query(ctx, "SELECT tenant_id, count(*), count(*) FILTER (WHERE role = 'tenant_admin') "+

@@ -12,6 +12,9 @@ type TenantRepository interface {
 	// ListTenants returns the tenants that are not deleted after the cursor,
 	// ordered by name ignoring case, then ID.
 	ListTenants(ctx context.Context, params model.ListTenantsParams) ([]model.Tenant, error)
+	// ListActiveTenantsOfUser returns the user's memberships in active tenants
+	// after the cursor, ordered by tenant name ignoring case, then ID.
+	ListActiveTenantsOfUser(ctx context.Context, params model.ListUserTenantsParams) ([]model.UserMembership, error)
 	// CountMembers returns the counts by tenant ID. A tenant without members is
 	// not in the map.
 	CountMembers(ctx context.Context, tenantIDs []string) (map[string]model.MemberCounts, error)
