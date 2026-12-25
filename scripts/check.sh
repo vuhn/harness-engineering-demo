@@ -22,7 +22,9 @@ for m in proto/go src/services/go/api src/services/go/gateway; do
 done
 
 echo "== frontend"
-(cd src/services/frontend/admin && npm ci --no-audit --no-fund && npm run check)
+for app in admin app; do
+  (cd "src/services/frontend/$app" && npm ci --no-audit --no-fund && npm run check)
+done
 
 echo "== terraform"
 make tf-check

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Harness engineering demo: a harness for building software with coding agents, plus two backend services and a web app. `src/services/go/api` is a Go gRPC service (layered per `docs/harness/layer-structure.md`) that implements the shared contract in `proto/`; `src/services/go/gateway` is the REST edge in front of it (`grpc-gateway`, no business layers); `src/services/frontend/admin` is the platform admin web app (React, Vite, Ant Design; sign-in and the tenant, user and platform admin pages work); generated stubs live in `proto/go` and `proto/python` and are shared, never copied into a service.
+Harness engineering demo: a harness for building software with coding agents, plus two backend services and two web apps. `src/services/go/api` is a Go gRPC service (layered per `docs/harness/layer-structure.md`) that implements the shared contract in `proto/`; `src/services/go/gateway` is the REST edge in front of it (`grpc-gateway`, no business layers); `src/services/frontend/admin` is the platform admin web app (React, Vite, Ant Design; sign-in and the tenant, user and platform admin pages work); `src/services/frontend/app` is the web app of tenant users (same stack; sign-in and the tenant choice work); generated stubs live in `proto/go` and `proto/python` and are shared, never copied into a service.
 
 > Sections still holding `<...>` are not adopted yet (no Python service exists; the permission model is in `src/services/go/api/openfga/`, and `api`'s admin RPCs check it).
 
@@ -25,6 +25,7 @@ make -C src/services/go/api fga-load    # add the OpenFGA tuples the database im
 make -C src/services/go/api run   # start Postgres, OpenFGA and the api service on 127.0.0.1:50051 (needs fga-setup once, for .env.local; fga-load for access data)
 (cd src/services/go/gateway && go run ./cmd/gateway)   # REST on 127.0.0.1:8080, calls the api service
 (cd src/services/frontend/admin && npm ci && npm run dev)   # admin web app on http://localhost:3000
+(cd src/services/frontend/app && npm ci && npm run dev)   # tenant web app on http://localhost:3001
 make -C src/services/go/api mock # generate gomock mocks into <interface folder>/mocks (mock-check fails on drift)
 make                             # list the targets for the local emulator, Postgres, OpenFGA and Terraform
 make fga-up                      # start OpenFGA on 127.0.0.1:8081, keeping its database in the local Postgres
@@ -75,7 +76,7 @@ scripts/generate-proto.sh        # generate stubs into proto/go and proto/python
   - Commit messages, PR titles and PR descriptions never name an agent: no `Co-Authored-By`, "Generated with ..." or session link.
 - Commit messages follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/): `<type>(<scope>): <description>`, for example `feat(api): add tenant creation`.
   - Type: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore` or `revert`.
-  - Scope: the service's folder name under `src/services/<language>/` (today: `api`, `gateway`, `admin`), or `terraform` for infrastructure changes under `infra/`. Leave it out otherwise (harness, shared `proto/`, repo docs).
+  - Scope: the service's folder name under `src/services/<language>/` (today: `api`, `gateway`, `admin`, `app`), or `terraform` for infrastructure changes under `infra/`. Leave it out otherwise (harness, shared `proto/`, repo docs).
   - A breaking change has `!` before the colon, or a `BREAKING CHANGE: <what>` footer.
 - Never commit or push to `main` or `master`. Work on a branch and open a PR.
 - Temp branches (`wt-*`, `worktree-agent-*`, `working-tree-*`) are local only: push work as `git push origin HEAD:<task-branch>`.

@@ -1,0 +1,139 @@
+body {
+  margin: 0;
+  background: #e6e3ea;
+  /* as in theme.ts, for text outside Ant Design's components */
+  font-family: 'Lexend Variable', system-ui, sans-serif;
+  font-size: 15px;
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* The bar and, below it, the sheet of the open tenant. The tab joins the two. */
+.shell-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 24px;
+  padding: 12px clamp(16px, 4vw, 48px) 0;
+  background: #35204a;
+}
+
+.shell-brand.ant-typography,
+.shell-brand.ant-typography:hover {
+  padding-bottom: 16px;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.shell-brand.ant-typography:focus-visible,
+.shell-sign-out.ant-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.shell-sign-out.ant-btn {
+  margin: 0 0 10px auto;
+  color: #ffffff;
+}
+
+.shell-sign-out.ant-btn:not(:disabled):hover {
+  color: #ffffff;
+  background: #5b3a78;
+}
+
+.tenant-tab {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 4px 12px;
+  border-radius: 10px 10px 0 0;
+  background: #ffffff;
+  font-weight: 600;
+}
+
+.tenant-tab .ant-select {
+  min-width: 200px;
+  max-width: 100%;
+}
+
+.sheet {
+  flex: 1;
+  padding: 32px clamp(16px, 4vw, 48px) 48px;
+  background: #ffffff;
+}
+
+.sheet > h1.ant-typography,
+.sign-in > h1.ant-typography {
+  margin-top: 0;
+}
+
+.tenant-list {
+  max-width: 560px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tenant-list a {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 14px 16px;
+  border-left: 4px solid #d3c3e1;
+  color: #241b2f;
+  text-decoration: none;
+}
+
+.tenant-list li + li {
+  margin-top: 8px;
+}
+
+.tenant-list a:hover,
+.tenant-list a:focus-visible {
+  border-left-color: #5b3a78;
+  background: #efe8f5;
+}
+
+.tenant-name {
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* The tab stays next to the sheet when the bar wraps. */
+@media (max-width: 640px) {
+  .tenant-tab {
+    order: 1;
+    width: 100%;
+  }
+
+  .tenant-tab .ant-select {
+    width: 100%;
+  }
+}
+
+.page-spin {
+  display: block;
+  margin-top: 48px;
+}
+
+.sign-in {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  margin: 12vh auto 32px;
+  padding: 32px;
+  border-top: 6px solid #35204a;
+  background: #ffffff;
+}
+
+.sign-in .ant-alert {
+  margin-bottom: 16px;
+}
