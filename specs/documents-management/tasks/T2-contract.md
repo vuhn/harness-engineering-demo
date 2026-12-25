@@ -147,6 +147,6 @@ Defaults chosen here, to confirm at approval:
   - `make fga-up` (part of `fga-setup` and `run`) recreates the local container; its data is in Postgres.
 
 ## Blockers / Next step
-Built. `task-reviewer` and `authz-reviewer` accepted in round 2; round 1 found only missing tests. The rollback was not tried.
+Built and approved by the user (2026-12-25); the PR is open. `task-reviewer` and `authz-reviewer` accepted in round 2; round 1 found only missing tests. The rollback was not tried.
 
 For T3: its handlers must check that `tenant_id` is a UUID (the tenant authorizer relies on it), and no test sees an operation that calls no authorizer at all, so the reviewer must.
