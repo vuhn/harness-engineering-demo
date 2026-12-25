@@ -39,11 +39,18 @@ func New(ctx context.Context, api *grpc.ClientConn, timeout time.Duration, more 
 		// Without it a form POST also reaches the GET routes.
 		runtime.WithDisablePathLengthFallback(),
 	)
-	if err := apiv1.RegisterAuthServiceHandler(ctx, routes, api); err != nil {
-		return nil, err
+	core := []Registration{
+		apiv1.RegisterAuthServiceHandler,
+		// inside a tenant; one that api does not serve yet answers 501
+		apiv1.RegisterTenantServiceHandler,
+		apiv1.RegisterMemberServiceHandler,
+		apiv1.RegisterRoleServiceHandler,
+		apiv1.RegisterFolderServiceHandler,
+		apiv1.RegisterUploadServiceHandler,
+		apiv1.RegisterDocumentServiceHandler,
+		apiv1.RegisterCommentServiceHandler,
 	}
-
-	for _, register := range more {
+	for _, register := range append(core, more...) {
 		if err := register(ctx, routes, api); err != nil {
 			return nil, err
 		}
