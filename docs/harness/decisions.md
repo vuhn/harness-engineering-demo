@@ -2,6 +2,29 @@
 
 Why the repo is shaped this way. One entry per decision; add new ones at the top.
 
+## Tenant users get their own web app
+- **Reason:** the user chose it. Tenant users and platform admins do different work, and the admin app stays small.
+- **Rejected:** tenant pages in the admin app; a shared package for the few files both repeat (sign-in, API client).
+- **Accepted cost:** those files exist twice.
+- **Where:** `src/services/frontend/app`, `specs/documents-management/system-design.md`.
+
+## documents-management is planned as one PR per feature
+- **Reason:** the user asked for it, as for platform-admin: each PR can be checked on the web.
+- **Rejected:** one task per deployable and endpoint, which stays the default for other features.
+- **Accepted cost:** large PRs. Kept: a commit per step, one approved contract per task, both reviewers.
+- **Where:** `specs/documents-management/plan.md`.
+
+## A tenant has at most 50 custom roles
+- **Reason:** changing a member's role removes them from every custom role of the tenant in one OpenFGA `Write`, which holds 100 tuples. That also repairs what an earlier failure left.
+- **Rejected:** removing only the role Postgres names; several `Write` calls.
+- **Where:** `docs/features-list.md` A2, `specs/documents-management/system-design.md` "Writes across Postgres and OpenFGA".
+
+## Deleting a folder or document removes no tuples
+- **Reason:** `api` looks the live item up in Postgres before it asks OpenFGA, so a deleted one is "not found" whatever the tuples say. A folder can hold more items than one `Write` can carry.
+- **Rejected:** deleting the tuples of the whole subtree.
+- **Accepted cost:** unused tuples stay in OpenFGA. A check that skips the lookup would be wrong.
+- **Where:** `specs/documents-management/system-design.md` "Writes across Postgres and OpenFGA".
+
 ## The demo greeting contract is deleted in `v1`
 - **Reason:** `proto/core/v1/core.proto` held only the demo `SayHello`. Its only clients were the gateway and tests of this repo.
 - **Rejected:** a `v2` package, which `proto-conventions.md` asks of a breaking change and which would exist only to delete a demo.
@@ -54,7 +77,7 @@ Why the repo is shaped this way. One entry per decision; add new ones at the top
 ## Knowledge Hub has no teams; tenants define custom roles
 - **Reason:** the user chose it. Each member holds one role, `tenant_admin`, `member` or a custom one. A custom role grants only tenant-wide view or edit of content, never a management permission.
 - **Rejected:** teams; built-in roles only.
-- **Where:** `specs/provision-db-schema/db-design.md`, `docs/permissions-list.md`, `docs/features-list.md`. The keys a custom role can grant are not listed yet.
+- **Where:** `specs/provision-db-schema/db-design.md`, `docs/permissions-list.md`, `docs/features-list.md`.
 
 ## Search is by similarity only
 - **Reason:** the user chose the simpler design: embeddings for content, `pg_trgm` for file names.

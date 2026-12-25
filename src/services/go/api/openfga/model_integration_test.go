@@ -1,34 +1,18 @@
 package openfga_test
 
 import (
-	"context"
 	"net/http"
-	"os"
 	"slices"
 	"testing"
 
 	"github.com/openfga/go-sdk/client"
 
-	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga"
 	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/openfga/openfgatest"
 )
 
 // Who holds which key. Tenant "active" is live with the assistant on, "suspended"
 // has no active tuple, "quiet" has the assistant off.
 func TestIntegrationModelChecks(t *testing.T) {
-	dsl, err := os.ReadFile(modelFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, err := openfga.NewClient(openfgatest.NewStore(t, string(dsl)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-
-	tuple := func(user, relation, object string) client.ClientTupleKey {
-		return client.ClientTupleKey{User: user, Relation: relation, Object: object}
-	}
 	writes := []client.ClientTupleKey{tuple("user:root", "platform_admin", "platform:main")}
 	for _, tenant := range []string{"tenant:active", "tenant:suspended", "tenant:quiet"} {
 		writes = append(writes, tuple("user:boss", "tenant_admin", tenant), tuple("user:worker", "member", tenant))
@@ -42,9 +26,7 @@ func TestIntegrationModelChecks(t *testing.T) {
 		tuple("user:*", "active", "tenant:elsewhere"),
 		tuple("user:*", "assistant_on", "tenant:elsewhere"),
 	)
-	if _, err := c.Write(ctx).Body(client.ClientWriteRequest{Writes: writes}).Execute(); err != nil {
-		t.Fatal(err)
-	}
+	c := newModelStore(t, writes)
 
 	platformKeys, tenantKeys := listedKeys(t, "platform"), listedKeys(t, "tenant")
 	memberKeys := []string{
@@ -78,16 +60,7 @@ func TestIntegrationModelChecks(t *testing.T) {
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
-			var got []string
-			for _, key := range tc.keys {
-				res, err := c.Check(ctx).Body(client.ClientCheckRequest{User: tc.user, Relation: key, Object: tc.object}).Execute()
-				if err != nil {
-					t.Fatalf("check %s: %v", key, err)
-				}
-				if res.GetAllowed() {
-					got = append(got, key)
-				}
-			}
+			got := allowedKeys(t, c, tc.user, tc.object, tc.keys)
 			if !slices.Equal(got, tc.wantAllow) {
 				t.Errorf("allowed = %v, want %v", got, tc.wantAllow)
 			}

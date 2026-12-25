@@ -61,6 +61,11 @@ services:
       # local development only; whoever can write here can make themselves platform admin
       OPENFGA_AUTHN_PRESHARED_KEYS: local-fga-key
       OPENFGA_PLAYGROUND_ENABLED: "false"
+      # folders nest 32 levels deep; the default of 25 refuses some checks below that
+      OPENFGA_RESOLVE_NODE_LIMIT: "40"
+      # the default of 50 at once starves the database connections: now and then a
+      # whole batch then runs into the 3 s deadline
+      OPENFGA_MAX_CONCURRENT_CHECKS_PER_BATCH_CHECK: "10"
     command: run
     healthcheck:
       test: ["CMD", "/usr/local/bin/grpc_health_probe", "-addr=127.0.0.1:8081"]

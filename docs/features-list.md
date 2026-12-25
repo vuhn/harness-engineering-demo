@@ -33,11 +33,11 @@ The `platform` sits above all tenants. It is used only for management actions; d
 ## Layer A — Application (9 features)
 
 - **A1** Tenants and members (a tenant admin invites users, one user can join many tenants, switch the active tenant). Creating a tenant is a platform admin action (PA1).
-- **A2** Custom roles inside a tenant (each member holds one role)
+- **A2** Custom roles inside a tenant (each member holds one role; at most 50 custom roles per tenant)
 - **A3** Nested folders
 - **A4** Documents, which are uploaded files (view, download, rename, move, soft delete). The content is never edited in the app.
 - **A6** Tags and metadata
-- **A7** Search by meaning and by file name (only in the active tenant)
+- **A7** Search by meaning and by file name (only in the active tenant). File-name search comes first; search by meaning comes with the AI layer.
 - **A8** File upload (`.md`, `.txt`, `.pdf`)
 - **A9** Comments
 - **A10** Activity logging: every tenant action is written as a structured log event and sent to the log platform; there is no in-app viewer

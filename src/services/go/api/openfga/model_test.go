@@ -40,7 +40,9 @@ func TestModelHoldsTheListedKeys(t *testing.T) {
 	}
 	tests := map[string]typeCase{
 		"platform": {wantCount: 19},
-		"tenant":   {wantCount: 8},
+		"tenant":   {wantCount: 13},
+		"folder":   {wantCount: 6},
+		"document": {wantCount: 7},
 	}
 
 	dsl, err := os.ReadFile(modelFile)
