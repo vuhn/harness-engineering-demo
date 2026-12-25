@@ -31,6 +31,9 @@ func startOpenFGA(ctx context.Context) (*openfgaContainer, error) {
 			"OPENFGA_AUTHN_METHOD":         "preshared",
 			"OPENFGA_AUTHN_PRESHARED_KEYS": fgaKey,
 			"OPENFGA_PLAYGROUND_ENABLED":   "false",
+			// as in infra/compose.yaml
+			"OPENFGA_RESOLVE_NODE_LIMIT":                    "40",
+			"OPENFGA_MAX_CONCURRENT_CHECKS_PER_BATCH_CHECK": "10",
 		}),
 		testcontainers.WithCmd("run"),
 		testcontainers.WithWaitStrategy(wait.ForHTTP("/healthz").WithPort("8080/tcp").WithStartupTimeout(60*time.Second)),

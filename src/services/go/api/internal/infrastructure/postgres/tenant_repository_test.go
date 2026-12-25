@@ -119,3 +119,60 @@ func TestIntegrationFindTenant(t *testing.T) {
 		})
 	}
 }
+
+func TestIntegrationListActiveTenantsOfUser(t *testing.T) {
+	type listCase struct {
+		params model.ListUserTenantsParams
+		want   []string
+	}
+	const (
+		alice    = "00000001-0000-4000-8000-000000000002" // tenant_admin of Acme, member of Globex
+		david    = "00000001-0000-4000-8000-000000000005" // a custom role in Acme, member of Initech
+		admin    = "00000001-0000-4000-8000-000000000001" // in no tenant
+		lowAcme  = "00000002-0000-4000-8000-000000000004"
+		deleted  = "00000002-0000-4000-8000-000000000005"
+		suspends = "UPDATE tenants SET status = 'suspended' WHERE id = '" + initechID + "'"
+	)
+	url := postgrestest.NewDatabase(t, "../../../migrations")
+	postgrestest.Seed(t, url, "../../../seeds")
+	pool, err := postgres.Open(context.Background(), url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	for _, statement := range []string{
+		suspends,
+		"INSERT INTO tenants (id, name) VALUES ('" + lowAcme + "', 'acme')",
+		"INSERT INTO tenants (id, name, status, deleted_at) VALUES ('" + deleted + "', 'Bravo', 'deleted', now())",
+		"INSERT INTO tenant_memberships (tenant_id, user_id, role) VALUES ('" + lowAcme + "', '" + alice + "', 'member'), " +
+			"('" + deleted + "', '" + alice + "', 'member')",
+	} {
+		if _, err := pool.Exec(context.Background(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	repository := postgres.NewTenantRepository(pool)
+
+	tests := map[string]listCase{
+		"by name ignoring case, then id, without deleted": {params: model.ListUserTenantsParams{UserID: alice, Limit: 10},
+			want: []string{acmeID + " Acme active tenant_admin", lowAcme + " acme active member", globexID + " Globex active member"}},
+		"the limit": {params: model.ListUserTenantsParams{UserID: alice, Limit: 1}, want: []string{acmeID + " Acme active tenant_admin"}},
+		"after a cursor, between equal names": {params: model.ListUserTenantsParams{UserID: alice, Limit: 1,
+			After: model.TenantCursor{Name: "Acme", ID: acmeID}}, want: []string{lowAcme + " acme active member"}},
+		"without suspended": {params: model.ListUserTenantsParams{UserID: david, Limit: 10}, want: []string{acmeID + " Acme active custom"}},
+		"in no tenant":      {params: model.ListUserTenantsParams{UserID: admin, Limit: 10}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			memberships, err := repository.ListActiveTenantsOfUser(context.Background(), tc.params)
+
+			var got []string
+			for _, m := range memberships {
+				got = append(got, m.TenantID+" "+m.TenantName+" "+string(m.TenantStatus)+" "+string(m.Role))
+			}
+			if err != nil || !slices.Equal(got, tc.want) {
+				t.Errorf("ListActiveTenantsOfUser = %q, %v, want %q", got, err, tc.want)
+			}
+		})
+	}
+}

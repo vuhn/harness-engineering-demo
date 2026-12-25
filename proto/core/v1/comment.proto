@@ -1,0 +1,99 @@
+syntax = "proto3";
+
+package vuhn.demo.api.v1;
+
+import "core/v1/folder.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1";
+
+// CommentService manages the comments on a document. It is owned by the api
+// service. Every RPC needs a bearer token and an active tenant. A tenant or item
+// the caller may not view is NOT_FOUND, like one that does not exist; one they
+// may view but not act on is PERMISSION_DENIED.
+service CommentService {
+  // ListComments lists the comments, oldest first. Permission:
+  // `tenant.document.comment.view`.
+  rpc ListComments(ListCommentsRequest) returns (ListCommentsResponse) {
+    option (google.api.http) = {get: "/v1/tenants/{tenant_id}/documents/{document_id}/comments"};
+  }
+
+  // AddComment adds a comment. It cannot be edited. Permission:
+  // `tenant.document.comment.create`.
+  rpc AddComment(AddCommentRequest) returns (AddCommentResponse) {
+    option (google.api.http) = {
+      post: "/v1/tenants/{tenant_id}/documents/{document_id}/comments"
+      body: "*"
+    };
+  }
+
+  // DeleteComment deletes a comment. Permission:
+  // `tenant.document.comment.delete`.
+  rpc DeleteComment(DeleteCommentRequest) returns (DeleteCommentResponse) {
+    option (google.api.http) = {delete: "/v1/tenants/{tenant_id}/documents/{document_id}/comments/{comment_id}"};
+  }
+}
+
+// Comment is a comment on a document.
+message Comment {
+  // UUID of the comment.
+  string id = 1;
+  // Who wrote it.
+  UserRef author = 2;
+  // Text.
+  string body = 3;
+  // When it was written.
+  google.protobuf.Timestamp created_at = 4;
+  // Whether the caller may delete it, for showing the button only.
+  bool can_delete = 5;
+}
+
+// ListCommentsRequest is the input of ListComments.
+message ListCommentsRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the document. Required.
+  string document_id = 2;
+  // Page size: 0 means 50; above 100 is INVALID_ARGUMENT.
+  int32 page_size = 3;
+  // next_page_token of the previous page; empty for the first page.
+  string page_token = 4;
+}
+
+// ListCommentsResponse is the output of ListComments.
+message ListCommentsResponse {
+  // One page of comments.
+  repeated Comment comments = 1;
+  // Token of the next page; empty on the last one.
+  string next_page_token = 2;
+}
+
+// AddCommentRequest is the input of AddComment.
+message AddCommentRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the document. Required.
+  string document_id = 2;
+  // Text, 1 to 10,000 characters. Required.
+  string body = 3;
+}
+
+// AddCommentResponse is the output of AddComment.
+message AddCommentResponse {
+  // The new comment.
+  Comment comment = 1;
+}
+
+// DeleteCommentRequest is the input of DeleteComment.
+message DeleteCommentRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the document. Required.
+  string document_id = 2;
+  // UUID of the comment. Required.
+  string comment_id = 3;
+}
+
+// DeleteCommentResponse is the output of DeleteComment.
+message DeleteCommentResponse {}

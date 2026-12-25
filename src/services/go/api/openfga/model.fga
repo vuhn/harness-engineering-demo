@@ -31,6 +31,12 @@ type platform
     define platform.admin.grant: platform_admin
     define platform.admin.revoke: platform_admin
 
+# A custom role of one tenant. Its access level is one tuple on the tenant:
+# role:<id>#assignee is content_viewer or content_editor.
+type role
+  relations
+    define assignee: [user]
+
 type tenant
   relations
     define tenant_admin: [user]
@@ -39,12 +45,56 @@ type tenant
     define active: [user:*]
     # present while the AI assistant is switched on
     define assistant_on: [user:*]
+    define active_member: member and active
+    define content_editor: [role#assignee]
+    define content_viewer: [role#assignee] or content_editor
+    # what a custom role grants on every folder and document, only to a member
+    define role_view: content_viewer and active_member
+    define role_edit: content_editor and active_member
 
     define tenant.profile.view: member and active
     define tenant.member.list: member and active
     define tenant.member.invite: tenant_admin and active
     define tenant.member.edit: tenant_admin and active
     define tenant.member.remove: tenant_admin and active
+    define tenant.role.create: tenant_admin and active
+    define tenant.role.list: tenant_admin and active
+    define tenant.role.view: tenant_admin and active
+    define tenant.role.edit: tenant_admin and active
+    define tenant.role.delete: tenant_admin and active
     define tenant.folder.create: member and active
     define tenant.tool.web_search.use: member and active and assistant_on
     define tenant.tool.rest.use: member and active and assistant_on
+
+type folder
+  relations
+    define tenant: [tenant]
+    # none for a top-level folder
+    define parent: [folder]
+    # the creator, who also owns everything inside
+    define owner: [user] or owner from parent
+    define member_owner: owner and active_member from tenant
+
+    define tenant.folder.create: member_owner
+    define tenant.folder.view: member_owner or role_view from tenant
+    define tenant.folder.edit: member_owner or role_edit from tenant
+    define tenant.folder.move: member_owner
+    define tenant.folder.delete: member_owner or role_edit from tenant
+    define tenant.document.create: member_owner
+
+type document
+  relations
+    define tenant: [tenant]
+    define parent: [folder]
+    define owner: [user] or owner from parent
+    define member_owner: owner and active_member from tenant
+    # never stored: sent with the check when the caller wrote the comment
+    define comment_author: [user]
+
+    define tenant.document.view: member_owner or role_view from tenant
+    define tenant.document.edit: member_owner or role_edit from tenant
+    define tenant.document.move: member_owner
+    define tenant.document.delete: member_owner or role_edit from tenant
+    define tenant.document.comment.view: member_owner or role_view from tenant
+    define tenant.document.comment.create: member_owner or role_view from tenant
+    define tenant.document.comment.delete: member_owner or (comment_author and tenant.document.comment.view)

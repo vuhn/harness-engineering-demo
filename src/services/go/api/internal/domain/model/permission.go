@@ -25,4 +25,8 @@ const (
 	PermissionPlatformUserReactivate      Permission = "platform.user.reactivate"
 	PermissionPlatformAdminGrant          Permission = "platform.admin.grant"
 	PermissionPlatformAdminRevoke         Permission = "platform.admin.revoke"
+
+	// PermissionTenantProfileView is the view key of a tenant: who lacks it is
+	// told that there is no such tenant.
+	PermissionTenantProfileView Permission = "tenant.profile.view"
 )

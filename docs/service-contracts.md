@@ -7,10 +7,11 @@ Rules around the shared protobuf contracts in `proto/` (see `docs/harness/proto-
 | Service | Proto file | Package | Port | Called by |
 | --- | --- | --- | --- | --- |
 | api (Go, `src/services/go/api`) | `proto/core/v1/auth.proto` (`AuthService`) | `vuhn.demo.api.v1` | 50051 on 127.0.0.1 (`API_ADDR`) | `gateway` |
+| api (inside a tenant) | `proto/core/v1/{tenant,member,role,folder,document,upload,comment}.proto` (`TenantService`, `MemberService`, `RoleService`, `FolderService`, `DocumentService`, `UploadService`, `CommentService`) | `vuhn.demo.api.v1` | same server | `gateway` |
 | api (platform admin) | `proto/admin/v1/*.proto` (`TenantService`, `UserService`, `MembershipService`, `PlatformAdminService`) | `vuhn.demo.api.admin.v1` | same server | `gateway` |
 | gateway (Go, `src/services/go/gateway`) | none; serves the REST routes annotated in the protos | | HTTP 8080 on 127.0.0.1 (`GATEWAY_ADDR`); calls `API_TARGET` | clients |
 
-`api` serves `AuthService` and the four admin services. The gateway routes to every admin service.
+`api` serves `AuthService`, the four admin services and `TenantService` of `vuhn.demo.api.v1`. The gateway routes to every service in the table; a call to one `api` does not serve yet is `UNIMPLEMENTED` (`501`). `specs/documents-management/plan.md` says which task builds each.
 
 The proto directories (`core`, `admin`) do not match their packages (`vuhn.demo.api.v1`, `vuhn.demo.api.admin.v1`); `PACKAGE_DIRECTORY_MATCH` is excepted in `proto/buf.yaml` (see `docs/harness/decisions.md`).
 
@@ -28,12 +29,12 @@ Python imports follow the proto directory (`core.v1`, `admin.v1`), not the packa
 | Status | HTTP | Meaning |
 | --- | --- | --- |
 | `INVALID_ARGUMENT` | 400 | The input is invalid (for example a name over 200 characters, a `page_size` above 100 or an unknown page token). |
-| `FAILED_PRECONDITION` | 400 | A referenced user is deactivated. |
+| `FAILED_PRECONDITION` | 400 | A referenced user is deactivated, or the folder tree does not allow the change. |
 | `UNAUTHENTICATED` | 401 | No valid token, or a bad sign-in. |
 | `PERMISSION_DENIED` | 403 | The actor is not allowed. The message never says why. |
-| `NOT_FOUND` | 404 | Unknown tenant, user or membership, or a deleted tenant. |
+| `NOT_FOUND` | 404 | Unknown tenant, user or membership, or a deleted tenant. Inside a tenant also anything the caller may not view, and a suspended tenant. |
 | `ALREADY_EXISTS` | 409 | Username taken, or already a member. |
-| `ABORTED` | 409 | The change would leave no `tenant_admin` or no platform admin; the message names the rule. |
+| `ABORTED` | 409 | A rule about the current state refuses the change, such as the last `tenant_admin`; the message names the rule. |
 | `RESOURCE_EXHAUSTED` | 429 | Too many sign-in attempts. |
 | `CANCELLED` | 499 | The caller canceled the call before it ended. It carries no error code. |
 | `INTERNAL` | 500 | Anything else. The message is generic; `api` logs the cause. |
@@ -63,6 +64,17 @@ An error of `api` carries one `google.rpc.ErrorInfo` detail: `reason` is the err
 | `unavailable` | `UNAVAILABLE` | A dependency is unavailable. |
 | `internal_error` | `INTERNAL` | Anything else. |
 
+Agreed, but not returned until the documents-management task named builds them:
+
+| Code | Status | Meaning | Task |
+| --- | --- | --- | --- |
+| `invalid_move` | `FAILED_PRECONDITION` | A folder cannot move into itself or its own subtree. | T3 |
+| `tree_too_deep` | `FAILED_PRECONDITION` | A new, uploaded or moved item would be below level 32. | T3 |
+| `file_rejected` | `INVALID_ARGUMENT` | The file is missing, empty, too large or not an allowed type. | T4 |
+| `own_role` | `ABORTED` | A tenant admin may not change their own role. | T7 |
+| `role_in_use` | `ABORTED` | A member still holds the role. | T7 |
+| `too_many_roles` | `ABORTED` | A tenant has at most 50 custom roles. | T7 |
+
 An answer that `api` did not make (`UNIMPLEMENTED`, a deadline, a gateway error) has no code, and the gateway drops the detail of every 5xx.
 
 ## REST
@@ -72,6 +84,8 @@ Routes are `google.api.http` annotations in the protos (googleapis pinned in `pr
 | Route | RPC |
 | --- | --- |
 | `POST /v1/auth/login` | `AuthService.SignIn` |
+| `GET /v1/tenants` | `TenantService.ListMyTenants` |
+| `/v1/tenants/{tenant_id}/...` | the services inside a tenant; each route is annotated in `proto/core/v1` |
 | `/v1/platform/...` | the admin services; each route is annotated in `proto/admin/v1` |
 
 Success is `200`, also for a creation. REST JSON uses the proto field names (`access_token`, `tenant_id`). A request body over 1 MiB is refused with `413` before `api` is called; reading a request is bounded to 10 seconds.
@@ -86,7 +100,7 @@ The gateway maps a gRPC status to HTTP with `grpc-gateway`'s defaults (the HTTP 
 - The gateway forwards only `Authorization`, plus the `x-forwarded-host` and `x-forwarded-for` that `grpc-gateway` adds; client `Grpc-Metadata-*` headers are dropped. `api` reads only the last entry of `x-forwarded-for`, the address the gateway saw, to count failed sign-ins (the connection's address when that entry is missing or not an IP address). No gRPC response header or trailer of `api` reaches the HTTP client.
 - `api` reads the optional metadata `x-request-id`, `x-tenant-id`, `x-user-id` and `x-item-id` for its logs only (`src/services/go/api/ARCHITECTURE.md` "Request logging") and answers `x-request-id` in a header. The gateway forwards none of them, so a REST call gets a new request id and no claimed ids.
 - The gateway's deadline for a call is 5 seconds.
-- The caller identity is the token of `AuthService.SignIn`, sent as `Authorization: Bearer <token>`. Every RPC of the admin services needs it and checks the permission key named in its comment. `api` verifies it and reads the user's status on each call, then asks OpenFGA (2 s deadline, fail closed).
+- The caller identity is the token of `AuthService.SignIn`, sent as `Authorization: Bearer <token>`. Every RPC but `SignIn` needs it and checks the permission key named in its comment; only `ListMyTenants` has none (`docs/permissions-list.md` "Own tenants"). `api` verifies it and reads the user's status, and inside a tenant the tenant's, on each call, then asks OpenFGA (2 s deadline, fail closed).
 
 ## Rollout order
 

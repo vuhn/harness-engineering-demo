@@ -1,6 +1,6 @@
 # Knowledge Hub — System Architecture
 
-First system overview. It describes the **target**; today only the `api` gRPC service with sign-in, the platform admin's management of tenants, memberships, users (their status included) and platform admins, the `gateway` REST edge (`POST /v1/auth/login` and `/v1/platform/...`; no SSE or CORS yet), the platform admin web app (sign-in, sign-out, the tenant, user and platform admin pages), the `api` database schema (`api/db-schema.md`), the local OpenFGA with the platform and tenant model and its operator commands (`fga-setup`, `fga-load`, checked by the admin RPCs), and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
+First system overview. It describes the **target**; today only the `api` gRPC service with sign-in, the platform admin's management of tenants, memberships, users (their status included) and platform admins, the `gateway` REST edge (`POST /v1/auth/login`, `/v1/platform/...` and `/v1/tenants...`, of which `api` serves only `GET /v1/tenants`; no SSE or CORS yet), the platform admin web app (sign-in, sign-out, the tenant, user and platform admin pages), the tenant web app (sign-in, sign-out, the tenant choice), the `api` database schema (`api/db-schema.md`), the local OpenFGA with the whole access model (the admin RPCs check its platform part; nothing checks the rest yet) and its operator commands (`fga-setup`, `fga-load`), and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
 
 Contents: [Decisions](#1-decisions) · [Components](#2-components) · [API and streaming](#3-api-and-streaming) · [Identity](#4-identity) · [Authorization](#5-authorization-openfga) · [Data model](#6-data-model) · [File upload](#7-file-upload-and-s3) · [Indexing](#8-indexing-for-ai-when-where-how) · [The agent](#9-the-agent) · [Retrieval and chat](#10-retrieval-and-chat) · [Events](#11-events-sqs) · [Environments](#12-environments) · [Limits and risks](#13-limits-assumptions-and-risks) · [Open questions](#14-open-questions)
 
@@ -58,6 +58,7 @@ flowchart LR
 | Component | Folder | Owns | Must not |
 | --- | --- | --- | --- |
 | `admin` | `src/services/frontend/admin` | The platform admin web app (React) | Decide access, or call anything but `gateway` |
+| `app` | `src/services/frontend/app` | The web app of tenant users (React) | Decide access, or call anything but `gateway`, and S3 with presigned URLs |
 | `gateway` | `src/services/go/gateway` | Routing, REST to gRPC, SSE, CORS, request size and rate limits | Hold business rules or data, or decide access |
 | `api` | `src/services/go/api` | All domain data and the database, OpenFGA, login, S3 URLs, search, conversations, outbox | Call an LLM |
 | `agent` | `src/services/python/agent` | The agent (prompts, tool loop, external tools), and the index worker (extraction, chunking, embeddings) | Access Postgres or OpenFGA, decide access, or write anything other than the index |
@@ -78,7 +79,7 @@ flowchart LR
 
 - `api` stores users with an `argon2id` password hash and issues a stateless JWT access token that expires after 1 hour. There are no refresh tokens: the user logs in again when it expires.
 - The gateway forwards the token; `api` verifies it. No service trusts a user ID sent in a request body.
-- On every request `api` reads the user status from Postgres, without cache, so deactivation (PA5) applies at once. Tenant requests, once built, must read the tenant status the same way.
+- On every request `api` reads the user status from Postgres, without cache, so deactivation (PA5) applies at once. Requests inside a tenant read the tenant status the same way.
 - Login is rate limited and gives the same answer for an unknown user and a wrong password. The token is HS256; the limit is 5 failures in 15 minutes per username and client address, held in the memory of one `api` instance.
 - `api` to `agent` and `agent` to `api` calls use a service credential. For a chat, `api` also issues a **run token** bound to one user, tenant and conversation, valid for that run. `agent` sends it with every tool call, so tools act exactly as the asking user (AI11).
 
@@ -86,31 +87,33 @@ flowchart LR
 
 Permission keys from `permissions-list.md` are OpenFGA relations. Code checks permissions, never roles, and denies on any error.
 
-The `platform` and `tenant` types are built (`src/services/go/api/openfga/model.fga`). Partial sketch of the rest (folders and documents are not built). It shows only the two `view` permissions, and not yet the custom roles (a `role` object with `assignee`, which adds tenant-wide view or edit):
+The whole model is built (`src/services/go/api/openfga/model.fga`), but tuples exist only for the `platform` and `tenant` types until folders, documents and roles are. The main rules, showing only the `view` keys:
 
 ```text
+type role
+    define assignee: [user]
+
 type tenant
-  relations
     define tenant_admin: [user]
     define member: [user] or tenant_admin
     define active: [user:*]            # tuple removed while suspended or deleted
+    define active_member: member and active
+    define content_editor: [role#assignee]
+    define content_viewer: [role#assignee] or content_editor
+    define role_view: content_viewer and active_member
 
-type folder
-  relations
+type folder                            # document is alike
     define tenant: [tenant]
     define parent: [folder]
     define owner: [user] or owner from parent
-    define member_owner: owner and member from tenant
-    define tenant.folder.view: member_owner and active from tenant
-
-type document
-  relations
-    define tenant: [tenant]
-    define parent: [folder]
-    define owner: [user] or owner from parent
-    define member_owner: owner and member from tenant
-    define tenant.document.view: member_owner and active from tenant
+    define member_owner: owner and active_member from tenant
+    define tenant.folder.view: member_owner or role_view from tenant
 ```
+
+- A custom role's access level is one tuple: `role:<id>#assignee` is `content_viewer` or `content_editor` of its tenant. It is stored nowhere else.
+- The author of a comment is not stored either. `api` names them in the check (`comment_author`, a contextual tuple), so OpenFGA still decides.
+
+**Order of checks inside a tenant** (the tenant authorizer of `api`). Token, user status, tenant status, permission key. A refused caller then gets `403` when they hold the `view` key of the object, else `404`. An unknown caller is `401`, a suspended, deleted or unknown tenant `404`, and a store that cannot answer `503`. A folder or document is looked up in its tenant before its key is checked (from T3 of `specs/documents-management`). Listing one's own tenants checks only the token and the user status.
 
 - There is no sharing. The only direct grant on a folder or document is its creator's `owner`; owning a folder covers everything inside it.
 - Ownership counts only while the user is still a tenant member, so removing a member denies the next request even before their old tuples are cleaned up (P8). Every other permission needs the same `member` and `active` conditions.
@@ -494,6 +497,7 @@ Assumptions to confirm: duplicate names allowed; folder depth 32; 30 second inde
 | A failed commit after a grant leaves a `platform_admin` tuple (full platform access) | Revoke that user |
 | A failed commit after a revoke leaves a row without a tuple, which still counts as an admin | `fga-load` |
 | The platform admin types a new user's password, which the user cannot change | Accepted for a local demo; add password change |
+| An OpenFGA server with default limits fails checks deep in the folder tree, and now and then a whole `BatchCheck` | Set `OPENFGA_RESOLVE_NODE_LIMIT` and `OPENFGA_MAX_CONCURRENT_CHECKS_PER_BATCH_CHECK` as `infra/compose.yaml` does; a live test covers level 32 |
 | SQL narrowing and OpenFGA drift apart | SQL only narrows; OpenFGA decides |
 | Growth beyond demo scale | Partition chunks by tenant if the vector index gets too large, multipart upload, OCR, a search engine |
 
@@ -505,10 +509,10 @@ Build order follows the slices S0–S5 in `features-list.md`.
 
 1. No key covers chat conversations (create, list, view, delete).
 2. Internal calls (`GetIndexSource`, `ReplaceChunks`) act without a user. How should the list describe service-only actions?
-3. No key covers trash listing or restoring a deleted item. Is restore needed?
-4. No key covers creating, editing, deleting or assigning a custom role (A2).
+3. No key covers trash listing or restoring a deleted item. Is restore needed? Not for now: documents-management builds none.
+4. Answered (2026-12-25): the `tenant.role.*` keys, and `tenant.member.edit` to assign a role.
 
 Other:
 
 5. Where will the LLM and embeddings run outside the local demo, and on what compute?
-6. The platform admin app is in `src/services/frontend/admin` (`harness/decisions.md`). Will tenant users get a web app in this repo too?
+6. Answered (2026-12-25): tenant users have their own web app, `src/services/frontend/app` (`harness/decisions.md`).

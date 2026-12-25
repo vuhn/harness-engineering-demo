@@ -191,4 +191,4 @@ make seed                          # demo data; safe to repeat
 make db-test                       # integration tests, each in a throwaway database
 ```
 
-Demo users: `admin` (platform admin), `alice`, `bob`, `carol`, `david`, `emma` and others, all with the password `demo-password`. Nothing logs in yet.
+Demo users: `admin` (platform admin), `alice`, `bob`, `carol`, `david`, `emma` and others, all with the password `demo-password`. They sign in to the web apps: `admin` to the admin app, the others to the tenant app.

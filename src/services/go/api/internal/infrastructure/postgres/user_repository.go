@@ -129,13 +129,15 @@ func (r *UserRepository) ListUserMemberships(ctx context.Context, userID string)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.UserMembership, error) {
-		var m model.UserMembership
-		var status, role string
-		err := row.Scan(&m.TenantID, &m.TenantName, &status, &role)
-		m.TenantStatus, m.Role = model.TenantStatus(status), model.Role(role)
-		return m, err
-	})
+	return pgx.CollectRows(rows, scanUserMembership)
+}
+
+func scanUserMembership(row pgx.CollectableRow) (model.UserMembership, error) {
+	var m model.UserMembership
+	var status, role string
+	err := row.Scan(&m.TenantID, &m.TenantName, &status, &role)
+	m.TenantStatus, m.Role = model.TenantStatus(status), model.Role(role)
+	return m, err
 }
 
 // CreateUser implements gateway.UserRepository (db-design.md Q15). One

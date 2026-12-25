@@ -1,0 +1,148 @@
+syntax = "proto3";
+
+package vuhn.demo.api.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1";
+
+// RoleService manages the custom roles of a tenant. It is owned by the api
+// service. Every RPC needs a bearer token and an active tenant. A tenant or item
+// the caller may not view is NOT_FOUND, like one that does not exist; one they
+// may view but not act on is PERMISSION_DENIED.
+service RoleService {
+  // CreateRole creates a custom role. More than 50 in a tenant is ABORTED.
+  // Permission: `tenant.role.create`.
+  rpc CreateRole(CreateRoleRequest) returns (CreateRoleResponse) {
+    option (google.api.http) = {
+      post: "/v1/tenants/{tenant_id}/roles"
+      body: "*"
+    };
+  }
+
+  // ListRoles lists the custom roles, ordered by name. Permission:
+  // `tenant.role.list`.
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {
+    option (google.api.http) = {get: "/v1/tenants/{tenant_id}/roles"};
+  }
+
+  // GetRole returns one custom role. Permission: `tenant.role.view`.
+  rpc GetRole(GetRoleRequest) returns (GetRoleResponse) {
+    option (google.api.http) = {get: "/v1/tenants/{tenant_id}/roles/{role_id}"};
+  }
+
+  // EditRole replaces the name, description and access of a role. A new access
+  // applies to its holders on their next request. Permission:
+  // `tenant.role.edit`.
+  rpc EditRole(EditRoleRequest) returns (EditRoleResponse) {
+    option (google.api.http) = {
+      patch: "/v1/tenants/{tenant_id}/roles/{role_id}"
+      body: "*"
+    };
+  }
+
+  // DeleteRole deletes a role. One that a member still holds is ABORTED.
+  // Permission: `tenant.role.delete`.
+  rpc DeleteRole(DeleteRoleRequest) returns (DeleteRoleResponse) {
+    option (google.api.http) = {delete: "/v1/tenants/{tenant_id}/roles/{role_id}"};
+  }
+}
+
+// TenantRole is a custom role of a tenant.
+message TenantRole {
+  // UUID of the role.
+  string id = 1;
+  // Name.
+  string name = 2;
+  // Description.
+  string description = 3;
+  // "view" or "edit" of every folder and document of the tenant; edit includes
+  // view. Empty when not set, which grants nothing.
+  string access = 4;
+  // When the role was created.
+  google.protobuf.Timestamp created_at = 5;
+}
+
+// CreateRoleRequest is the input of CreateRole.
+message CreateRoleRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // Name, 1 to 100 characters, unique in the tenant ignoring case. Required.
+  string name = 2;
+  // Description, at most 500 characters.
+  string description = 3;
+  // "view" or "edit" of every folder and document of the tenant; edit includes
+  // view. Required.
+  string access = 4;
+}
+
+// CreateRoleResponse is the output of CreateRole.
+message CreateRoleResponse {
+  // The new role.
+  TenantRole role = 1;
+}
+
+// ListRolesRequest is the input of ListRoles.
+message ListRolesRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // Page size: 0 means 50; above 100 is INVALID_ARGUMENT.
+  int32 page_size = 2;
+  // next_page_token of the previous page; empty for the first page.
+  string page_token = 3;
+}
+
+// ListRolesResponse is the output of ListRoles.
+message ListRolesResponse {
+  // One page of roles.
+  repeated TenantRole roles = 1;
+  // Token of the next page; empty on the last one.
+  string next_page_token = 2;
+}
+
+// GetRoleRequest is the input of GetRole.
+message GetRoleRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the role. Required.
+  string role_id = 2;
+}
+
+// GetRoleResponse is the output of GetRole.
+message GetRoleResponse {
+  // The role.
+  TenantRole role = 1;
+}
+
+// EditRoleRequest is the input of EditRole.
+message EditRoleRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the role. Required.
+  string role_id = 2;
+  // Name, 1 to 100 characters, unique in the tenant ignoring case. Required.
+  string name = 3;
+  // Description, at most 500 characters.
+  string description = 4;
+  // "view" or "edit" of every folder and document of the tenant; edit includes
+  // view. Required.
+  string access = 5;
+}
+
+// EditRoleResponse is the output of EditRole.
+message EditRoleResponse {
+  // The changed role.
+  TenantRole role = 1;
+}
+
+// DeleteRoleRequest is the input of DeleteRole.
+message DeleteRoleRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the role. Required.
+  string role_id = 2;
+}
+
+// DeleteRoleResponse is the output of DeleteRole.
+message DeleteRoleResponse {}

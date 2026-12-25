@@ -1,0 +1,229 @@
+syntax = "proto3";
+
+package vuhn.demo.api.v1;
+
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1";
+
+// FolderService manages the folders of a tenant. It is owned by the api service.
+// Every RPC needs a bearer token and an active tenant. A tenant or item the
+// caller may not view is NOT_FOUND, like one that does not exist; one they may
+// view but not act on is PERMISSION_DENIED.
+service FolderService {
+  // ListTopFolders lists the top-level folders the caller may view, ordered by
+  // name. Permission: `tenant.profile.view`, then `tenant.folder.view` on each.
+  rpc ListTopFolders(ListTopFoldersRequest) returns (ListTopFoldersResponse) {
+    option (google.api.http) = {get: "/v1/tenants/{tenant_id}/folders"};
+  }
+
+  // CreateFolder creates a folder, owned by the caller. Below level 32 is
+  // FAILED_PRECONDITION. Permission: `tenant.folder.create` on the parent, or on
+  // the tenant for a top-level folder.
+  rpc CreateFolder(CreateFolderRequest) returns (CreateFolderResponse) {
+    option (google.api.http) = {
+      post: "/v1/tenants/{tenant_id}/folders"
+      body: "*"
+    };
+  }
+
+  // GetFolder returns one folder. Permission: `tenant.folder.view`.
+  rpc GetFolder(GetFolderRequest) returns (GetFolderResponse) {
+    option (google.api.http) = {get: "/v1/tenants/{tenant_id}/folders/{folder_id}"};
+  }
+
+  // ListFolderChildren lists what is directly inside a folder, folders first,
+  // then documents, each ordered by name. Permission: `tenant.folder.view`, then
+  // the view key of each item.
+  rpc ListFolderChildren(ListFolderChildrenRequest) returns (ListFolderChildrenResponse) {
+    option (google.api.http) = {get: "/v1/tenants/{tenant_id}/folders/{folder_id}/children"};
+  }
+
+  // RenameFolder changes the name of a folder. Permission: `tenant.folder.edit`.
+  rpc RenameFolder(RenameFolderRequest) returns (RenameFolderResponse) {
+    option (google.api.http) = {
+      patch: "/v1/tenants/{tenant_id}/folders/{folder_id}"
+      body: "*"
+    };
+  }
+
+  // MoveFolder moves a folder with everything inside. Into itself or its own
+  // subtree, or below level 32, is FAILED_PRECONDITION. Permission:
+  // `tenant.folder.move`, and `tenant.folder.create` on the destination.
+  rpc MoveFolder(MoveFolderRequest) returns (MoveFolderResponse) {
+    option (google.api.http) = {
+      post: "/v1/tenants/{tenant_id}/folders/{folder_id}:move"
+      body: "*"
+    };
+  }
+
+  // DeleteFolder deletes a folder with everything inside. It cannot be restored.
+  // Permission: `tenant.folder.delete`.
+  rpc DeleteFolder(DeleteFolderRequest) returns (DeleteFolderResponse) {
+    option (google.api.http) = {delete: "/v1/tenants/{tenant_id}/folders/{folder_id}"};
+  }
+}
+
+// UserRef names a user.
+message UserRef {
+  // UUID of the user.
+  string user_id = 1;
+  // Display name.
+  string display_name = 2;
+}
+
+// ItemAncestor is a folder above an item.
+message ItemAncestor {
+  // UUID of the folder.
+  string id = 1;
+  // Name.
+  string name = 2;
+}
+
+// Item is a folder or document in a list.
+message Item {
+  // UUID of the item.
+  string id = 1;
+  // "folder" or "document".
+  string kind = 2;
+  // Name.
+  string name = 3;
+  // Media type of a document; empty for a folder.
+  string content_type = 4;
+  // Size of a document, at most 20 MB; 0 for a folder.
+  int32 size_bytes = 5;
+  // When it last changed.
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+// Folder is one folder.
+message Folder {
+  // UUID of the folder.
+  string id = 1;
+  // Name, 1 to 255 characters.
+  string name = 2;
+  // Who owns it.
+  UserRef owner = 3;
+  // When it was created.
+  google.protobuf.Timestamp created_at = 4;
+  // When it last changed.
+  google.protobuf.Timestamp updated_at = 5;
+  // The folders above it that the caller may view, the top one first.
+  repeated ItemAncestor ancestors = 6;
+  // What the caller may do with it, for showing buttons only; every request is
+  // checked again. "create", "edit", "move", "delete".
+  repeated string allowed_actions = 7;
+}
+
+// ListTopFoldersRequest is the input of ListTopFolders.
+message ListTopFoldersRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // Page size: 0 means 50; above 100 is INVALID_ARGUMENT.
+  int32 page_size = 2;
+  // next_page_token of the previous page; empty for the first page.
+  string page_token = 3;
+}
+
+// ListTopFoldersResponse is the output of ListTopFolders.
+message ListTopFoldersResponse {
+  // One page of folders.
+  repeated Item items = 1;
+  // Token of the next page; empty on the last one.
+  string next_page_token = 2;
+}
+
+// CreateFolderRequest is the input of CreateFolder.
+message CreateFolderRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // Name, 1 to 255 characters; names may repeat. Required.
+  string name = 2;
+  // UUID of the folder to create it in; empty for the top level.
+  string parent_folder_id = 3;
+}
+
+// CreateFolderResponse is the output of CreateFolder.
+message CreateFolderResponse {
+  // The new folder.
+  Folder folder = 1;
+}
+
+// GetFolderRequest is the input of GetFolder.
+message GetFolderRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the folder. Required.
+  string folder_id = 2;
+}
+
+// GetFolderResponse is the output of GetFolder.
+message GetFolderResponse {
+  // The folder.
+  Folder folder = 1;
+}
+
+// ListFolderChildrenRequest is the input of ListFolderChildren.
+message ListFolderChildrenRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the folder. Required.
+  string folder_id = 2;
+  // Page size: 0 means 50; above 100 is INVALID_ARGUMENT.
+  int32 page_size = 3;
+  // next_page_token of the previous page; empty for the first page.
+  string page_token = 4;
+}
+
+// ListFolderChildrenResponse is the output of ListFolderChildren.
+message ListFolderChildrenResponse {
+  // One page of items.
+  repeated Item items = 1;
+  // Token of the next page; empty on the last one.
+  string next_page_token = 2;
+}
+
+// RenameFolderRequest is the input of RenameFolder.
+message RenameFolderRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the folder. Required.
+  string folder_id = 2;
+  // Name, 1 to 255 characters; names may repeat. Required.
+  string name = 3;
+}
+
+// RenameFolderResponse is the output of RenameFolder.
+message RenameFolderResponse {
+  // The renamed folder.
+  Folder folder = 1;
+}
+
+// MoveFolderRequest is the input of MoveFolder.
+message MoveFolderRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the folder. Required.
+  string folder_id = 2;
+  // UUID of the folder to move into, which the caller must own. Empty for the
+  // top level.
+  string destination_folder_id = 3;
+}
+
+// MoveFolderResponse is the output of MoveFolder.
+message MoveFolderResponse {
+  // The moved folder.
+  Folder folder = 1;
+}
+
+// DeleteFolderRequest is the input of DeleteFolder.
+message DeleteFolderRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the folder. Required.
+  string folder_id = 2;
+}
+
+// DeleteFolderResponse is the output of DeleteFolder.
+message DeleteFolderResponse {}

@@ -288,3 +288,119 @@ func TestBareErrorRule(t *testing.T) {
 		})
 	}
 }
+
+// callerRule limits which files may use names that tell who the caller is
+// without checking a permission (docs/permissions-list.md "Own tenants"). It sees
+// names only: an operation that calls no authorizer at all is for the reviewer.
+type callerRule struct {
+	names []string
+	roots []string
+	users []string // the only files allowed. Do not add an operation: it calls an authorizer
+}
+
+var callerRules = map[string]callerRule{
+	"only ListMyTenants may identify the caller without a permission": {
+		names: []string{"CallerIdentifier", "Identify"},
+		roots: []string{"internal", "cmd"},
+		users: []string{
+			"internal/usecase/helper/caller_identifier.go",
+			"internal/service/helper/caller_identifier.go",
+			"internal/service/helper/tenant_authorizer.go",
+			"internal/service/my_tenant_lister.go",
+		},
+	},
+	"only the authorizers and the caller identifier may verify a token": {
+		names: []string{"TokenVerifier", "VerifyToken"},
+		roots: []string{"internal/usecase", "internal/service", "internal/handler"},
+		users: []string{
+			"internal/service/helper/authorizer.go",
+			"internal/service/helper/caller_identifier.go",
+		},
+	},
+}
+
+// usesOf returns where f uses one of the names, by whatever type.
+func usesOf(files *token.FileSet, f *ast.File, names []string) []string {
+	var found []string
+	ast.Inspect(f, func(n ast.Node) bool {
+		if name, ok := n.(*ast.Ident); ok && slices.Contains(names, name.Name) {
+			found = append(found, files.Position(name.Pos()).String())
+		}
+		return true
+	})
+	return found
+}
+
+func TestOnlyOwnTenantsSkipsThePermission(t *testing.T) {
+	for reason, rule := range callerRules {
+		t.Run(reason, func(t *testing.T) {
+			users := map[string]bool{}
+			for _, root := range rule.roots {
+				err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+					if err != nil {
+						return err
+					}
+					if d.IsDir() && d.Name() == "mocks" {
+						return fs.SkipDir
+					}
+					if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+						return nil
+					}
+					files := token.NewFileSet()
+					f, perr := parser.ParseFile(files, path, nil, 0)
+					if perr != nil {
+						return perr
+					}
+					at := usesOf(files, f, rule.names)
+					if len(at) == 0 {
+						return nil
+					}
+					path = filepath.ToSlash(path)
+					users[path] = true
+					if !slices.Contains(rule.users, path) {
+						t.Errorf("%s: %s", at[0], reason)
+					}
+					return nil
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, path := range rule.users {
+				if !users[path] {
+					t.Errorf("%s does not use it: the check would pass vacuously", path)
+				}
+			}
+		})
+	}
+}
+
+func TestUncheckedCallerRule(t *testing.T) {
+	type callerCase struct {
+		source string
+		found  int // over all rules
+	}
+	tests := map[string]callerCase{
+		"holds the interface":              {source: "type s struct { callers helper.CallerIdentifier }", found: 1},
+		"calls it by its own type":         {source: "func f(c caller) { c.Identify(nil, `t`) }", found: 1},
+		"holds the token verifier":         {source: "type s struct { tokens gateway.TokenVerifier }", found: 1},
+		"verifies a token by its own type": {source: "func f(v verifier) { v.VerifyToken(nil, `t`) }", found: 1},
+		"calls an authorizer instead":      {source: "func f(a helper.TenantAuthorizer) { a.AuthorizeTenant(nil, `t`, `id`, key) }"},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			files := token.NewFileSet()
+			f, err := parser.ParseFile(files, "x.go", "package x\n"+tc.source, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, rule := range callerRules {
+				got = append(got, usesOf(files, f, rule.names)...)
+			}
+			if len(got) != tc.found {
+				t.Errorf("%s: found %v, want %d", tc.source, got, tc.found)
+			}
+		})
+	}
+}

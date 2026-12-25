@@ -1,0 +1,10 @@
+# alice: tenant_admin of Acme, member of Globex, not in Initech
+request: {}
+response:
+  tenants:
+    - id: 00000002-0000-4000-8000-000000000001
+      name: Acme
+      role: tenant_admin
+    - id: 00000002-0000-4000-8000-000000000002
+      name: Globex
+      role: member

@@ -324,7 +324,7 @@ It shares no code with the admin app. The sign-in page and API client are repeat
 | The local emulator checks neither presigned signatures nor upload expiry (tried 2026-12-25 with Floci 2.6.0; size, type, key and ETag rules do work) | `api` checks size, content and expiry itself. The emulator listens on `127.0.0.1` only. Signatures can be proven only on real S3 |
 | Completing an upload reads and copies up to 20 MB inside the gateway's 5 second deadline | Expected to be fine locally; measured in the build. The app completes again after a timeout (above) |
 | While OpenFGA is down, a hidden item answers `503` and an unknown one `404` | Accepted: IDs are random UUIDs, so they cannot be guessed |
-| A tree at the full depth is slow or refused by OpenFGA | Level 32 was tried by hand with single checks; the build adds a live test with `BatchCheck` too |
+| A tree at the full depth is slow or refused by OpenFGA | Level 32 was tried by hand with single checks; the build adds a live test with `BatchCheck` too. T2 found both faults and set two server options (`tasks/T2-contract.md` "Changed during implementation") |
 | Search by fewer than 3 characters, and tag prefixes, get little help from the indexes | Accepted at this scale; both stay inside one tenant |
 | Tag names are shared in a tenant, so typing a hidden document's tag can return its spelling | Accepted by the user, 2026-12-25: it shows a word, never a document |
 | The tenant lock makes tree changes in one tenant take turns, also during the OpenFGA call | Accepted at this scale; S3 work is outside the lock |

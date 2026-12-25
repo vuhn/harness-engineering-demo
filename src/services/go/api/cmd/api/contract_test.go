@@ -55,8 +55,8 @@ func routeOf(m protoreflect.MethodDescriptor) string {
 	return route
 }
 
-// The routes of specs/platform-admin/system-design.md "API contract". Admin
-// RPCs are in the admin package, sign-in is not.
+// The routes of the system designs of platform-admin and documents-management,
+// "API contract". Admin RPCs are in the admin package, the others are not.
 func TestContractRoutes(t *testing.T) {
 	const (
 		tenants = "vuhn.demo.api.admin.v1.TenantService."
@@ -65,6 +65,12 @@ func TestContractRoutes(t *testing.T) {
 		admins  = "vuhn.demo.api.admin.v1.PlatformAdminService."
 		tenant  = "/v1/platform/tenants/{tenant_id}"
 		user    = "/v1/platform/users/{user_id}"
+
+		core     = "vuhn.demo.api.v1."
+		inside   = "/v1/tenants/{tenant_id}"
+		role     = inside + "/roles/{role_id}"
+		folder   = inside + "/folders/{folder_id}"
+		document = inside + "/documents/{document_id}"
 	)
 	want := map[string]string{
 		"vuhn.demo.api.v1.AuthService.SignIn": "POST /v1/auth/login body=*",
@@ -92,6 +98,42 @@ func TestContractRoutes(t *testing.T) {
 
 		admins + "GrantPlatformAdmin":  "PUT /v1/platform/admins/{user_id}",
 		admins + "RevokePlatformAdmin": "DELETE /v1/platform/admins/{user_id}",
+
+		core + "TenantService.ListMyTenants": "GET /v1/tenants",
+
+		core + "MemberService.ListMembers":      "GET " + inside + "/members",
+		core + "MemberService.ChangeMemberRole": "PATCH " + inside + "/members/{user_id} body=*",
+
+		core + "RoleService.CreateRole": "POST " + inside + "/roles body=*",
+		core + "RoleService.ListRoles":  "GET " + inside + "/roles",
+		core + "RoleService.GetRole":    "GET " + role,
+		core + "RoleService.EditRole":   "PATCH " + role + " body=*",
+		core + "RoleService.DeleteRole": "DELETE " + role,
+
+		core + "FolderService.ListTopFolders":     "GET " + inside + "/folders",
+		core + "FolderService.CreateFolder":       "POST " + inside + "/folders body=*",
+		core + "FolderService.GetFolder":          "GET " + folder,
+		core + "FolderService.ListFolderChildren": "GET " + folder + "/children",
+		core + "FolderService.RenameFolder":       "PATCH " + folder + " body=*",
+		core + "FolderService.MoveFolder":         "POST " + folder + ":move body=*",
+		core + "FolderService.DeleteFolder":       "DELETE " + folder,
+
+		core + "UploadService.RequestUpload":  "POST " + inside + "/uploads body=*",
+		core + "UploadService.CompleteUpload": "POST " + inside + "/uploads/{upload_id}:complete body=*",
+
+		core + "DocumentService.SearchDocuments":     "GET " + inside + "/documents",
+		core + "DocumentService.GetDocument":         "GET " + document,
+		core + "DocumentService.GetDocumentLink":     "GET " + document + "/link",
+		core + "DocumentService.RenameDocument":      "PATCH " + document + " body=*",
+		core + "DocumentService.MoveDocument":        "POST " + document + ":move body=*",
+		core + "DocumentService.DeleteDocument":      "DELETE " + document,
+		core + "DocumentService.SetDocumentTags":     "PUT " + document + "/tags body=*",
+		core + "DocumentService.SetDocumentMetadata": "PUT " + document + "/metadata body=*",
+		core + "DocumentService.SuggestTags":         "GET " + inside + "/tags",
+
+		core + "CommentService.ListComments":  "GET " + document + "/comments",
+		core + "CommentService.AddComment":    "POST " + document + "/comments body=*",
+		core + "CommentService.DeleteComment": "DELETE " + document + "/comments/{comment_id}",
 	}
 
 	got := map[string]string{}

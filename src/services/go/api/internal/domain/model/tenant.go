@@ -25,6 +25,13 @@ type ListTenantsParams struct {
 	Limit  int
 }
 
+// ListUserTenantsParams selects one page of the active tenants of a user.
+type ListUserTenantsParams struct {
+	UserID string
+	After  TenantCursor
+	Limit  int
+}
+
 // MemberCounts are the numbers of members of one tenant.
 type MemberCounts struct {
 	// Admins hold the role tenant_admin.
