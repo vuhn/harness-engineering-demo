@@ -1,6 +1,6 @@
 # Knowledge Hub — Permissions List
 
-This is the permission source: what actions exist and who may do them. Features are in `features-list.md`. Change this file first when permissions change. So far code implements public sign-in, "Own tenants" and every `platform.*` key, with their rules; no `tenant.*` key is checked by an entry point yet.
+This is the permission source: what actions exist and who may do them. Features are in `features-list.md`. Change this file first when permissions change. So far code implements public sign-in, "Own tenants" and every `platform.*` key, with their rules, and inside a tenant the browsing of folders (`tenant.profile.view`, `tenant.folder.view`, and `tenant.document.view` in a list). No entry point checks another `tenant.*` key yet.
 
 ## Key format
 

@@ -91,6 +91,12 @@ type AccessTuple struct {
 	Object   Object
 }
 
+// AccessCheck asks whether a user holds a permission on an object.
+type AccessCheck struct {
+	Permission Permission
+	Object     Object
+}
+
 // AccessChange is a set of tuples to add and to remove.
 type AccessChange struct {
 	Writes  []AccessTuple

@@ -74,3 +74,81 @@ func (c *MockItemRepositoryFindItemCall) DoAndReturn(f func(context.Context, mod
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
+
+// ListAncestors mocks base method.
+func (m *MockItemRepository) ListAncestors(ctx context.Context, tenantID, itemID string) ([]model.Item, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAncestors", ctx, tenantID, itemID)
+	ret0, _ := ret[0].([]model.Item)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAncestors indicates an expected call of ListAncestors.
+func (mr *MockItemRepositoryMockRecorder) ListAncestors(ctx, tenantID, itemID any) *MockItemRepositoryListAncestorsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAncestors", reflect.TypeOf((*MockItemRepository)(nil).ListAncestors), ctx, tenantID, itemID)
+	return &MockItemRepositoryListAncestorsCall{Call: call}
+}
+
+// MockItemRepositoryListAncestorsCall wrap *gomock.Call
+type MockItemRepositoryListAncestorsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockItemRepositoryListAncestorsCall) Return(arg0 []model.Item, arg1 error) *MockItemRepositoryListAncestorsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockItemRepositoryListAncestorsCall) Do(f func(context.Context, string, string) ([]model.Item, error)) *MockItemRepositoryListAncestorsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockItemRepositoryListAncestorsCall) DoAndReturn(f func(context.Context, string, string) ([]model.Item, error)) *MockItemRepositoryListAncestorsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListItems mocks base method.
+func (m *MockItemRepository) ListItems(ctx context.Context, params model.ListItemsParams) ([]model.Item, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListItems", ctx, params)
+	ret0, _ := ret[0].([]model.Item)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListItems indicates an expected call of ListItems.
+func (mr *MockItemRepositoryMockRecorder) ListItems(ctx, params any) *MockItemRepositoryListItemsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListItems", reflect.TypeOf((*MockItemRepository)(nil).ListItems), ctx, params)
+	return &MockItemRepositoryListItemsCall{Call: call}
+}
+
+// MockItemRepositoryListItemsCall wrap *gomock.Call
+type MockItemRepositoryListItemsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockItemRepositoryListItemsCall) Return(arg0 []model.Item, arg1 error) *MockItemRepositoryListItemsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockItemRepositoryListItemsCall) Do(f func(context.Context, model.ListItemsParams) ([]model.Item, error)) *MockItemRepositoryListItemsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockItemRepositoryListItemsCall) DoAndReturn(f func(context.Context, model.ListItemsParams) ([]model.Item, error)) *MockItemRepositoryListItemsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}

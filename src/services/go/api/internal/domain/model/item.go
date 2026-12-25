@@ -49,3 +49,42 @@ type ItemAccess struct {
 	ParentID string
 	OwnerID  string
 }
+
+// ItemCursor is a place in a list of items ordered by kind, name, then ID. The
+// zero value is before the first one.
+type ItemCursor struct {
+	Kind ItemKind
+	Name string
+	ID   string
+}
+
+// ListItemsParams selects items directly inside one folder.
+type ListItemsParams struct {
+	TenantID string
+	// FolderID is empty for the top level.
+	FolderID string
+	// OwnerID keeps only the items of that user. It narrows what is read and
+	// decides nothing: every item is checked after.
+	OwnerID string
+	After   ItemCursor
+	Limit   int
+}
+
+// ListVisibleItemsParams selects one page of what a user may view directly
+// inside one folder.
+type ListVisibleItemsParams struct {
+	CallerID string
+	TenantID string
+	// FolderID is empty for the top level.
+	FolderID string
+	// PageSize 0 is the default one.
+	PageSize  int
+	PageToken string
+}
+
+// ItemPage is one page of items.
+type ItemPage struct {
+	Items []Item
+	// NextPageToken is empty on the last page.
+	NextPageToken string
+}

@@ -77,6 +77,7 @@ func loadConfig(getenv func(string) string) (*config, error) {
 type stores struct {
 	users   gateway.UserRepository
 	tenants gateway.TenantRepository
+	items   gateway.ItemRepository
 	access  gateway.AccessChecker
 	members gateway.MembershipRepository
 	work    gateway.UnitOfWork
@@ -98,6 +99,7 @@ func build(ctx context.Context, cfg config) (*grpc.Server, func(), error) {
 	srv, err := newServer(cfg, stores{
 		users:   postgres.NewUserRepository(pool),
 		tenants: postgres.NewTenantRepository(pool),
+		items:   postgres.NewItemRepository(pool),
 		access:  openfga.NewAccessChecker(fga),
 		members: postgres.NewMembershipRepository(pool),
 		work:    postgres.NewUnitOfWork(pool),
@@ -127,7 +129,15 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	)
 
 	tokens := jwt.NewTokenVerifier([]byte(cfg.tokenSecret), tokenIssuer, time.Now)
-	myTenantLister := service.NewMyTenantListerService(servicehelper.NewTokenCallerIdentifier(tokens, data.users), data.tenants)
+	callers := servicehelper.NewTokenCallerIdentifier(tokens, data.users)
+	myTenantLister := service.NewMyTenantListerService(callers, data.tenants)
+
+	insideTenant := servicehelper.NewTenantPermissionAuthorizer(callers, data.tenants, data.items, data.access)
+	itemPager := servicehelper.NewVisibleItemPager(data.items, data.access)
+	folderDescriber := servicehelper.NewCheckedFolderDescriber(data.items, data.access)
+	topFolderLister := service.NewTopFolderListerService(insideTenant, itemPager)
+	folderChildrenLister := service.NewFolderChildrenListerService(insideTenant, itemPager)
+	folderViewer := service.NewFolderViewerService(insideTenant, folderDescriber)
 
 	permissions := servicehelper.NewPermissionAuthorizer(tokens, data.users, data.access)
 	tenantLister := adminservice.NewTenantListerService(permissions, data.tenants)
@@ -168,6 +178,9 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	))
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
 	apiv1.RegisterTenantServiceServer(srv, grpchandler.NewTenantHandler(myTenantLister, validator))
+	apiv1.RegisterFolderServiceServer(srv, grpchandler.NewFolderHandler(grpchandler.FolderUseCases{
+		TopLister: topFolderLister, ChildrenLister: folderChildrenLister, Viewer: folderViewer,
+	}, validator))
 	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(adminhandler.TenantUseCases{
 		Lister: tenantLister, Viewer: tenantViewer, Creator: tenantCreator, Members: memberLister, Deleter: tenantDeleter, Reactivator: tenantReactivator, Suspender: tenantSuspender, AssistantSetter: tenantAssistant, Renamer: tenantRenamer,
 	}, validator))

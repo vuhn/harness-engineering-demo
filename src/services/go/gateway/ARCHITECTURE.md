@@ -13,7 +13,7 @@ A request runs `handler/http -> generated grpc-gateway handler (proto/go) -> api
 
 `architecture_test.go` fails on any other layer folder, an import of another service, or an import across the `admin/` separation.
 
-The router registers every service of `proto/core/v1`: `AuthService`, `TenantService`, `MemberService`, `RoleService`, `FolderService`, `UploadService`, `DocumentService` and `CommentService`. A route whose RPC `api` does not serve yet answers `501`; today that is every one inside a tenant.
+The router registers every service of `proto/core/v1`: `AuthService`, `TenantService`, `MemberService`, `RoleService`, `FolderService`, `UploadService`, `DocumentService` and `CommentService`. A route whose RPC `api` does not serve yet answers `501`; today that is every one inside a tenant except those of `FolderService`.
 
 ## Shutdown
 

@@ -287,8 +287,9 @@ func TestIntegrationQueriesUseIndexes(t *testing.T) {
 		},
 		"login": {query: "SELECT id FROM users WHERE lower(username) = 'alice'", wantIndex: "users_username_key"},
 		"children": {
-			query: "SELECT i.id, i.name FROM document_item_paths p JOIN document_items i ON i.tenant_id = p.tenant_id AND i.id = p.descendant_id " +
-				"WHERE p.tenant_id=" + id + " AND p.ancestor_id=" + folder + " AND p.depth = 1 AND i.deleted_at IS NULL ORDER BY (i.kind <> 'folder'), i.name, i.id LIMIT 50",
+			query: "SELECT i.id, i.name FROM document_item_paths p JOIN document_items i ON i.tenant_id = p.tenant_id AND i.id = p.descendant_id JOIN users u ON u.id = i.created_by " +
+				"WHERE p.tenant_id=" + id + " AND p.ancestor_id=" + folder + " AND p.depth = 1 AND i.deleted_at IS NULL AND i.created_by=" + id + " " +
+				"AND (i.kind <> 'folder', i.name, i.id) > (false, 'a', " + id + ") ORDER BY (i.kind <> 'folder'), i.name, i.id LIMIT 50",
 			wantIndex: "document_item_paths_children_idx",
 		},
 		"ancestors": {
