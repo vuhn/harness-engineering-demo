@@ -56,8 +56,10 @@ After T1: <state>. After T2: <state>.
 <when each switch and each environment's infra goes live, and the verification after each>
 
 ## Test plan
-| Step (exact actions) | Actor | Acceptance criteria | Expected result | Gates which task | Real result |
-| --- | --- | --- | --- | --- | --- |
+Coverage only; the detailed cases are in `testcases.md` and results in `test-runs/`.
+
+| Step (exact actions) | Actor | Acceptance criteria | Expected result | Gates which task |
+| --- | --- | --- | --- | --- |
 
 ## Risks
 -

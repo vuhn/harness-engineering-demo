@@ -9,7 +9,7 @@ One folder per feature: `specs/<feature>/`. Each stage writes one artifact from 
 | 3 | DB design | `db-design.md` | `db-design` |
 | 4 | Plan | `plan.md` | `plan-tasks` |
 | 5 | Build | `tasks/<ID>-contract.md` and one PR per task | `build-task` |
-| 6 | Test | test section of `plan.md` | `test-plan` |
+| 6 | Test | `testcases.md`, `test-runs/` | `test-plan` |
 | 7 | Release | `release.md` | `release-docs` |
 
 - `specs/<feature>/README.md` holds the status table, blockers and next step (start from `_templates/README.md`). It is the only place for "where are we" on a feature.

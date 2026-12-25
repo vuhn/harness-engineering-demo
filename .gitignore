@@ -24,3 +24,6 @@ dist/
 
 # TypeScript build cache
 *.tsbuildinfo
+
+# Screenshots of test runs stay local; the run file beside them is committed
+specs/*/test-runs/*/
