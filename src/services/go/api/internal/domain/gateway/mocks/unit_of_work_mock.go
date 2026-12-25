@@ -99,6 +99,45 @@ func (m *MockAccessRecordRepository) EXPECT() *MockAccessRecordRepositoryMockRec
 	return m.recorder
 }
 
+// ListItemAccess mocks base method.
+func (m *MockAccessRecordRepository) ListItemAccess(ctx context.Context, after model.ItemKey, limit int) ([]model.ItemAccess, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListItemAccess", ctx, after, limit)
+	ret0, _ := ret[0].([]model.ItemAccess)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListItemAccess indicates an expected call of ListItemAccess.
+func (mr *MockAccessRecordRepositoryMockRecorder) ListItemAccess(ctx, after, limit any) *MockAccessRecordRepositoryListItemAccessCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListItemAccess", reflect.TypeOf((*MockAccessRecordRepository)(nil).ListItemAccess), ctx, after, limit)
+	return &MockAccessRecordRepositoryListItemAccessCall{Call: call}
+}
+
+// MockAccessRecordRepositoryListItemAccessCall wrap *gomock.Call
+type MockAccessRecordRepositoryListItemAccessCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAccessRecordRepositoryListItemAccessCall) Return(arg0 []model.ItemAccess, arg1 error) *MockAccessRecordRepositoryListItemAccessCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAccessRecordRepositoryListItemAccessCall) Do(f func(context.Context, model.ItemKey, int) ([]model.ItemAccess, error)) *MockAccessRecordRepositoryListItemAccessCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAccessRecordRepositoryListItemAccessCall) DoAndReturn(f func(context.Context, model.ItemKey, int) ([]model.ItemAccess, error)) *MockAccessRecordRepositoryListItemAccessCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListMemberships mocks base method.
 func (m *MockAccessRecordRepository) ListMemberships(ctx context.Context, after model.MembershipKey, limit int) ([]model.Membership, error) {
 	m.ctrl.T.Helper()

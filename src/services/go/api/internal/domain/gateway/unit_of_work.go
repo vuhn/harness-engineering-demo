@@ -32,4 +32,7 @@ type AccessRecordRepository interface {
 	ListPlatformAdminIDs(ctx context.Context, afterUserID string, limit int) ([]string, error)
 	ListTenantAccess(ctx context.Context, afterTenantID string, limit int) ([]model.TenantAccess, error)
 	ListMemberships(ctx context.Context, after model.MembershipKey, limit int) ([]model.Membership, error)
+	// ListItemAccess leaves out deleted items and the hidden roots. The kind of
+	// the key is not used.
+	ListItemAccess(ctx context.Context, after model.ItemKey, limit int) ([]model.ItemAccess, error)
 }

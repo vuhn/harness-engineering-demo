@@ -34,6 +34,33 @@ func TenantTuples(t model.TenantAccess) []model.AccessTuple {
 	return tuples
 }
 
+// ItemObject is the object the permissions of an item are checked on.
+func ItemObject(kind model.ItemKind, id string) model.Object {
+	if kind == model.ItemDocument {
+		return model.Object{Type: model.ObjectDocument, ID: id}
+	}
+	return model.Object{Type: model.ObjectFolder, ID: id}
+}
+
+// ItemTuples tie an item to its tenant, to the folder it is in and to its owner.
+// One at the top level has no parent: the hidden root is no object.
+func ItemTuples(i model.ItemAccess) []model.AccessTuple {
+	object := ItemObject(i.Kind, i.ID)
+	tuples := []model.AccessTuple{{
+		Subject:  model.Object{Type: model.ObjectTenant, ID: i.TenantID},
+		Relation: model.RelationTenant, Object: object,
+	}}
+	if i.ParentID != "" {
+		tuples = append(tuples, ParentTuple(object, i.ParentID))
+	}
+	return append(tuples, model.AccessTuple{UserID: i.OwnerID, Relation: model.RelationOwner, Object: object})
+}
+
+// ParentTuple puts an item into a folder.
+func ParentTuple(item model.Object, folderID string) model.AccessTuple {
+	return model.AccessTuple{Subject: ItemObject(model.ItemFolder, folderID), Relation: model.RelationParent, Object: item}
+}
+
 // MembershipTuple is the tuple of one membership. A custom role is a member
 // until custom roles grant access of their own. An unknown role is an error.
 func MembershipTuple(m model.Membership) (*model.AccessTuple, error) {

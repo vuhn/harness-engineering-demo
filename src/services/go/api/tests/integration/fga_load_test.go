@@ -38,6 +38,15 @@ const (
 
 const carol = "00000001-0000-4000-8000-000000000004"
 
+// items of the fixtures "items"
+const (
+	engineering = "00000004-0000-4000-8000-000000000002"
+	design      = "00000004-0000-4000-8000-000000000003" // in Engineering
+	sketch      = "00000004-0000-4000-8000-000000000005" // a document in Design
+	old         = "00000004-0000-4000-8000-000000000006" // deleted
+	plans       = "00000004-0000-4000-8000-000000000012" // in Globex
+)
+
 // records a page of the loader holds in these tests: fewer than the fixtures have
 const pageSize = 2
 
@@ -48,15 +57,15 @@ type system struct {
 	client *client.OpenFgaClient
 }
 
-// newSystem is a throwaway database with the base fixtures and an empty throwaway store.
-func newSystem(t *testing.T) system {
+// newSystem is a throwaway database with the base fixtures, then the datasets, and an empty throwaway store.
+func newSystem(t *testing.T, datasets ...string) system {
 	t.Helper()
 	dsl, err := os.ReadFile(moduleDir + "/openfga/model.fga")
 	if err != nil {
 		t.Fatal(err)
 	}
 	fga := openfgatest.NewStore(t, string(dsl))
-	url := newDatabase(t)
+	url := newDatabase(t, datasets...)
 	db, err := postgres.Open(context.Background(), url)
 	if err != nil {
 		t.Fatal(err)
@@ -122,6 +131,29 @@ func TestIntegrationLoadInPages(t *testing.T) {
 	}
 }
 
+// Items are paged by tenant, then ID. The IDs of tenants are mixed in real data,
+// so here one of Globex sorts before all of Acme: another order skips or repeats.
+func TestIntegrationLoadItemsInPages(t *testing.T) {
+	s := newSystem(t, "items")
+	const early = "00000004-0000-4000-8000-000000000000"
+	s.exec(t, "INSERT INTO document_items (tenant_id, id, kind, name, created_by) SELECT tenant_id, '"+early+"', kind, 'Early', created_by "+
+		"FROM document_items WHERE id = '"+plans+"'")
+	s.exec(t, "INSERT INTO document_item_paths (tenant_id, ancestor_id, descendant_id, depth) SELECT tenant_id, "+
+		"CASE depth WHEN 0 THEN '"+early+"' ELSE ancestor_id END, '"+early+"', depth FROM document_item_paths WHERE descendant_id = '"+plans+"'")
+
+	loader := service.NewAccessLoaderService(postgres.NewUnitOfWork(s.db), openfga.NewAccessWriter(s.client), pageSize)
+	got, err := loader.LoadAccess(context.Background(), input.AccessLoader{})
+
+	if err != nil || got.Items != 7 {
+		t.Fatalf("LoadAccess = %+v, %v, want 7 items", got, err)
+	}
+	for _, id := range []string{engineering, design, early, plans} {
+		if !s.allowed(t, bob, "tenant.folder.view", "folder:"+id) {
+			t.Errorf("bob may not view folder %s", id)
+		}
+	}
+}
+
 // The whole command: what each fixture user may do after a load, and after another.
 func TestIntegrationLoad(t *testing.T) {
 	s := newSystem(t)
@@ -134,7 +166,7 @@ func TestIntegrationLoad(t *testing.T) {
 	s.exec(t, "UPDATE users SET status = 'deactivated' WHERE username IN ('admin', 'carol')")
 
 	// 3 admins; 1 active tenant, 2 switches on; 8 memberships
-	const want = "loaded 14 tuples: 3 platform admins, 3 tenants, 8 memberships\n"
+	const want = "loaded 14 tuples: 3 platform admins, 3 tenants, 8 memberships, 0 folders and documents\n"
 	for range 2 {
 		if got := s.mustLoad(t); got != want {
 			t.Errorf("run = %q, want %q", got, want)
@@ -167,6 +199,50 @@ func TestIntegrationLoad(t *testing.T) {
 		})
 	}
 }
+
+// The tuples of what is live: who may view it follows, and a deleted item has none.
+func TestIntegrationLoadItems(t *testing.T) {
+	s := newSystem(t, "items")
+
+	// 1 platform admin, 3 tenants with 2, 8 memberships; 3 top-level folders with 2, 3 items inside with 3
+	const want = "loaded 30 tuples: 1 platform admins, 3 tenants, 8 memberships, 6 folders and documents\n"
+	for range 2 {
+		if got := s.mustLoad(t); got != want {
+			t.Errorf("run = %q, want %q", got, want)
+		}
+	}
+
+	type checkCase struct {
+		user   string
+		key    string
+		object string
+		want   bool
+	}
+	tests := map[string]checkCase{
+		"the owner of a top-level folder": {user: bob, key: "tenant.folder.move", object: "folder:" + engineering, want: true},
+		"the owner of a folder inside":    {user: bob, key: "tenant.folder.view", object: "folder:" + design, want: true},
+		"the owner of a document":         {user: bob, key: "tenant.document.view", object: "document:" + sketch, want: true},
+		"the tenant admin":                {user: alice, key: "tenant.folder.view", object: "folder:" + engineering},
+		"another member, on a document":   {user: carol, key: "tenant.document.view", object: "document:" + sketch},
+		"the owner in another tenant":     {user: bob, key: "tenant.folder.view", object: "folder:" + plans, want: true},
+		"the owner, on a deleted folder":  {user: bob, key: "tenant.folder.view", object: "folder:" + old},
+		"a document is no folder":         {user: bob, key: "tenant.folder.view", object: "folder:" + sketch},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := s.allowed(t, tc.user, tc.key, tc.object); got != tc.want {
+				t.Errorf("allowed = %v, want %v", got, tc.want)
+			}
+		})
+	}
+	parents, err := s.client.Read(context.Background()).Body(client.ClientReadRequest{User: ptr("folder:" + engineering),
+		Relation: ptr("parent"), Object: ptr("folder:" + design)}).Execute()
+	if err != nil || len(parents.GetTuples()) != 1 {
+		t.Errorf("parent of Design = %v, %v, want Engineering", parents.GetTuples(), err)
+	}
+}
+
+func ptr(s string) *string { return &s }
 
 // T2.tla NoExtraAccess: a revoke that is running while the load starts stays
 // revoked. The load must wait for it, not read the row it is about to remove.

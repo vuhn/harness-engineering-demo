@@ -29,4 +29,8 @@ const (
 	// PermissionTenantProfileView is the view key of a tenant: who lacks it is
 	// told that there is no such tenant.
 	PermissionTenantProfileView Permission = "tenant.profile.view"
+
+	// The view keys of the items: who lacks it is told that there is no such item.
+	PermissionTenantFolderView   Permission = "tenant.folder.view"
+	PermissionTenantDocumentView Permission = "tenant.document.view"
 )

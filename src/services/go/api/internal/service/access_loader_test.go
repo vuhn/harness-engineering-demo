@@ -52,6 +52,9 @@ func TestAccessLoader(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	folder := model.ItemAccess{TenantID: "t1", ID: "f1", Kind: model.ItemFolder, OwnerID: "u2"}
+	document := model.ItemAccess{TenantID: "t1", ID: "d1", Kind: model.ItemDocument, ParentID: "f1", OwnerID: "u2"}
+
 	tests := map[string]loaderCase{
 		"pages until a short one": {
 			setup: func(m loaderMocks) {
@@ -65,9 +68,12 @@ func TestAccessLoader(t *testing.T) {
 					m.records.EXPECT().ListMemberships(gomock.Any(), model.MembershipKey{}, 2).Return([]model.Membership{admin, custom}, nil),
 					m.writer.EXPECT().Apply(gomock.Any(), writes(*adminTuple, *customTuple)).Return(nil),
 					m.records.EXPECT().ListMemberships(gomock.Any(), model.MembershipKey{TenantID: "t2", UserID: "u3"}, 2).Return(nil, nil),
+					m.records.EXPECT().ListItemAccess(gomock.Any(), model.ItemKey{}, 2).Return([]model.ItemAccess{folder, document}, nil),
+					m.writer.EXPECT().Apply(gomock.Any(), writes(append(helper.ItemTuples(folder), helper.ItemTuples(document)...)...)).Return(nil),
+					m.records.EXPECT().ListItemAccess(gomock.Any(), model.ItemKey{TenantID: "t1", ID: "d1"}, 2).Return(nil, nil),
 				)
 			},
-			want: &output.AccessLoader{PlatformAdmins: 1, Tenants: 2, Memberships: 2, Tuples: 4},
+			want: &output.AccessLoader{PlatformAdmins: 1, Tenants: 2, Memberships: 2, Items: 2, Tuples: 9},
 		},
 		"platform admins over two pages": {
 			setup: func(m loaderMocks) {
@@ -79,6 +85,7 @@ func TestAccessLoader(t *testing.T) {
 					m.writer.EXPECT().Apply(gomock.Any(), writes(helper.PlatformAdminTuple("u3"))).Return(nil),
 					m.records.EXPECT().ListTenantAccess(gomock.Any(), "", 2).Return(nil, nil),
 					m.records.EXPECT().ListMemberships(gomock.Any(), model.MembershipKey{}, 2).Return(nil, nil),
+					m.records.EXPECT().ListItemAccess(gomock.Any(), model.ItemKey{}, 2).Return(nil, nil),
 				)
 			},
 			want: &output.AccessLoader{PlatformAdmins: 3, Tuples: 3},
@@ -88,6 +95,18 @@ func TestAccessLoader(t *testing.T) {
 				gomock.InOrder(
 					locked(m),
 					m.records.EXPECT().ListPlatformAdminIDs(gomock.Any(), "", 2).Return(nil, boom),
+				)
+			},
+			wantErr: boom,
+		},
+		"a failed read of the items stops the load": {
+			setup: func(m loaderMocks) {
+				gomock.InOrder(
+					locked(m),
+					m.records.EXPECT().ListPlatformAdminIDs(gomock.Any(), "", 2).Return(nil, nil),
+					m.records.EXPECT().ListTenantAccess(gomock.Any(), "", 2).Return(nil, nil),
+					m.records.EXPECT().ListMemberships(gomock.Any(), model.MembershipKey{}, 2).Return(nil, nil),
+					m.records.EXPECT().ListItemAccess(gomock.Any(), model.ItemKey{}, 2).Return(nil, boom),
 				)
 			},
 			wantErr: boom,

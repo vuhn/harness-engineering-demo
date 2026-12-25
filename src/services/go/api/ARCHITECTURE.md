@@ -8,7 +8,7 @@ Every folder named in this document is under `internal/`, except `cmd/`, `migrat
 
 | Layer | Folder | Files |
 | --- | --- | --- |
-| model | `domain/model` | `user.go`, `sign_in.go`, `permission.go`, `tenant.go`, `membership.go`, `access.go`, `activity.go`, `lock.go` |
+| model | `domain/model` | `user.go`, `sign_in.go`, `permission.go`, `tenant.go`, `membership.go`, `access.go`, `activity.go`, `lock.go`, `item.go` (folders and documents) |
 | errors | `internal/apperror` | `app_error.go` (`AppError` and its gRPC status), `errors.go` (the errors and their codes) |
 | gateway | `domain/gateway` | one interface per collaborator |
 | usecase | `usecase`, `usecase/admin` | one interface per operation, with `input/`, `output/`; `helper/authorizer.go`, `helper/tenant_authorizer.go`, `helper/caller_identifier.go`, `helper/access_write_guard.go` |
@@ -31,7 +31,7 @@ Every platform operation behind an RPC calls `usecase/helper.Authorizer` first: 
 
 ### The tenant authorizer
 
-Every operation inside a tenant calls `usecase/helper.TenantAuthorizer` first: `service/helper.TenantPermissionAuthorizer` identifies the caller (token and user status, as above), reads the tenant's status (`TenantRepository.FindTenant`, on every request) and checks the key on the tenant. It differs from the authorizer above in its refusals: a tenant that is unknown, deleted or suspended is `404` before OpenFGA is asked, and a refused caller gets `403` only when they hold `tenant.profile.view` there, else `404`. A store failure is `503`. No RPC uses it yet; folders and documents (with keys checked on the item) come with `specs/documents-management` T3.
+Every operation inside a tenant calls `usecase/helper.TenantAuthorizer` first: `service/helper.TenantPermissionAuthorizer` identifies the caller (token and user status, as above), reads the tenant's status (`TenantRepository.FindTenant`, on every request) and checks the key on the tenant (`AuthorizeTenant`). For a folder or document (`AuthorizeItem`) it first looks the item up in that tenant (`ItemRepository.FindItem`): an ID that is unknown, deleted, of another tenant or of the other kind is `404` without asking OpenFGA. The key is then checked on the item, and the operation gets the item with the caller's ID. It differs from the authorizer above in its refusals: a tenant that is unknown, deleted or suspended is `404` before OpenFGA is asked, and a refused caller gets `403` only when they hold the `view` key of the tenant or item, else `404`. A store failure is `503`.
 
 ### Own tenants
 

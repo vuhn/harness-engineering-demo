@@ -69,6 +69,32 @@ func (r accessRecordRepository) ListMemberships(ctx context.Context, after model
 	return memberships, nil
 }
 
+func (r accessRecordRepository) ListItemAccess(ctx context.Context, after model.ItemKey, limit int) ([]model.ItemAccess, error) {
+	rows, err := r.tx.Query(ctx,
+		// the parent of a top-level item is the root, which is no object
+		`SELECT i.tenant_id::text, i.id::text, i.kind, COALESCE(f.id::text, ''), i.created_by::text
+		FROM document_items i
+		LEFT JOIN document_item_paths p ON p.tenant_id = i.tenant_id AND p.descendant_id = i.id AND p.depth = 1
+		LEFT JOIN document_items f ON f.tenant_id = p.tenant_id AND f.id = p.ancestor_id AND f.kind = 'folder'
+		WHERE (i.tenant_id, i.id) > ($1, $2) AND i.kind <> 'root' AND i.deleted_at IS NULL
+		ORDER BY i.tenant_id, i.id LIMIT $3`,
+		idOrFirst(after.TenantID), idOrFirst(after.ID), limit)
+	if err != nil {
+		return nil, err
+	}
+	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.ItemAccess, error) {
+		var i model.ItemAccess
+		var kind string
+		err := row.Scan(&i.TenantID, &i.ID, &kind, &i.ParentID, &i.OwnerID)
+		i.Kind = itemKind(kind)
+		return i, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 func idOrFirst(id string) string {
 	if id == "" {
 		return noID

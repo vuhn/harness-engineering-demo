@@ -47,6 +47,8 @@ type ObjectType string
 const (
 	ObjectPlatform ObjectType = "platform"
 	ObjectTenant   ObjectType = "tenant"
+	ObjectFolder   ObjectType = "folder"
+	ObjectDocument ObjectType = "document"
 )
 
 // PlatformID is the ID of the single platform object.
@@ -71,15 +73,22 @@ const (
 	RelationMember        Relation = "member"
 	RelationActive        Relation = "active"
 	RelationAssistantOn   Relation = "assistant_on"
+	// what an item belongs to: its tenant, the folder it is in and its creator
+	RelationTenant Relation = "tenant"
+	RelationParent Relation = "parent"
+	RelationOwner  Relation = "owner"
 )
 
-// AccessTuple states one relation of one user, or of every user, to an object.
+// AccessTuple states one relation of one user, of every user or of another
+// object to an object.
 type AccessTuple struct {
 	UserID string
 	// EveryUser is set instead of UserID for a switch of the object itself.
 	EveryUser bool
-	Relation  Relation
-	Object    Object
+	// Subject is set instead of UserID for a link between two objects.
+	Subject  Object
+	Relation Relation
+	Object   Object
 }
 
 // AccessChange is a set of tuples to add and to remove.
