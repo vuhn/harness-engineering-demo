@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package vuhn.demo.api.v1;
+
+import "google/api/annotations.proto";
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1";
+
+// MemberService lists the members of a tenant and changes their role. It is
+// owned by the api service. Every RPC needs a bearer token and an active tenant.
+// A tenant or item the caller may not view is NOT_FOUND, like one that does not
+// exist; one they may view but not act on is PERMISSION_DENIED.
+service MemberService {
+  // ListMembers lists the members of the tenant, ordered by username.
+  // Permission: `tenant.member.list`; the custom role of a member is filled only
+  // when the caller also has `tenant.role.list`.
+  rpc ListMembers(ListMembersRequest) returns (ListMembersResponse) {
+    option (google.api.http) = {get: "/v1/tenants/{tenant_id}/members"};
+  }
+
+  // ChangeMemberRole gives another member a role. Changing one's own role, or
+  // demoting the last active tenant_admin, is ABORTED. An unknown role is
+  // NOT_FOUND. Permission: `tenant.member.edit`.
+  rpc ChangeMemberRole(ChangeMemberRoleRequest) returns (ChangeMemberRoleResponse) {
+    option (google.api.http) = {
+      patch: "/v1/tenants/{tenant_id}/members/{user_id}"
+      body: "*"
+    };
+  }
+}
+
+// TenantMember is a user in a tenant.
+message TenantMember {
+  // UUID of the user.
+  string user_id = 1;
+  // Username.
+  string username = 2;
+  // Display name.
+  string display_name = 3;
+  // "tenant_admin", "member" or "custom".
+  string role = 4;
+  // UUID of the custom role; empty without one, or when the caller may not list
+  // roles.
+  string role_id = 5;
+  // Name of the custom role; empty in the same cases.
+  string role_name = 6;
+}
+
+// ListMembersRequest is the input of ListMembers.
+message ListMembersRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // Page size: 0 means 50; above 100 is INVALID_ARGUMENT.
+  int32 page_size = 2;
+  // next_page_token of the previous page; empty for the first page.
+  string page_token = 3;
+}
+
+// ListMembersResponse is the output of ListMembers.
+message ListMembersResponse {
+  // One page of members.
+  repeated TenantMember members = 1;
+  // Token of the next page; empty on the last one.
+  string next_page_token = 2;
+}
+
+// ChangeMemberRoleRequest is the input of ChangeMemberRole.
+message ChangeMemberRoleRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the member. Required.
+  string user_id = 2;
+  // "tenant_admin", "member" or "custom". Required.
+  string role = 3;
+  // UUID of the custom role. Required when role is "custom", else empty.
+  string role_id = 4;
+}
+
+// ChangeMemberRoleResponse is the output of ChangeMemberRole.
+message ChangeMemberRoleResponse {
+  // The changed member.
+  TenantMember member = 1;
+}

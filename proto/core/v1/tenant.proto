@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package vuhn.demo.api.v1;
+
+import "google/api/annotations.proto";
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1";
+
+// TenantService lets a user find the tenants they belong to. It is owned by the
+// api service. The platform admin's TenantService is in the admin package.
+service TenantService {
+  // ListMyTenants lists the active tenants the caller is a member of, ordered by
+  // name. It needs a bearer token of an active user and no permission key: rule
+  // "Own tenants" of docs/permissions-list.md.
+  rpc ListMyTenants(ListMyTenantsRequest) returns (ListMyTenantsResponse) {
+    option (google.api.http) = {get: "/v1/tenants"};
+  }
+}
+
+// MyTenant is a tenant as one of its members sees it.
+message MyTenant {
+  // UUID of the tenant.
+  string id = 1;
+  // Name of the tenant.
+  string name = 2;
+  // The caller's role in it: "tenant_admin", "member" or "custom".
+  string role = 3;
+}
+
+// ListMyTenantsRequest is the input of ListMyTenants.
+message ListMyTenantsRequest {
+  // Page size: 0 means 50; above 100 is INVALID_ARGUMENT.
+  int32 page_size = 1;
+  // next_page_token of the previous page; empty for the first page.
+  string page_token = 2;
+}
+
+// ListMyTenantsResponse is the output of ListMyTenants.
+message ListMyTenantsResponse {
+  // One page of tenants.
+  repeated MyTenant tenants = 1;
+  // Token of the next page; empty on the last one.
+  string next_page_token = 2;
+}

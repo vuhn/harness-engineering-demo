@@ -1,0 +1,260 @@
+syntax = "proto3";
+
+package vuhn.demo.api.v1;
+
+import "core/v1/folder.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1";
+
+// DocumentService manages the documents of a tenant. It is owned by the api
+// service. Every RPC needs a bearer token and an active tenant. A tenant or item
+// the caller may not view is NOT_FOUND, like one that does not exist; one they
+// may view but not act on is PERMISSION_DENIED.
+service DocumentService {
+  // SearchDocuments lists the documents of the tenant the caller may view,
+  // ordered by name. Permission: `tenant.profile.view`, then
+  // `tenant.document.view` on each.
+  rpc SearchDocuments(SearchDocumentsRequest) returns (SearchDocumentsResponse) {
+    option (google.api.http) = {get: "/v1/tenants/{tenant_id}/documents"};
+  }
+
+  // GetDocument returns one document. Permission: `tenant.document.view`.
+  rpc GetDocument(GetDocumentRequest) returns (GetDocumentResponse) {
+    option (google.api.http) = {get: "/v1/tenants/{tenant_id}/documents/{document_id}"};
+  }
+
+  // GetDocumentLink returns a link to the file that works for 5 minutes without
+  // a token. Permission: `tenant.document.view`.
+  rpc GetDocumentLink(GetDocumentLinkRequest) returns (GetDocumentLinkResponse) {
+    option (google.api.http) = {get: "/v1/tenants/{tenant_id}/documents/{document_id}/link"};
+  }
+
+  // RenameDocument changes the name of a document. Permission:
+  // `tenant.document.edit`.
+  rpc RenameDocument(RenameDocumentRequest) returns (RenameDocumentResponse) {
+    option (google.api.http) = {
+      patch: "/v1/tenants/{tenant_id}/documents/{document_id}"
+      body: "*"
+    };
+  }
+
+  // MoveDocument moves a document into another folder. Permission:
+  // `tenant.document.move`, and `tenant.document.create` on the destination.
+  rpc MoveDocument(MoveDocumentRequest) returns (MoveDocumentResponse) {
+    option (google.api.http) = {
+      post: "/v1/tenants/{tenant_id}/documents/{document_id}:move"
+      body: "*"
+    };
+  }
+
+  // DeleteDocument deletes a document. It cannot be restored. Permission:
+  // `tenant.document.delete`.
+  rpc DeleteDocument(DeleteDocumentRequest) returns (DeleteDocumentResponse) {
+    option (google.api.http) = {delete: "/v1/tenants/{tenant_id}/documents/{document_id}"};
+  }
+
+  // SetDocumentTags replaces the tags of a document. Permission:
+  // `tenant.document.edit`.
+  rpc SetDocumentTags(SetDocumentTagsRequest) returns (SetDocumentTagsResponse) {
+    option (google.api.http) = {
+      put: "/v1/tenants/{tenant_id}/documents/{document_id}/tags"
+      body: "*"
+    };
+  }
+
+  // SetDocumentMetadata replaces the metadata of a document. Permission:
+  // `tenant.document.edit`.
+  rpc SetDocumentMetadata(SetDocumentMetadataRequest) returns (SetDocumentMetadataResponse) {
+    option (google.api.http) = {
+      put: "/v1/tenants/{tenant_id}/documents/{document_id}/metadata"
+      body: "*"
+    };
+  }
+
+  // SuggestTags returns at most 20 tags that start with the prefix and are on a
+  // document the caller may view, ordered by name. Permission:
+  // `tenant.profile.view`, then `tenant.document.view` on a document with the
+  // tag.
+  rpc SuggestTags(SuggestTagsRequest) returns (SuggestTagsResponse) {
+    option (google.api.http) = {get: "/v1/tenants/{tenant_id}/tags"};
+  }
+}
+
+// Document is one document: an uploaded file.
+message Document {
+  // UUID of the document.
+  string id = 1;
+  // Name, 1 to 255 characters.
+  string name = 2;
+  // Who owns it.
+  UserRef owner = 3;
+  // When it was created.
+  google.protobuf.Timestamp created_at = 4;
+  // When it last changed.
+  google.protobuf.Timestamp updated_at = 5;
+  // The folders above it that the caller may view, the top one first.
+  repeated ItemAncestor ancestors = 6;
+  // What the caller may do with it, for showing buttons only; every request is
+  // checked again. "edit", "move", "delete".
+  repeated string allowed_actions = 7;
+  // Media type of the file.
+  string content_type = 8;
+  // Size of the file, at most 20 MB.
+  int32 size_bytes = 9;
+  // Tags, ordered by name.
+  repeated string tags = 10;
+  // Metadata.
+  map<string, string> metadata = 11;
+  // State of the index the assistant searches: "none", "pending", "indexed",
+  // "no_text" or "failed".
+  string index_status = 12;
+}
+
+// SearchDocumentsRequest is the input of SearchDocuments.
+message SearchDocumentsRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // Part of the name, ignoring case, at most 255 characters; empty keeps every
+  // one.
+  string query = 2;
+  // Keeps the documents with this tag, ignoring case; empty keeps every one.
+  string tag = 3;
+  // Page size: 0 means 50; above 100 is INVALID_ARGUMENT.
+  int32 page_size = 4;
+  // next_page_token of the previous page; empty for the first page.
+  string page_token = 5;
+}
+
+// SearchDocumentsResponse is the output of SearchDocuments.
+message SearchDocumentsResponse {
+  // One page of documents.
+  repeated Item items = 1;
+  // Token of the next page; empty on the last one.
+  string next_page_token = 2;
+}
+
+// GetDocumentRequest is the input of GetDocument.
+message GetDocumentRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the document. Required.
+  string document_id = 2;
+}
+
+// GetDocumentResponse is the output of GetDocument.
+message GetDocumentResponse {
+  // The document.
+  Document document = 1;
+}
+
+// GetDocumentLinkRequest is the input of GetDocumentLink.
+message GetDocumentLinkRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the document. Required.
+  string document_id = 2;
+  // "inline" to open it in the browser, "attachment" to download it. Required.
+  string disposition = 3;
+}
+
+// GetDocumentLinkResponse is the output of GetDocumentLink.
+message GetDocumentLinkResponse {
+  // The address of the file. Never log it.
+  string url = 1;
+  // When the link stops working.
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+// RenameDocumentRequest is the input of RenameDocument.
+message RenameDocumentRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the document. Required.
+  string document_id = 2;
+  // Name, 1 to 255 characters; names may repeat. Required.
+  string name = 3;
+}
+
+// RenameDocumentResponse is the output of RenameDocument.
+message RenameDocumentResponse {
+  // The renamed document.
+  Document document = 1;
+}
+
+// MoveDocumentRequest is the input of MoveDocument.
+message MoveDocumentRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the document. Required.
+  string document_id = 2;
+  // UUID of the folder to move into, which the caller must own. Required.
+  string destination_folder_id = 3;
+}
+
+// MoveDocumentResponse is the output of MoveDocument.
+message MoveDocumentResponse {
+  // The moved document.
+  Document document = 1;
+}
+
+// DeleteDocumentRequest is the input of DeleteDocument.
+message DeleteDocumentRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the document. Required.
+  string document_id = 2;
+}
+
+// DeleteDocumentResponse is the output of DeleteDocument.
+message DeleteDocumentResponse {}
+
+// SetDocumentTagsRequest is the input of SetDocumentTags.
+message SetDocumentTagsRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the document. Required.
+  string document_id = 2;
+  // The tags: at most 20, each 1 to 64 characters, unique ignoring case. Empty
+  // removes all.
+  repeated string names = 3;
+}
+
+// SetDocumentTagsResponse is the output of SetDocumentTags.
+message SetDocumentTagsResponse {
+  // The changed document.
+  Document document = 1;
+}
+
+// SetDocumentMetadataRequest is the input of SetDocumentMetadata.
+message SetDocumentMetadataRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the document. Required.
+  string document_id = 2;
+  // At most 20 entries, keys of 1 to 64 characters, values of at most 500. Empty
+  // removes all.
+  map<string, string> entries = 3;
+}
+
+// SetDocumentMetadataResponse is the output of SetDocumentMetadata.
+message SetDocumentMetadataResponse {
+  // The changed document.
+  Document document = 1;
+}
+
+// SuggestTagsRequest is the input of SuggestTags.
+message SuggestTagsRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // Start of the tag, ignoring case, at most 64 characters; empty matches every
+  // one.
+  string prefix = 2;
+}
+
+// SuggestTagsResponse is the output of SuggestTags.
+message SuggestTagsResponse {
+  // The tags.
+  repeated string names = 1;
+}

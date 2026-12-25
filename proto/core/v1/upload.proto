@@ -1,0 +1,78 @@
+syntax = "proto3";
+
+package vuhn.demo.api.v1;
+
+import "core/v1/document.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vuhn/harness-engineering-demo/proto/go/core/v1;apiv1";
+
+// UploadService adds documents. The browser sends the file straight to storage:
+// RequestUpload, then a form POST to the returned address, then CompleteUpload.
+// It is owned by the api service. Every RPC needs a bearer token and an active
+// tenant. A tenant or item the caller may not view is NOT_FOUND, like one that
+// does not exist; one they may view but not act on is PERMISSION_DENIED.
+service UploadService {
+  // RequestUpload starts an upload, open for 15 minutes. Permission:
+  // `tenant.document.create` on the folder.
+  rpc RequestUpload(RequestUploadRequest) returns (RequestUploadResponse) {
+    option (google.api.http) = {
+      post: "/v1/tenants/{tenant_id}/uploads"
+      body: "*"
+    };
+  }
+
+  // CompleteUpload checks the stored file and creates the document, owned by the
+  // caller. A missing or refused file is INVALID_ARGUMENT. An unknown, expired
+  // or completed upload, or one of another user, is NOT_FOUND. Permission:
+  // `tenant.document.create` on the folder, checked again.
+  rpc CompleteUpload(CompleteUploadRequest) returns (CompleteUploadResponse) {
+    option (google.api.http) = {
+      post: "/v1/tenants/{tenant_id}/uploads/{upload_id}:complete"
+      body: "*"
+    };
+  }
+}
+
+// RequestUploadRequest is the input of RequestUpload.
+message RequestUploadRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the folder the document goes into. Required.
+  string folder_id = 2;
+  // File name, 1 to 255 characters, ending in .md, .txt or .pdf. Required.
+  string name = 3;
+  // Size of the file: 1 byte to 20 MB. Required.
+  int32 size_bytes = 4;
+}
+
+// RequestUploadResponse is the output of RequestUpload.
+message RequestUploadResponse {
+  // UUID of the upload.
+  string upload_id = 1;
+  // Where to send the form. Never log it.
+  string url = 2;
+  // Form fields to send before the file, as they are.
+  map<string, string> fields = 3;
+  // When the upload stops being open.
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+// CompleteUploadRequest is the input of CompleteUpload.
+message CompleteUploadRequest {
+  // UUID of the tenant. Required.
+  string tenant_id = 1;
+  // UUID of the upload. Required.
+  string upload_id = 2;
+  // UUID of the folder the document goes into. Required.
+  string folder_id = 3;
+  // File name, 1 to 255 characters, ending in .md, .txt or .pdf. Required.
+  string name = 4;
+}
+
+// CompleteUploadResponse is the output of CompleteUpload.
+message CompleteUploadResponse {
+  // The new document.
+  Document document = 1;
+}
