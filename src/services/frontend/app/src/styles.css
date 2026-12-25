@@ -119,6 +119,109 @@ body {
   }
 }
 
+.sheet > nav + h1.ant-typography {
+  margin-top: 8px;
+}
+
+.sheet > h1.ant-typography,
+.item-name,
+.folder-choices {
+  overflow-wrap: anywhere;
+}
+
+.items {
+  width: 100%;
+  max-width: 960px;
+  margin-top: 24px;
+  border-collapse: collapse;
+}
+
+.items th {
+  padding: 8px 12px;
+  color: #61566e;
+  font-weight: 500;
+  text-align: left;
+}
+
+.items td {
+  padding: 6px 12px;
+  border-top: 1px solid #e6e3ea;
+}
+
+.items tbody tr:hover,
+.items tbody tr:focus-within {
+  background: #efe8f5;
+}
+
+.items th:not(:first-child),
+.items td:not(:first-child) {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.item-name a,
+.item-name > span {
+  display: block;
+  padding: 6px 0;
+  color: #241b2f;
+}
+
+.item-name a {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.item-name a:hover {
+  text-decoration: underline;
+}
+
+.item-name .anticon {
+  margin-right: 8px;
+  color: #5b3a78;
+}
+
+.show-more.ant-btn,
+.empty.ant-typography {
+  margin-top: 24px;
+}
+
+.folder-choices {
+  max-height: 280px;
+  margin: 12px 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.folder-choices .ant-btn {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  padding: 6px 12px;
+  white-space: normal;
+  text-align: left;
+}
+
+.form-alert {
+  margin-bottom: 16px;
+}
+
+.visually-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+/* On a phone the name and the menu are what matters. */
+@media (max-width: 640px) {
+  .items th:nth-child(2),
+  .items td:nth-child(2) {
+    display: none;
+  }
+}
+
 .page-spin {
   display: block;
   margin-top: 48px;

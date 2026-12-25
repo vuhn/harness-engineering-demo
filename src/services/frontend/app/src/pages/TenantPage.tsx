@@ -1,11 +1,11 @@
 import { Select, Spin, Typography } from 'antd'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, Outlet, useNavigate, useParams } from 'react-router'
 import { listMyTenants } from '../api/tenants'
 import { LoadError } from '../components/LoadError'
 import { Shell } from '../components/Shell'
 import { useLoad } from '../components/useLoad'
 
-/** One tenant, the one in the address: two browser tabs can show two tenants. */
+/** The frame of one tenant, the one in the address: two browser tabs can show two tenants. */
 export function TenantPage() {
   const { tenantId = '' } = useParams()
   const navigate = useNavigate()
@@ -52,8 +52,7 @@ export function TenantPage() {
         )
       }
     >
-      <Typography.Title level={1}>{tenant.name}</Typography.Title>
-      <Typography.Paragraph>Folders and documents are not available yet.</Typography.Paragraph>
+      <Outlet context={tenant} />
     </Shell>
   )
 }
