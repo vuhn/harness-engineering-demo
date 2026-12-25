@@ -52,3 +52,13 @@ type FolderChildrenLister struct {
 type FolderViewer struct {
 	Folder Folder
 }
+
+// FolderCreator is the output of usecase.FolderCreator.CreateFolder.
+type FolderCreator struct {
+	Folder Folder
+}
+
+// FolderRenamer is the output of usecase.FolderRenamer.RenameFolder.
+type FolderRenamer struct {
+	Folder Folder
+}

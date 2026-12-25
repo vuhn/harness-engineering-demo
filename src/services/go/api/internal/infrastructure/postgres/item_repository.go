@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -45,7 +46,7 @@ type ItemRepository struct {
 	db querier
 }
 
-var _ gateway.ItemRepository = (*ItemRepository)(nil)
+var _ gateway.ItemStore = (*ItemRepository)(nil)
 
 // NewItemRepository returns a repository on the pool.
 func NewItemRepository(pool *pgxpool.Pool) *ItemRepository {
@@ -69,13 +70,9 @@ const listItems = "SELECT " + itemColumns + " FROM document_item_paths p " +
 
 // ListItems implements gateway.ItemRepository.
 func (r *ItemRepository) ListItems(ctx context.Context, params model.ListItemsParams) ([]model.Item, error) {
-	folderID := params.FolderID
-	if folderID == "" {
-		rootID, err := r.rootID(ctx, params.TenantID)
-		if err != nil {
-			return nil, err
-		}
-		folderID = rootID
+	folderID, err := r.folderOrRoot(ctx, params.TenantID, params.FolderID)
+	if err != nil {
+		return nil, err
 	}
 	rows, err := r.db.Query(ctx, listItems, params.TenantID, folderID, params.OwnerID,
 		params.After.Kind == model.ItemDocument, params.After.Name, idOrFirst(params.After.ID), params.Limit)
@@ -85,8 +82,12 @@ func (r *ItemRepository) ListItems(ctx context.Context, params model.ListItemsPa
 	return pgx.CollectRows(rows, scanItem)
 }
 
-// rootID returns the hidden root. Every tenant has one.
-func (r *ItemRepository) rootID(ctx context.Context, tenantID string) (string, error) {
+// folderOrRoot returns the folder, or the hidden root for an empty ID. Every
+// tenant has one.
+func (r *ItemRepository) folderOrRoot(ctx context.Context, tenantID, folderID string) (string, error) {
+	if folderID != "" {
+		return folderID, nil
+	}
 	var id string
 	err := r.db.QueryRow(ctx, "SELECT id FROM document_items WHERE tenant_id = $1 AND kind = 'root'", tenantID).Scan(&id)
 	return id, err
@@ -102,6 +103,53 @@ func (r *ItemRepository) ListAncestors(ctx context.Context, tenantID, itemID str
 		return nil, err
 	}
 	return pgx.CollectRows(rows, scanItem)
+}
+
+// RenameItem implements gateway.ItemRepository. A delete that runs at the same
+// time wins: the condition is read again after its row lock.
+func (r *ItemRepository) RenameItem(ctx context.Context, key model.ItemKey, name string) (*model.Item, error) {
+	return r.one(ctx, "WITH i AS (UPDATE document_items SET name = $4, updated_at = now() "+
+		"WHERE tenant_id = $1 AND id = $2 AND kind = $3 AND deleted_at IS NULL RETURNING *) "+
+		"SELECT "+itemColumns+" FROM i JOIN users u ON u.id = i.created_by",
+		key.TenantID, key.ID, storedKind(key.Kind), name)
+}
+
+// FindPlace implements gateway.ItemStore. The hidden root is above every item,
+// so the longest path up is the level.
+func (r *ItemRepository) FindPlace(ctx context.Context, tenantID, itemID string) (*model.ItemPlace, error) {
+	var place model.ItemPlace
+	err := r.db.QueryRow(ctx, "SELECT max(depth) FROM document_item_paths WHERE tenant_id = $1 AND descendant_id = $2",
+		tenantID, itemID).Scan(&place.Level)
+	if err != nil {
+		return nil, err
+	}
+	return &place, nil
+}
+
+// CreateFolder implements gateway.ItemStore. Its inserts belong to one unit of
+// work.
+func (r *ItemRepository) CreateFolder(ctx context.Context, params model.CreateFolderParams) (*model.Item, error) {
+	parentID, err := r.folderOrRoot(ctx, params.TenantID, params.ParentID)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return nil, err
+	}
+	folder, err := r.one(ctx, "WITH i AS (INSERT INTO document_items (tenant_id, id, kind, name, created_by) "+
+		"VALUES ($1, $2, 'folder', $3, $4) RETURNING *) SELECT "+itemColumns+" FROM i JOIN users u ON u.id = i.created_by",
+		params.TenantID, id.String(), params.Name, params.OwnerID)
+	if err != nil {
+		return nil, err
+	}
+	// one row for itself and one for each item above
+	if _, err := r.db.Exec(ctx, "INSERT INTO document_item_paths (tenant_id, ancestor_id, descendant_id, depth) "+
+		"SELECT tenant_id, ancestor_id, $2::uuid, depth + 1 FROM document_item_paths WHERE tenant_id = $1 AND descendant_id = $3 "+
+		"UNION ALL SELECT $1::uuid, $2::uuid, $2::uuid, 0", params.TenantID, id.String(), parentID); err != nil {
+		return nil, err
+	}
+	return folder, nil
 }
 
 // one returns the item the query finds, or nil.

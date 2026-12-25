@@ -88,3 +88,21 @@ type ItemPage struct {
 	// NextPageToken is empty on the last page.
 	NextPageToken string
 }
+
+// MaxItemLevel is the deepest level of an item. The hidden root is level 0 and a
+// top-level folder level 1.
+const MaxItemLevel = 32
+
+// ItemPlace is where an item is in the tree of its tenant.
+type ItemPlace struct {
+	Level int
+}
+
+// CreateFolderParams is a folder to add.
+type CreateFolderParams struct {
+	TenantID string
+	// ParentID is empty for the top level.
+	ParentID string
+	Name     string
+	OwnerID  string
+}

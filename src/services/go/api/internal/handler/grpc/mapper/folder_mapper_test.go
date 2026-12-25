@@ -141,3 +141,83 @@ func TestToGetFolderResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestToFolderCreatorInput(t *testing.T) {
+	type inputCase struct {
+		token string
+		req   *apiv1.CreateFolderRequest
+		want  input.FolderCreator
+	}
+	tests := map[string]inputCase{
+		"every field": {token: "t", req: &apiv1.CreateFolderRequest{TenantId: "AB", ParentFolderId: "CD", Name: "New Name"},
+			want: input.FolderCreator{Token: "t", TenantID: "ab", ParentID: "cd", Name: "New Name"}},
+		"nil request": {},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToFolderCreatorInput(tc.token, tc.req); got != tc.want {
+				t.Errorf("input = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToFolderRenamerInput(t *testing.T) {
+	type inputCase struct {
+		token string
+		req   *apiv1.RenameFolderRequest
+		want  input.FolderRenamer
+	}
+	tests := map[string]inputCase{
+		"every field": {token: "t", req: &apiv1.RenameFolderRequest{TenantId: "AB", FolderId: "CD", Name: "New Name"},
+			want: input.FolderRenamer{Token: "t", TenantID: "ab", FolderID: "cd", Name: "New Name"}},
+		"nil request": {},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToFolderRenamerInput(tc.token, tc.req); got != tc.want {
+				t.Errorf("input = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToCreateFolderResponse(t *testing.T) {
+	type responseCase struct {
+		out  *output.FolderCreator
+		want *apiv1.CreateFolderResponse
+	}
+	tests := map[string]responseCase{
+		"every field": {out: &output.FolderCreator{Folder: outputFolder}, want: &apiv1.CreateFolderResponse{Folder: protoFolder}},
+		"nothing above, nothing allowed": {out: &output.FolderCreator{Folder: output.Folder{ID: "f1"}},
+			want: &apiv1.CreateFolderResponse{Folder: &apiv1.Folder{Id: "f1", Owner: &apiv1.UserRef{},
+				CreatedAt: timestamppb.New(time.Time{}), UpdatedAt: timestamppb.New(time.Time{})}}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToCreateFolderResponse(tc.out); !proto.Equal(got, tc.want) {
+				t.Errorf("response = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToRenameFolderResponse(t *testing.T) {
+	type responseCase struct {
+		out  *output.FolderRenamer
+		want *apiv1.RenameFolderResponse
+	}
+	tests := map[string]responseCase{
+		"every field": {out: &output.FolderRenamer{Folder: outputFolder}, want: &apiv1.RenameFolderResponse{Folder: protoFolder}},
+		"nothing above, nothing allowed": {out: &output.FolderRenamer{Folder: output.Folder{ID: "f1"}},
+			want: &apiv1.RenameFolderResponse{Folder: &apiv1.Folder{Id: "f1", Owner: &apiv1.UserRef{},
+				CreatedAt: timestamppb.New(time.Time{}), UpdatedAt: timestamppb.New(time.Time{})}}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToRenameFolderResponse(tc.out); !proto.Equal(got, tc.want) {
+				t.Errorf("response = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

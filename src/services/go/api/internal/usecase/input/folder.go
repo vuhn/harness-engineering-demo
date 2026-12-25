@@ -32,3 +32,22 @@ type FolderViewer struct {
 	TenantID string `validate:"required,uuid_rfc4122"`
 	FolderID string `validate:"required,uuid_rfc4122"`
 }
+
+// FolderCreator is the input of usecase.FolderCreator.CreateFolder.
+type FolderCreator struct {
+	// Token of the caller; empty when none was sent.
+	Token    string
+	TenantID string `validate:"required,uuid_rfc4122"`
+	// ParentID is empty for the top level.
+	ParentID string `validate:"omitempty,uuid_rfc4122"`
+	Name     string `validate:"required,max=255,excludesall=\x00"`
+}
+
+// FolderRenamer is the input of usecase.FolderRenamer.RenameFolder.
+type FolderRenamer struct {
+	// Token of the caller; empty when none was sent.
+	Token    string
+	TenantID string `validate:"required,uuid_rfc4122"`
+	FolderID string `validate:"required,uuid_rfc4122"`
+	Name     string `validate:"required,max=255,excludesall=\x00"`
+}

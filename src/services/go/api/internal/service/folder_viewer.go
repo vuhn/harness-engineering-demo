@@ -25,8 +25,8 @@ func NewFolderViewerService(authorizer usecasehelper.TenantAuthorizer, describer
 
 // GetFolder implements usecase.FolderViewer.
 func (s *FolderViewerService) GetFolder(ctx context.Context, in input.FolderViewer) (*output.FolderViewer, error) {
-	found, err := s.authorizer.AuthorizeItem(ctx, in.Token,
-		model.ItemKey{TenantID: in.TenantID, ID: in.FolderID, Kind: model.ItemFolder}, model.PermissionTenantFolderView)
+	found, err := s.authorizer.AuthorizeItem(ctx, in.Token, folderIn(in.TenantID, in.FolderID),
+		model.PermissionTenantFolderView)
 	if err != nil {
 		return nil, err
 	}

@@ -21,6 +21,9 @@ const (
 	ActionUserDeactivate Action = "user.deactivate"
 	ActionUserReactivate Action = "user.reactivate"
 
+	ActionFolderCreate Action = "folder.create"
+	ActionFolderEdit   Action = "folder.edit"
+
 	ActionPlatformAdminGrant  Action = "platform_admin.grant"
 	ActionPlatformAdminRevoke Action = "platform_admin.revoke"
 )

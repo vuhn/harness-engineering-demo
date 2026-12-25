@@ -20,6 +20,8 @@ MOCK_SOURCES := \
 	internal/usecase/top_folder_lister.go \
 	internal/usecase/folder_children_lister.go \
 	internal/usecase/folder_viewer.go \
+	internal/usecase/folder_creator.go \
+	internal/usecase/folder_renamer.go \
 	internal/usecase/helper/access_write_guard.go \
 	internal/domain/gateway/token_verifier.go \
 	internal/domain/gateway/access_checker.go \

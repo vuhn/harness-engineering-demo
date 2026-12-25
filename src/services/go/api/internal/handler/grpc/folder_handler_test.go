@@ -159,6 +159,90 @@ func TestGetFolder(t *testing.T) {
 	}
 }
 
+func TestCreateFolder(t *testing.T) {
+	type callMocks struct {
+		validator *validatormocks.MockValidator
+		usecase   *usecasemocks.MockFolderCreator
+	}
+	type callCase struct {
+		setup   func(m callMocks)
+		want    *apiv1.CreateFolderResponse
+		wantErr error
+	}
+	in := input.FolderCreator{Token: "tok", TenantID: "t1", ParentID: "f0", Name: "Plans"}
+	tests := map[string]callCase{
+		"ok": {want: &apiv1.CreateFolderResponse{Folder: sentFolder}, setup: func(m callMocks) {
+			gomock.InOrder(
+				m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+				m.usecase.EXPECT().CreateFolder(gomock.Any(), in).Return(&output.FolderCreator{Folder: describedFolder}, nil),
+			)
+		}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m callMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrNotFound, setup: func(m callMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.usecase.EXPECT().CreateFolder(gomock.Any(), in).Return(nil, apperror.ErrNotFound)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			m := callMocks{validator: validatormocks.NewMockValidator(ctrl), usecase: usecasemocks.NewMockFolderCreator(ctrl)}
+			tc.setup(m)
+
+			res, err := grpchandler.NewFolderHandler(grpchandler.FolderUseCases{Creator: m.usecase}, m.validator).
+				CreateFolder(bearer(), &apiv1.CreateFolderRequest{TenantId: "t1", ParentFolderId: "f0", Name: "Plans"})
+
+			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
+				t.Errorf("CreateFolder = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestRenameFolder(t *testing.T) {
+	type callMocks struct {
+		validator *validatormocks.MockValidator
+		usecase   *usecasemocks.MockFolderRenamer
+	}
+	type callCase struct {
+		setup   func(m callMocks)
+		want    *apiv1.RenameFolderResponse
+		wantErr error
+	}
+	in := input.FolderRenamer{Token: "tok", TenantID: "t1", FolderID: "f1", Name: "Plans"}
+	tests := map[string]callCase{
+		"ok": {want: &apiv1.RenameFolderResponse{Folder: sentFolder}, setup: func(m callMocks) {
+			gomock.InOrder(
+				m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+				m.usecase.EXPECT().RenameFolder(gomock.Any(), in).Return(&output.FolderRenamer{Folder: describedFolder}, nil),
+			)
+		}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m callMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrNotFound, setup: func(m callMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.usecase.EXPECT().RenameFolder(gomock.Any(), in).Return(nil, apperror.ErrNotFound)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			m := callMocks{validator: validatormocks.NewMockValidator(ctrl), usecase: usecasemocks.NewMockFolderRenamer(ctrl)}
+			tc.setup(m)
+
+			res, err := grpchandler.NewFolderHandler(grpchandler.FolderUseCases{Renamer: m.usecase}, m.validator).
+				RenameFolder(bearer(), &apiv1.RenameFolderRequest{TenantId: "t1", FolderId: "f1", Name: "Plans"})
+
+			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
+				t.Errorf("RenameFolder = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
 // The rules declared on the inputs, as the validator the server injects reads them.
 func TestFolderInputRules(t *testing.T) {
 	type ruleCase struct {
@@ -168,22 +252,35 @@ func TestFolderInputRules(t *testing.T) {
 	const id = "00000002-0000-7000-8000-00000000000a"
 	invalid := apperror.ErrInvalidInput
 	tests := map[string]ruleCase{
-		"top level":             {in: input.TopFolderLister{TenantID: id, PageSize: 100, PageToken: strings.Repeat("a", 4096)}},
-		"top level, no tenant":  {in: input.TopFolderLister{}, wantErr: invalid},
-		"top level, not an id":  {in: input.TopFolderLister{TenantID: "acme"}, wantErr: invalid},
-		"top level, page 101":   {in: input.TopFolderLister{TenantID: id, PageSize: 101}, wantErr: invalid},
-		"top level, page -1":    {in: input.TopFolderLister{TenantID: id, PageSize: -1}, wantErr: invalid},
-		"top level, long token": {in: input.TopFolderLister{TenantID: id, PageToken: strings.Repeat("a", 4097)}, wantErr: invalid},
-		"children":              {in: input.FolderChildrenLister{TenantID: id, FolderID: id, PageSize: 100, PageToken: strings.Repeat("a", 4096)}},
-		"children, no tenant":   {in: input.FolderChildrenLister{FolderID: id}, wantErr: invalid},
-		"children, no folder":   {in: input.FolderChildrenLister{TenantID: id}, wantErr: invalid},
-		"children, not an id":   {in: input.FolderChildrenLister{TenantID: id, FolderID: "x"}, wantErr: invalid},
-		"children, page 101":    {in: input.FolderChildrenLister{TenantID: id, FolderID: id, PageSize: 101}, wantErr: invalid},
-		"children, page -1":     {in: input.FolderChildrenLister{TenantID: id, FolderID: id, PageSize: -1}, wantErr: invalid},
-		"children, long token":  {in: input.FolderChildrenLister{TenantID: id, FolderID: id, PageToken: strings.Repeat("a", 4097)}, wantErr: invalid},
-		"a folder":              {in: input.FolderViewer{TenantID: id, FolderID: id}},
-		"a folder, no tenant":   {in: input.FolderViewer{FolderID: id}, wantErr: invalid},
-		"a folder, not an id":   {in: input.FolderViewer{TenantID: id, FolderID: "x"}, wantErr: invalid},
+		"top level":               {in: input.TopFolderLister{TenantID: id, PageSize: 100, PageToken: strings.Repeat("a", 4096)}},
+		"top level, no tenant":    {in: input.TopFolderLister{}, wantErr: invalid},
+		"top level, not an id":    {in: input.TopFolderLister{TenantID: "acme"}, wantErr: invalid},
+		"top level, page 101":     {in: input.TopFolderLister{TenantID: id, PageSize: 101}, wantErr: invalid},
+		"top level, page -1":      {in: input.TopFolderLister{TenantID: id, PageSize: -1}, wantErr: invalid},
+		"top level, long token":   {in: input.TopFolderLister{TenantID: id, PageToken: strings.Repeat("a", 4097)}, wantErr: invalid},
+		"children":                {in: input.FolderChildrenLister{TenantID: id, FolderID: id, PageSize: 100, PageToken: strings.Repeat("a", 4096)}},
+		"children, no tenant":     {in: input.FolderChildrenLister{FolderID: id}, wantErr: invalid},
+		"children, no folder":     {in: input.FolderChildrenLister{TenantID: id}, wantErr: invalid},
+		"children, not an id":     {in: input.FolderChildrenLister{TenantID: id, FolderID: "x"}, wantErr: invalid},
+		"children, page 101":      {in: input.FolderChildrenLister{TenantID: id, FolderID: id, PageSize: 101}, wantErr: invalid},
+		"children, page -1":       {in: input.FolderChildrenLister{TenantID: id, FolderID: id, PageSize: -1}, wantErr: invalid},
+		"children, long token":    {in: input.FolderChildrenLister{TenantID: id, FolderID: id, PageToken: strings.Repeat("a", 4097)}, wantErr: invalid},
+		"a folder":                {in: input.FolderViewer{TenantID: id, FolderID: id}},
+		"a folder, no tenant":     {in: input.FolderViewer{FolderID: id}, wantErr: invalid},
+		"create at the top":       {in: input.FolderCreator{TenantID: id, Name: "a"}},
+		"create inside, name 255": {in: input.FolderCreator{TenantID: id, ParentID: id, Name: strings.Repeat("é", 255)}},
+		"create, no tenant":       {in: input.FolderCreator{Name: "a"}, wantErr: invalid},
+		"create, bad parent":      {in: input.FolderCreator{TenantID: id, ParentID: "x", Name: "a"}, wantErr: invalid},
+		"create, no name":         {in: input.FolderCreator{TenantID: id}, wantErr: invalid},
+		"create, name 256":        {in: input.FolderCreator{TenantID: id, Name: strings.Repeat("a", 256)}, wantErr: invalid},
+		"create, name NUL":        {in: input.FolderCreator{TenantID: id, Name: "a\x00"}, wantErr: invalid},
+		"rename, name 255":        {in: input.FolderRenamer{TenantID: id, FolderID: id, Name: strings.Repeat("é", 255)}},
+		"rename, no tenant":       {in: input.FolderRenamer{FolderID: id, Name: "a"}, wantErr: invalid},
+		"rename, no folder":       {in: input.FolderRenamer{TenantID: id, Name: "a"}, wantErr: invalid},
+		"rename, no name":         {in: input.FolderRenamer{TenantID: id, FolderID: id}, wantErr: invalid},
+		"rename, name 256":        {in: input.FolderRenamer{TenantID: id, FolderID: id, Name: strings.Repeat("a", 256)}, wantErr: invalid},
+		"rename, name NUL":        {in: input.FolderRenamer{TenantID: id, FolderID: id, Name: "a\x00"}, wantErr: invalid},
+		"a folder, not an id":     {in: input.FolderViewer{TenantID: id, FolderID: "x"}, wantErr: invalid},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {

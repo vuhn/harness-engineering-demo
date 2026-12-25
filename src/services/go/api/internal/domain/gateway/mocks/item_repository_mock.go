@@ -152,3 +152,300 @@ func (c *MockItemRepositoryListItemsCall) DoAndReturn(f func(context.Context, mo
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }
+
+// RenameItem mocks base method.
+func (m *MockItemRepository) RenameItem(ctx context.Context, key model.ItemKey, name string) (*model.Item, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RenameItem", ctx, key, name)
+	ret0, _ := ret[0].(*model.Item)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RenameItem indicates an expected call of RenameItem.
+func (mr *MockItemRepositoryMockRecorder) RenameItem(ctx, key, name any) *MockItemRepositoryRenameItemCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RenameItem", reflect.TypeOf((*MockItemRepository)(nil).RenameItem), ctx, key, name)
+	return &MockItemRepositoryRenameItemCall{Call: call}
+}
+
+// MockItemRepositoryRenameItemCall wrap *gomock.Call
+type MockItemRepositoryRenameItemCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockItemRepositoryRenameItemCall) Return(arg0 *model.Item, arg1 error) *MockItemRepositoryRenameItemCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockItemRepositoryRenameItemCall) Do(f func(context.Context, model.ItemKey, string) (*model.Item, error)) *MockItemRepositoryRenameItemCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockItemRepositoryRenameItemCall) DoAndReturn(f func(context.Context, model.ItemKey, string) (*model.Item, error)) *MockItemRepositoryRenameItemCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// MockItemStore is a mock of ItemStore interface.
+type MockItemStore struct {
+	ctrl     *gomock.Controller
+	recorder *MockItemStoreMockRecorder
+	isgomock struct{}
+}
+
+// MockItemStoreMockRecorder is the mock recorder for MockItemStore.
+type MockItemStoreMockRecorder struct {
+	mock *MockItemStore
+}
+
+// NewMockItemStore creates a new mock instance.
+func NewMockItemStore(ctrl *gomock.Controller) *MockItemStore {
+	mock := &MockItemStore{ctrl: ctrl}
+	mock.recorder = &MockItemStoreMockRecorder{mock}
+	return mock
+}
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockItemStore) EXPECT() *MockItemStoreMockRecorder {
+	return m.recorder
+}
+
+// CreateFolder mocks base method.
+func (m *MockItemStore) CreateFolder(ctx context.Context, params model.CreateFolderParams) (*model.Item, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CreateFolder", ctx, params)
+	ret0, _ := ret[0].(*model.Item)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CreateFolder indicates an expected call of CreateFolder.
+func (mr *MockItemStoreMockRecorder) CreateFolder(ctx, params any) *MockItemStoreCreateFolderCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CreateFolder", reflect.TypeOf((*MockItemStore)(nil).CreateFolder), ctx, params)
+	return &MockItemStoreCreateFolderCall{Call: call}
+}
+
+// MockItemStoreCreateFolderCall wrap *gomock.Call
+type MockItemStoreCreateFolderCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockItemStoreCreateFolderCall) Return(arg0 *model.Item, arg1 error) *MockItemStoreCreateFolderCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockItemStoreCreateFolderCall) Do(f func(context.Context, model.CreateFolderParams) (*model.Item, error)) *MockItemStoreCreateFolderCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockItemStoreCreateFolderCall) DoAndReturn(f func(context.Context, model.CreateFolderParams) (*model.Item, error)) *MockItemStoreCreateFolderCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// FindItem mocks base method.
+func (m *MockItemStore) FindItem(ctx context.Context, key model.ItemKey) (*model.Item, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindItem", ctx, key)
+	ret0, _ := ret[0].(*model.Item)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindItem indicates an expected call of FindItem.
+func (mr *MockItemStoreMockRecorder) FindItem(ctx, key any) *MockItemStoreFindItemCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindItem", reflect.TypeOf((*MockItemStore)(nil).FindItem), ctx, key)
+	return &MockItemStoreFindItemCall{Call: call}
+}
+
+// MockItemStoreFindItemCall wrap *gomock.Call
+type MockItemStoreFindItemCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockItemStoreFindItemCall) Return(arg0 *model.Item, arg1 error) *MockItemStoreFindItemCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockItemStoreFindItemCall) Do(f func(context.Context, model.ItemKey) (*model.Item, error)) *MockItemStoreFindItemCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockItemStoreFindItemCall) DoAndReturn(f func(context.Context, model.ItemKey) (*model.Item, error)) *MockItemStoreFindItemCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// FindPlace mocks base method.
+func (m *MockItemStore) FindPlace(ctx context.Context, tenantID, itemID string) (*model.ItemPlace, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindPlace", ctx, tenantID, itemID)
+	ret0, _ := ret[0].(*model.ItemPlace)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// FindPlace indicates an expected call of FindPlace.
+func (mr *MockItemStoreMockRecorder) FindPlace(ctx, tenantID, itemID any) *MockItemStoreFindPlaceCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindPlace", reflect.TypeOf((*MockItemStore)(nil).FindPlace), ctx, tenantID, itemID)
+	return &MockItemStoreFindPlaceCall{Call: call}
+}
+
+// MockItemStoreFindPlaceCall wrap *gomock.Call
+type MockItemStoreFindPlaceCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockItemStoreFindPlaceCall) Return(arg0 *model.ItemPlace, arg1 error) *MockItemStoreFindPlaceCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockItemStoreFindPlaceCall) Do(f func(context.Context, string, string) (*model.ItemPlace, error)) *MockItemStoreFindPlaceCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockItemStoreFindPlaceCall) DoAndReturn(f func(context.Context, string, string) (*model.ItemPlace, error)) *MockItemStoreFindPlaceCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListAncestors mocks base method.
+func (m *MockItemStore) ListAncestors(ctx context.Context, tenantID, itemID string) ([]model.Item, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListAncestors", ctx, tenantID, itemID)
+	ret0, _ := ret[0].([]model.Item)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListAncestors indicates an expected call of ListAncestors.
+func (mr *MockItemStoreMockRecorder) ListAncestors(ctx, tenantID, itemID any) *MockItemStoreListAncestorsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListAncestors", reflect.TypeOf((*MockItemStore)(nil).ListAncestors), ctx, tenantID, itemID)
+	return &MockItemStoreListAncestorsCall{Call: call}
+}
+
+// MockItemStoreListAncestorsCall wrap *gomock.Call
+type MockItemStoreListAncestorsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockItemStoreListAncestorsCall) Return(arg0 []model.Item, arg1 error) *MockItemStoreListAncestorsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockItemStoreListAncestorsCall) Do(f func(context.Context, string, string) ([]model.Item, error)) *MockItemStoreListAncestorsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockItemStoreListAncestorsCall) DoAndReturn(f func(context.Context, string, string) ([]model.Item, error)) *MockItemStoreListAncestorsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// ListItems mocks base method.
+func (m *MockItemStore) ListItems(ctx context.Context, params model.ListItemsParams) ([]model.Item, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ListItems", ctx, params)
+	ret0, _ := ret[0].([]model.Item)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ListItems indicates an expected call of ListItems.
+func (mr *MockItemStoreMockRecorder) ListItems(ctx, params any) *MockItemStoreListItemsCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListItems", reflect.TypeOf((*MockItemStore)(nil).ListItems), ctx, params)
+	return &MockItemStoreListItemsCall{Call: call}
+}
+
+// MockItemStoreListItemsCall wrap *gomock.Call
+type MockItemStoreListItemsCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockItemStoreListItemsCall) Return(arg0 []model.Item, arg1 error) *MockItemStoreListItemsCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockItemStoreListItemsCall) Do(f func(context.Context, model.ListItemsParams) ([]model.Item, error)) *MockItemStoreListItemsCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockItemStoreListItemsCall) DoAndReturn(f func(context.Context, model.ListItemsParams) ([]model.Item, error)) *MockItemStoreListItemsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// RenameItem mocks base method.
+func (m *MockItemStore) RenameItem(ctx context.Context, key model.ItemKey, name string) (*model.Item, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RenameItem", ctx, key, name)
+	ret0, _ := ret[0].(*model.Item)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// RenameItem indicates an expected call of RenameItem.
+func (mr *MockItemStoreMockRecorder) RenameItem(ctx, key, name any) *MockItemStoreRenameItemCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RenameItem", reflect.TypeOf((*MockItemStore)(nil).RenameItem), ctx, key, name)
+	return &MockItemStoreRenameItemCall{Call: call}
+}
+
+// MockItemStoreRenameItemCall wrap *gomock.Call
+type MockItemStoreRenameItemCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockItemStoreRenameItemCall) Return(arg0 *model.Item, arg1 error) *MockItemStoreRenameItemCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockItemStoreRenameItemCall) Do(f func(context.Context, model.ItemKey, string) (*model.Item, error)) *MockItemStoreRenameItemCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockItemStoreRenameItemCall) DoAndReturn(f func(context.Context, model.ItemKey, string) (*model.Item, error)) *MockItemStoreRenameItemCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}

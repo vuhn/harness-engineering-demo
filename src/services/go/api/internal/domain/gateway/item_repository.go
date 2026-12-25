@@ -6,7 +6,7 @@ import (
 	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
 )
 
-// ItemRepository reads the stored folders and documents. It never returns a
+// ItemRepository reads and renames the stored folders and documents. It never returns a
 // deleted item or the hidden root of a tenant. A failure is returned as the
 // store gave it.
 type ItemRepository interface {
@@ -18,4 +18,17 @@ type ItemRepository interface {
 	ListItems(ctx context.Context, params model.ListItemsParams) ([]model.Item, error)
 	// ListAncestors returns the folders above the item, the top one first.
 	ListAncestors(ctx context.Context, tenantID, itemID string) ([]model.Item, error)
+	// RenameItem sets the name and returns the item. No such item is nil with no
+	// error.
+	RenameItem(ctx context.Context, key model.ItemKey, name string) (*model.Item, error)
+}
+
+// ItemStore is the items as one unit of work reads and changes them. The tree is
+// changed only while the unit of work holds the lock of the tenant.
+type ItemStore interface {
+	ItemRepository
+	// FindPlace returns where an item that exists is in the tree.
+	FindPlace(ctx context.Context, tenantID, itemID string) (*model.ItemPlace, error)
+	// CreateFolder adds the folder below its parent and returns it.
+	CreateFolder(ctx context.Context, params model.CreateFolderParams) (*model.Item, error)
 }

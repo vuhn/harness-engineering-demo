@@ -23,6 +23,7 @@ type Repositories struct {
 	Memberships    MembershipStore
 	Users          UserRepository
 	PlatformAdmins PlatformAdminStore
+	Items          ItemStore
 }
 
 // AccessRecordRepository reads every record that grants access, a page at a

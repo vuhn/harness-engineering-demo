@@ -40,6 +40,28 @@ func ToGetFolderResponse(out *output.FolderViewer) *apiv1.GetFolderResponse {
 	return &apiv1.GetFolderResponse{Folder: toFolder(out.Folder)}
 }
 
+// ToFolderCreatorInput maps the request and the caller's token to the usecase input.
+func ToFolderCreatorInput(token string, req *apiv1.CreateFolderRequest) input.FolderCreator {
+	return input.FolderCreator{Token: token, TenantID: canonicalID(req.GetTenantId()), ParentID: canonicalID(req.GetParentFolderId()),
+		Name: req.GetName()}
+}
+
+// ToCreateFolderResponse maps the usecase output to the response.
+func ToCreateFolderResponse(out *output.FolderCreator) *apiv1.CreateFolderResponse {
+	return &apiv1.CreateFolderResponse{Folder: toFolder(out.Folder)}
+}
+
+// ToFolderRenamerInput maps the request and the caller's token to the usecase input.
+func ToFolderRenamerInput(token string, req *apiv1.RenameFolderRequest) input.FolderRenamer {
+	return input.FolderRenamer{Token: token, TenantID: canonicalID(req.GetTenantId()), FolderID: canonicalID(req.GetFolderId()),
+		Name: req.GetName()}
+}
+
+// ToRenameFolderResponse maps the usecase output to the response.
+func ToRenameFolderResponse(out *output.FolderRenamer) *apiv1.RenameFolderResponse {
+	return &apiv1.RenameFolderResponse{Folder: toFolder(out.Folder)}
+}
+
 func toItems(items []output.Item) []*apiv1.Item {
 	var res []*apiv1.Item
 	for _, i := range items {

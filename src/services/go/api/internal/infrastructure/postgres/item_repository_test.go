@@ -6,8 +6,10 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/vuhn/harness-engineering-demo/api/internal/domain/gateway"
 	"github.com/vuhn/harness-engineering-demo/api/internal/domain/model"
 	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/postgres"
 	"github.com/vuhn/harness-engineering-demo/api/internal/infrastructure/postgres/postgrestest"
@@ -154,6 +156,98 @@ func TestIntegrationListAncestors(t *testing.T) {
 
 			if diff := cmp.Diff(tc.want, names(got)); diff != "" || err != nil {
 				t.Errorf("ListAncestors (-want +got):\n%s\nerror = %v", diff, err)
+			}
+		})
+	}
+}
+
+func TestIntegrationRenameItem(t *testing.T) {
+	type renameCase struct {
+		key  model.ItemKey
+		want *model.Item
+	}
+	pool := newItemDatabase(t)
+	execute(t, pool, "UPDATE document_items SET deleted_at = now() WHERE id = $1", design)
+	repository := postgres.NewItemRepository(pool)
+	tests := map[string]renameCase{
+		"a folder": {key: model.ItemKey{TenantID: acmeID, ID: finance, Kind: model.ItemFolder},
+			want: &model.Item{ID: finance, TenantID: acmeID, Kind: model.ItemFolder, Name: "Reports", OwnerID: itemsAlice, OwnerName: "Alice"}},
+		"of another kind":        {key: model.ItemKey{TenantID: acmeID, ID: budget, Kind: model.ItemFolder}},
+		"through another tenant": {key: model.ItemKey{TenantID: globexID, ID: reports, Kind: model.ItemFolder}},
+		"the hidden root":        {key: model.ItemKey{TenantID: acmeID, ID: acmeRoot, Kind: model.ItemFolder}},
+		"deleted":                {key: model.ItemKey{TenantID: acmeID, ID: design, Kind: model.ItemFolder}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			got, err := repository.RenameItem(context.Background(), tc.key, "Reports") // names may repeat
+
+			if diff := cmp.Diff(tc.want, got, cmpopts.IgnoreFields(model.Item{}, "CreatedAt", "UpdatedAt")); diff != "" || err != nil {
+				t.Errorf("RenameItem (-want +got):\n%s\nerror = %v", diff, err)
+			}
+		})
+	}
+	var changed int
+	if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM document_items WHERE updated_at > created_at").Scan(&changed); err != nil || changed != 1 {
+		t.Errorf("changed items = %d, %v, want 1", changed, err)
+	}
+}
+
+// paths are the rows above an item, as "<ancestor> <depth>".
+func paths(t *testing.T, pool *pgxpool.Pool, itemID string) []string {
+	t.Helper()
+	rows, err := pool.Query(context.Background(), "SELECT i.name || ' ' || p.depth FROM document_item_paths p "+
+		"JOIN document_items i ON i.tenant_id = p.tenant_id AND i.id = p.ancestor_id WHERE p.descendant_id = $1 ORDER BY p.depth", itemID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// change runs fn on the items in one unit of work that locks Acme.
+func change(t *testing.T, pool *pgxpool.Pool, fn func(ctx context.Context, items gateway.ItemStore) error) {
+	t.Helper()
+	err := postgres.NewUnitOfWork(pool).Do(context.Background(), model.Locks{Access: model.AccessLockShared, TenantID: acmeID},
+		func(ctx context.Context, repos gateway.Repositories) error { return fn(ctx, repos.Items) })
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestIntegrationCreateFolderInStore(t *testing.T) {
+	type createCase struct {
+		parentID  string
+		wantPaths []string
+		wantPlace model.ItemPlace
+	}
+	pool := newItemDatabase(t)
+	tests := map[string]createCase{
+		"at the top level": {wantPaths: []string{"New 0", "root 1"}, wantPlace: model.ItemPlace{Level: 1}},
+		"in a folder": {parentID: reports, wantPaths: []string{"New 0", "Reports 1", "Finance 2", "root 3"},
+			wantPlace: model.ItemPlace{Level: 3}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			var folder *model.Item
+			var place *model.ItemPlace
+			change(t, pool, func(ctx context.Context, items gateway.ItemStore) (err error) {
+				folder, err = items.CreateFolder(ctx, model.CreateFolderParams{TenantID: acmeID, ParentID: tc.parentID, Name: "New", OwnerID: itemsAlice})
+				if err != nil {
+					return err
+				}
+				place, err = items.FindPlace(ctx, acmeID, folder.ID)
+				return err
+			})
+
+			want := &model.Item{TenantID: acmeID, Kind: model.ItemFolder, Name: "New", OwnerID: itemsAlice, OwnerName: "Alice"}
+			if diff := cmp.Diff(want, folder, cmpopts.IgnoreFields(model.Item{}, "ID", "CreatedAt", "UpdatedAt")); diff != "" {
+				t.Errorf("CreateFolder (-want +got):\n%s", diff)
+			}
+			if diff := cmp.Diff(tc.wantPaths, paths(t, pool, folder.ID)); diff != "" || *place != tc.wantPlace {
+				t.Errorf("place = %+v, want %+v, paths (-want +got):\n%s", *place, tc.wantPlace, diff)
 			}
 		})
 	}

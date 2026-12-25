@@ -14,6 +14,8 @@ type FolderUseCases struct {
 	TopLister      usecase.TopFolderLister
 	ChildrenLister usecase.FolderChildrenLister
 	Viewer         usecase.FolderViewer
+	Creator        usecase.FolderCreator
+	Renamer        usecase.FolderRenamer
 }
 
 // FolderHandler serves apiv1.FolderService.
@@ -65,4 +67,30 @@ func (h *FolderHandler) ListFolderChildren(ctx context.Context, req *apiv1.ListF
 		return nil, err
 	}
 	return mapper.ToListFolderChildrenResponse(out), nil
+}
+
+// CreateFolder implements apiv1.FolderServiceServer.
+func (h *FolderHandler) CreateFolder(ctx context.Context, req *apiv1.CreateFolderRequest) (*apiv1.CreateFolderResponse, error) {
+	in := mapper.ToFolderCreatorInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.usecases.Creator.CreateFolder(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToCreateFolderResponse(out), nil
+}
+
+// RenameFolder implements apiv1.FolderServiceServer.
+func (h *FolderHandler) RenameFolder(ctx context.Context, req *apiv1.RenameFolderRequest) (*apiv1.RenameFolderResponse, error) {
+	in := mapper.ToFolderRenamerInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.usecases.Renamer.RenameFolder(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToRenameFolderResponse(out), nil
 }

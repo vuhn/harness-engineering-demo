@@ -37,12 +37,3 @@ func (s *TopFolderListerService) ListTopFolders(ctx context.Context, in input.To
 	}
 	return &output.TopFolderLister{Items: listedItems(page.Items), NextPageToken: page.NextPageToken}, nil
 }
-
-func listedItems(items []model.Item) []output.Item {
-	var listed []output.Item
-	for _, i := range items {
-		listed = append(listed, output.Item{ID: i.ID, Kind: string(i.Kind), Name: i.Name,
-			ContentType: i.ContentType, SizeBytes: i.SizeBytes, UpdatedAt: i.UpdatedAt})
-	}
-	return listed
-}

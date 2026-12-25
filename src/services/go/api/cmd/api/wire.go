@@ -132,12 +132,17 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	callers := servicehelper.NewTokenCallerIdentifier(tokens, data.users)
 	myTenantLister := service.NewMyTenantListerService(callers, data.tenants)
 
+	activities := activitylog.NewActivityRecorder(logger)
+	accessWrites := servicehelper.NewUnitAccessWriteGuard(data.work, data.writer)
+
 	insideTenant := servicehelper.NewTenantPermissionAuthorizer(callers, data.tenants, data.items, data.access)
 	itemPager := servicehelper.NewVisibleItemPager(data.items, data.access)
 	folderDescriber := servicehelper.NewCheckedFolderDescriber(data.items, data.access)
 	topFolderLister := service.NewTopFolderListerService(insideTenant, itemPager)
 	folderChildrenLister := service.NewFolderChildrenListerService(insideTenant, itemPager)
 	folderViewer := service.NewFolderViewerService(insideTenant, folderDescriber)
+	folderCreator := service.NewFolderCreatorService(insideTenant, accessWrites, activities, folderDescriber)
+	folderRenamer := service.NewFolderRenamerService(insideTenant, data.items, activities, folderDescriber)
 
 	permissions := servicehelper.NewPermissionAuthorizer(tokens, data.users, data.access)
 	tenantLister := adminservice.NewTenantListerService(permissions, data.tenants)
@@ -145,11 +150,9 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 
 	userLister := adminservice.NewUserListerService(permissions, data.users)
 	userViewer := adminservice.NewUserViewerService(permissions, data.users)
-	activities := activitylog.NewActivityRecorder(logger)
 	userCreator := adminservice.NewUserCreatorService(permissions, passwords, data.users, activities)
 	userEditor := adminservice.NewUserEditorService(permissions, data.users, activities)
 
-	accessWrites := servicehelper.NewUnitAccessWriteGuard(data.work, data.writer)
 	tenantCreator := adminservice.NewTenantCreatorService(permissions, accessWrites, activities)
 	memberLister := adminservice.NewMemberListerService(permissions, data.tenants, data.members)
 	memberAdder := adminservice.NewMemberAdderService(permissions, accessWrites, activities)
@@ -179,7 +182,7 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	apiv1.RegisterAuthServiceServer(srv, grpchandler.NewAuthHandler(signIn, validator))
 	apiv1.RegisterTenantServiceServer(srv, grpchandler.NewTenantHandler(myTenantLister, validator))
 	apiv1.RegisterFolderServiceServer(srv, grpchandler.NewFolderHandler(grpchandler.FolderUseCases{
-		TopLister: topFolderLister, ChildrenLister: folderChildrenLister, Viewer: folderViewer,
+		TopLister: topFolderLister, ChildrenLister: folderChildrenLister, Viewer: folderViewer, Creator: folderCreator, Renamer: folderRenamer,
 	}, validator))
 	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(adminhandler.TenantUseCases{
 		Lister: tenantLister, Viewer: tenantViewer, Creator: tenantCreator, Members: memberLister, Deleter: tenantDeleter, Reactivator: tenantReactivator, Suspender: tenantSuspender, AssistantSetter: tenantAssistant, Renamer: tenantRenamer,

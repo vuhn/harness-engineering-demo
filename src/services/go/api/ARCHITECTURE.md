@@ -47,6 +47,8 @@ It lists the active tenants of the caller, whose ID comes from the token, and ch
 
 **One folder** (`FolderDescriber`): its owner, the folders above that the caller may view (never the hidden root), and what they may do with it, from one `BatchCheck`. The actions are for showing buttons; every request is checked again.
 
+**Changes.** Create goes through `AccessWriteGuard`: it locks `access` (shared) and the tenant row, reads again under them that the parent is live and above level 32, inserts the item and its paths, and sends the tuples (`tenant`, `parent`, `owner`) before the commit. Rename is one `UPDATE` of the live row: no lock, no tuple. The answer is the folder as `GetFolder` gives it, read after the commit, so when OpenFGA fails exactly there the caller gets `503` for a change that was kept.
+
 A document is stored with the kind `file`; `infrastructure/postgres` turns it into `document`, the name everywhere else.
 
 ### Platform admin operations

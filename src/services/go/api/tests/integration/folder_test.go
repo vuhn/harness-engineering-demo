@@ -3,10 +3,12 @@ package integration
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/openfga/go-sdk/client"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/testing/protocmp"
@@ -68,6 +70,14 @@ var folderCalls = map[string]func(ctx context.Context, c apiv1.FolderServiceClie
 	},
 	"GetFolder": func(ctx context.Context, c apiv1.FolderServiceClient, tenantID, folderID string) error {
 		_, err := c.GetFolder(ctx, &apiv1.GetFolderRequest{TenantId: tenantID, FolderId: folderID})
+		return err
+	},
+	"CreateFolder": func(ctx context.Context, c apiv1.FolderServiceClient, tenantID, folderID string) error {
+		_, err := c.CreateFolder(ctx, &apiv1.CreateFolderRequest{TenantId: tenantID, ParentFolderId: folderID, Name: "x"})
+		return err
+	},
+	"RenameFolder": func(ctx context.Context, c apiv1.FolderServiceClient, tenantID, folderID string) error {
+		_, err := c.RenameFolder(ctx, &apiv1.RenameFolderRequest{TenantId: tenantID, FolderId: folderID, Name: "x"})
 		return err
 	},
 	"ListFolderChildren": func(ctx context.Context, c apiv1.FolderServiceClient, tenantID, folderID string) error {
@@ -314,5 +324,144 @@ func TestIntegrationGetFolder(t *testing.T) {
 				t.Errorf("times = %v, %v", got.GetFolder().GetCreatedAt(), got.GetFolder().GetUpdatedAt())
 			}
 		})
+	}
+}
+
+// create is a new folder in Acme.
+func (a folderAPI) create(t *testing.T, caller, parentID, name string) *apiv1.Folder {
+	t.Helper()
+	res, err := a.folders.CreateFolder(as(t, a.tokens[caller]), &apiv1.CreateFolderRequest{TenantId: acmeID, ParentFolderId: parentID, Name: name})
+	if err != nil {
+		t.Fatalf("create %q: %v", name, err)
+	}
+	return res.GetFolder()
+}
+
+// names are what the caller sees in a folder, or at the top level.
+func (a folderAPI) names(t *testing.T, caller, folderID string) []string {
+	t.Helper()
+	items, _, err := listAll(as(t, a.tokens[caller]), a.folders, acmeID, folderID, 100, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, i := range items {
+		got = append(got, i.GetName())
+	}
+	return got
+}
+
+// A member creates folders of their own, nested, with names that repeat. The
+// answer is what GetFolder answers next, and nobody else sees them.
+func TestIntegrationCreateAndRenameFolder(t *testing.T) {
+	api := startFolderAPI(t)
+	top := api.create(t, "member", "", "Engineering") // as the one that exists
+	inside := api.create(t, "member", top.GetId(), "Inside")
+	renamed, err := api.folders.RenameFolder(as(t, api.tokens["member"]),
+		&apiv1.RenameFolderRequest{TenantId: acmeID, FolderId: inside.GetId(), Name: "Engineering"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := api.folders.GetFolder(as(t, api.tokens["member"]), &apiv1.GetFolderRequest{TenantId: acmeID, FolderId: inside.GetId()})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := &apiv1.Folder{Id: inside.GetId(), Name: "Engineering", Owner: &apiv1.UserRef{UserId: bob, DisplayName: "Bob"},
+		Ancestors: []*apiv1.ItemAncestor{{Id: top.GetId(), Name: "Engineering"}}, AllowedActions: []string{"create", "edit", "move", "delete"}}
+	if diff := cmp.Diff(want, renamed.GetFolder(), protocmp.Transform(), protocmp.IgnoreFields(&apiv1.Folder{}, "created_at", "updated_at")); diff != "" {
+		t.Errorf("RenameFolder (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff(renamed.GetFolder(), got.GetFolder(), protocmp.Transform()); diff != "" {
+		t.Errorf("GetFolder after it (-want +got):\n%s", diff)
+	}
+	if got := api.names(t, "member", ""); !slices.Equal(got, []string{"Engineering", "Engineering"}) {
+		t.Errorf("bob's top level = %q", got)
+	}
+	if got := api.names(t, "carol", ""); got != nil {
+		t.Errorf("carol's top level = %q, want nothing", got)
+	}
+}
+
+// What a custom role with access to content still may not do.
+func TestIntegrationFolderRolesAreRefused(t *testing.T) {
+	type roleCase struct {
+		role, rpc string
+		wantCode  codes.Code
+	}
+	tests := map[string]roleCase{
+		"view does not create inside": {role: "content_viewer", rpc: "CreateFolder", wantCode: codes.PermissionDenied},
+		"edit does not create inside": {role: "content_editor", rpc: "CreateFolder", wantCode: codes.PermissionDenied},
+		"view does not rename":        {role: "content_viewer", rpc: "RenameFolder", wantCode: codes.PermissionDenied},
+		"edit renames":                {role: "content_editor", rpc: "RenameFolder", wantCode: codes.OK},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			api := startFolderAPI(t)
+			api.grantRole(t, tc.role)
+
+			err := folderCalls[tc.rpc](as(t, api.tokens["carol"]), api.folders, acmeID, design)
+
+			if status.Code(err) != tc.wantCode {
+				t.Errorf("error = %v, want %v", err, tc.wantCode)
+			}
+		})
+	}
+}
+
+// chain creates folders of bob one inside the other and returns them, the first
+// one inside parentID.
+func (a folderAPI) chain(t *testing.T, parentID string, length int) []string {
+	t.Helper()
+	var ids []string
+	for i := range length {
+		parentID = a.create(t, "member", parentID, fmt.Sprintf("level %d", i+1)).GetId()
+		ids = append(ids, parentID)
+	}
+	return ids
+}
+
+// The deepest folder can be used, and the next one is a clear refusal.
+func TestIntegrationFolderDepth(t *testing.T) {
+	api := startFolderAPI(t)
+	ids := api.chain(t, "", 32)
+
+	got, err := api.folders.GetFolder(as(t, api.tokens["member"]), &apiv1.GetFolderRequest{TenantId: acmeID, FolderId: ids[31]})
+	if err != nil || len(got.GetFolder().GetAncestors()) != 31 {
+		t.Errorf("level 32 = %d ancestors, %v, want 31", len(got.GetFolder().GetAncestors()), err)
+	}
+	_, err = api.folders.CreateFolder(as(t, api.tokens["member"]), &apiv1.CreateFolderRequest{TenantId: acmeID, ParentFolderId: ids[31], Name: "x"})
+	if reason(err) != "tree_too_deep" || status.Code(err) != codes.FailedPrecondition {
+		t.Errorf("level 33 = %v, want tree_too_deep", err)
+	}
+	if got := api.names(t, "member", ids[31]); got != nil {
+		t.Errorf("inside level 32 = %q, want nothing", got)
+	}
+}
+
+// reason is the error code of api, or "".
+func reason(err error) string {
+	for _, detail := range status.Convert(err).Details() {
+		if info, ok := detail.(*errdetails.ErrorInfo); ok {
+			return info.GetReason()
+		}
+	}
+	return ""
+}
+
+// A folder whose tuples OpenFGA refuses is not kept.
+func TestIntegrationFolderWriteFailureRollsBack(t *testing.T) {
+	api := startFolderAPI(t)
+	conn, writes := startRefusingWrites(t, api.adminAPI)
+	before := count(t, api.adminAPI, "SELECT count(*) FROM document_items")
+
+	_, err := apiv1.NewFolderServiceClient(conn).CreateFolder(as(t, api.tokens["member"]),
+		&apiv1.CreateFolderRequest{TenantId: acmeID, ParentFolderId: engineering, Name: "x"})
+
+	if status.Code(err) != codes.Unavailable || writes.Load() == 0 {
+		t.Errorf("error = %v after %d writes, want Unavailable after one", err, writes.Load())
+	}
+	if got := count(t, api.adminAPI, "SELECT count(*) FROM document_items"); got != before {
+		t.Errorf("items = %d, want %d", got, before)
 	}
 }
