@@ -10,6 +10,9 @@ override.tf.json
 *_override.tf.json
 *.secret.tfvars
 
+# terraform.tfvars is committed (no secrets), also when a global gitignore ignores it
+!terraform.tfvars
+
 # the per-user backup of local state is committed (backup-state.sh)
 !**/envs/local/state-backup/*.local-state.tfstate
 

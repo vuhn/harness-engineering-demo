@@ -231,7 +231,7 @@ tenants/{tenant_id}/document-items/{document_item_id}/original
 tenants/{tenant_id}/document-items/{document_item_id}/extracted.md
 ```
 
-Block all public access, encrypt at rest, and allow CORS only from the app origin. A tenant's data is one prefix, which helps cleanup and audit. Downloads use short-lived presigned GET URLs issued after `tenant.document.view`, with the original name in `Content-Disposition`.
+Block all public access, encrypt at rest, and allow CORS only from the app origins. A tenant's data is one prefix, which helps cleanup and audit. Downloads use short-lived presigned GET URLs issued after `tenant.document.view`, with the original name in `Content-Disposition`.
 
 ### 7.2 Flow
 
@@ -474,7 +474,7 @@ Events carry IDs only, never content. Permission changes do **not** go through S
 
 | Resource | Name |
 | --- | --- |
-| Files bucket (CORS from `http://localhost:3000`) | `knowledge-hub-local-shared-files` |
+| Files bucket (CORS from `http://localhost:3000` and `http://localhost:3001`) | `knowledge-hub-local-shared-files` |
 | Index queue and DLQ | `knowledge-hub-local-shared-index`, `...-index-dlq` |
 | Cleanup queue and DLQ | `knowledge-hub-local-shared-cleanup`, `...-cleanup-dlq` |
 
