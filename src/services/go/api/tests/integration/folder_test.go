@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/openfga/go-sdk/client"
@@ -78,6 +80,14 @@ var folderCalls = map[string]func(ctx context.Context, c apiv1.FolderServiceClie
 	},
 	"RenameFolder": func(ctx context.Context, c apiv1.FolderServiceClient, tenantID, folderID string) error {
 		_, err := c.RenameFolder(ctx, &apiv1.RenameFolderRequest{TenantId: tenantID, FolderId: folderID, Name: "x"})
+		return err
+	},
+	"MoveFolder": func(ctx context.Context, c apiv1.FolderServiceClient, tenantID, folderID string) error {
+		_, err := c.MoveFolder(ctx, &apiv1.MoveFolderRequest{TenantId: tenantID, FolderId: folderID})
+		return err
+	},
+	"DeleteFolder": func(ctx context.Context, c apiv1.FolderServiceClient, tenantID, folderID string) error {
+		_, err := c.DeleteFolder(ctx, &apiv1.DeleteFolderRequest{TenantId: tenantID, FolderId: folderID})
 		return err
 	},
 	"ListFolderChildren": func(ctx context.Context, c apiv1.FolderServiceClient, tenantID, folderID string) error {
@@ -394,6 +404,9 @@ func TestIntegrationFolderRolesAreRefused(t *testing.T) {
 		"edit does not create inside": {role: "content_editor", rpc: "CreateFolder", wantCode: codes.PermissionDenied},
 		"view does not rename":        {role: "content_viewer", rpc: "RenameFolder", wantCode: codes.PermissionDenied},
 		"edit renames":                {role: "content_editor", rpc: "RenameFolder", wantCode: codes.OK},
+		"edit does not move":          {role: "content_editor", rpc: "MoveFolder", wantCode: codes.PermissionDenied},
+		"view does not delete":        {role: "content_viewer", rpc: "DeleteFolder", wantCode: codes.PermissionDenied},
+		"edit deletes":                {role: "content_editor", rpc: "DeleteFolder", wantCode: codes.OK},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -463,5 +476,174 @@ func TestIntegrationFolderWriteFailureRollsBack(t *testing.T) {
 	}
 	if got := count(t, api.adminAPI, "SELECT count(*) FROM document_items"); got != before {
 		t.Errorf("items = %d, want %d", got, before)
+	}
+}
+
+func (a folderAPI) move(t *testing.T, caller, folderID, destinationID string) (*apiv1.Folder, error) {
+	t.Helper()
+	res, err := a.folders.MoveFolder(as(t, a.tokens[caller]),
+		&apiv1.MoveFolderRequest{TenantId: acmeID, FolderId: folderID, DestinationFolderId: destinationID})
+	return res.GetFolder(), err
+}
+
+// A folder moves with what is inside, and its owner can still reach all of it.
+func TestIntegrationMoveFolder(t *testing.T) {
+	api := startFolderAPI(t)
+	top := api.create(t, "member", "", "Archive")
+
+	moved, err := api.move(t, "member", design, top.GetId())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff([]*apiv1.ItemAncestor{{Id: top.GetId(), Name: "Archive"}}, moved.GetAncestors(), protocmp.Transform()); diff != "" {
+		t.Errorf("ancestors (-want +got):\n%s", diff)
+	}
+	if got := api.names(t, "member", design); !slices.Equal(got, []string{"sketch.pdf"}) {
+		t.Errorf("inside the moved folder = %q", got)
+	}
+	if got := api.names(t, "member", engineering); !slices.Equal(got, []string{"roadmap.md"}) {
+		t.Errorf("where it was = %q", got)
+	}
+	for range 2 { // again is the same
+		if moved, err = api.move(t, "member", design, ""); err != nil || moved.GetAncestors() != nil {
+			t.Errorf("to the top level = %v, %v", moved, err)
+		}
+	}
+	if got := api.names(t, "member", ""); !slices.Equal(got, []string{"Archive", "Design", "Engineering"}) {
+		t.Errorf("top level = %q", got)
+	}
+}
+
+// Refused moves change nothing.
+func TestIntegrationRefusedMoves(t *testing.T) {
+	type moveCase struct {
+		folderID, destinationID string
+		wantReason              string
+		wantCode                codes.Code
+	}
+	api := startFolderAPI(t)
+	ids := api.chain(t, "", 31)
+	tests := map[string]moveCase{
+		"into itself":                  {folderID: engineering, destinationID: engineering, wantReason: "invalid_move", wantCode: codes.FailedPrecondition},
+		"into its own subtree":         {folderID: engineering, destinationID: design, wantReason: "invalid_move", wantCode: codes.FailedPrecondition},
+		"too deep by what it carries":  {folderID: engineering, destinationID: ids[29], wantReason: "tree_too_deep", wantCode: codes.FailedPrecondition},
+		"into another member's folder": {folderID: engineering, destinationID: finance, wantReason: "not_found", wantCode: codes.NotFound},
+		"into another tenant's folder": {folderID: engineering, destinationID: plans, wantReason: "not_found", wantCode: codes.NotFound},
+		"into a document":              {folderID: engineering, destinationID: roadmap, wantReason: "not_found", wantCode: codes.NotFound},
+		"into a deleted folder":        {folderID: engineering, destinationID: old, wantReason: "not_found", wantCode: codes.NotFound},
+		"into the hidden root by ID":   {folderID: engineering, destinationID: acmeRoot, wantReason: "not_found", wantCode: codes.NotFound},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := api.move(t, "member", tc.folderID, tc.destinationID)
+
+			if status.Code(err) != tc.wantCode || reason(err) != tc.wantReason {
+				t.Errorf("error = %v (%s), want %v (%s)", err, reason(err), tc.wantCode, tc.wantReason)
+			}
+			if got := api.names(t, "member", ""); !slices.Equal(got, []string{"Engineering", "level 1"}) {
+				t.Errorf("top level = %q", got)
+			}
+		})
+	}
+}
+
+// Everything inside is gone with the next request, and nothing beside it.
+func TestIntegrationDeleteFolder(t *testing.T) {
+	api := startFolderAPI(t)
+	beside := api.create(t, "member", "", "Beside")
+
+	if err := folderCalls["DeleteFolder"](as(t, api.tokens["member"]), api.folders, acmeID, engineering); err != nil {
+		t.Fatal(err)
+	}
+
+	for rpc, call := range folderCalls {
+		if err := call(as(t, api.tokens["member"]), api.folders, acmeID, design); rpc != "ListTopFolders" && status.Code(err) != codes.NotFound {
+			t.Errorf("%s inside = %v, want NotFound", rpc, err)
+		}
+	}
+	if got := api.names(t, "member", ""); !slices.Equal(got, []string{beside.GetName()}) {
+		t.Errorf("top level = %q", got)
+	}
+}
+
+// together starts the calls while another transaction holds the lock of Acme,
+// lets them go on once all of them wait for it, and returns their errors. So
+// each has been authorized and none has read the tree under the lock.
+func (a folderAPI) together(t *testing.T, calls ...func() error) []error {
+	t.Helper()
+	tx, err := a.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.Exec("SELECT id FROM tenants WHERE id = $1 FOR NO KEY UPDATE", acmeID); err != nil {
+		t.Fatal(err)
+	}
+	errs := make([]error, len(calls))
+	var done sync.WaitGroup
+	for i, call := range calls {
+		done.Go(func() { errs[i] = call() })
+	}
+	waiting := 0
+	for deadline := time.Now().Add(10 * time.Second); waiting < len(calls) && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		waiting = count(t, a.adminAPI, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'")
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	done.Wait()
+	if waiting < len(calls) {
+		t.Errorf("%d calls waited for the lock of the tenant, want %d", waiting, len(calls))
+	}
+	return errs
+}
+
+// T3.tla NoCycle: two moves that would put each folder into the other. One is
+// refused, and both folders can still be reached from the top.
+func TestIntegrationMovesThatFormACycle(t *testing.T) {
+	api := startFolderAPI(t)
+	for range 5 {
+		a, b := api.create(t, "member", "", "a").GetId(), api.create(t, "member", "", "b").GetId()
+
+		errs := api.together(t,
+			func() error { _, err := api.move(t, "member", a, b); return err },
+			func() error { _, err := api.move(t, "member", b, a); return err })
+
+		got := []string{reason(errs[0]), reason(errs[1])}
+		slices.Sort(got)
+		if !slices.Equal(got, []string{"", "invalid_move"}) {
+			t.Errorf("moves = %v, want one invalid_move", errs)
+		}
+		if rooted := count(t, api.adminAPI, "SELECT count(*) FROM document_item_paths WHERE ancestor_id = $1 AND descendant_id IN ($2, $3)", acmeRoot, a, b); rooted != 2 {
+			t.Errorf("%d of 2 folders hang from the root", rooted)
+		}
+	}
+}
+
+// T3.tla NothingLiveInsideDeleted: a create and a move into a folder that is
+// being deleted. Whichever comes first, nothing live is left inside.
+func TestIntegrationCreateRacesWithDelete(t *testing.T) {
+	api := startFolderAPI(t)
+	ctx := as(t, api.tokens["member"])
+	for range 5 {
+		target, other := api.create(t, "member", "", "target").GetId(), api.create(t, "member", "", "other").GetId()
+
+		errs := api.together(t,
+			func() error { return folderCalls["CreateFolder"](ctx, api.folders, acmeID, target) },
+			func() error { return folderCalls["DeleteFolder"](ctx, api.folders, acmeID, target) },
+			func() error { _, err := api.move(t, "member", other, target); return err })
+
+		if errs[1] != nil {
+			t.Errorf("delete = %v", errs[1])
+		}
+		for _, i := range []int{0, 2} {
+			if code := status.Code(errs[i]); code != codes.OK && code != codes.NotFound {
+				t.Errorf("call %d = %v, want it done or not found", i, errs[i])
+			}
+		}
+		if live := count(t, api.adminAPI, "SELECT count(*) FROM document_item_paths p JOIN document_items i ON i.id = p.descendant_id "+
+			"WHERE p.ancestor_id = $1 AND i.deleted_at IS NULL", target); live != 0 {
+			t.Errorf("%d live items in the deleted folder", live)
+		}
 	}
 }

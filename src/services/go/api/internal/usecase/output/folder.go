@@ -62,3 +62,8 @@ type FolderCreator struct {
 type FolderRenamer struct {
 	Folder Folder
 }
+
+// FolderMover is the output of usecase.FolderMover.MoveFolder.
+type FolderMover struct {
+	Folder Folder
+}

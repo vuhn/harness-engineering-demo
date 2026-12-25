@@ -32,13 +32,16 @@ func NewFolderCreatorService(authorizer usecasehelper.TenantAuthorizer, guard us
 
 // CreateFolder implements usecase.FolderCreator.
 func (s *FolderCreatorService) CreateFolder(ctx context.Context, in input.FolderCreator) (*output.FolderCreator, error) {
-	callerID, err := s.authorize(ctx, in)
+	callerID, err := authorizePlace(ctx, s.authorizer, in.Token, in.TenantID, in.ParentID)
 	if err != nil {
 		return nil, err
 	}
 	var folder *model.Item
 	err = s.guard.Write(ctx, treeLocks(in.TenantID), func(ctx context.Context, repos gateway.Repositories) (*model.AccessChange, error) {
-		if err := requireRoomIn(ctx, repos.Items, in.TenantID, in.ParentID); err != nil {
+		if err := requireLive(ctx, repos.Items, in.TenantID, in.ParentID); err != nil {
+			return nil, err
+		}
+		if err := requireRoom(ctx, repos.Items, in.TenantID, in.ParentID, 0); err != nil {
 			return nil, err
 		}
 		folder, err = repos.Items.CreateFolder(ctx, model.CreateFolderParams{
@@ -61,39 +64,4 @@ func (s *FolderCreatorService) CreateFolder(ctx context.Context, in input.Folder
 		return nil, err
 	}
 	return &output.FolderCreator{Folder: *described}, nil
-}
-
-// authorize returns the caller who may create there.
-func (s *FolderCreatorService) authorize(ctx context.Context, in input.FolderCreator) (string, error) {
-	if in.ParentID == "" {
-		return s.authorizer.AuthorizeTenant(ctx, in.Token, in.TenantID, model.PermissionTenantFolderCreate)
-	}
-	parent, err := s.authorizer.AuthorizeItem(ctx, in.Token, folderIn(in.TenantID, in.ParentID), model.PermissionTenantFolderCreate)
-	if err != nil {
-		return "", err
-	}
-	return parent.CallerID, nil
-}
-
-// requireRoomIn refuses a parent that was deleted meanwhile, or one that is at
-// the deepest level already. The top level always has room.
-func requireRoomIn(ctx context.Context, items gateway.ItemStore, tenantID, parentID string) error {
-	if parentID == "" {
-		return nil
-	}
-	parent, err := items.FindItem(ctx, folderIn(tenantID, parentID))
-	if err != nil {
-		return apperror.ErrUnavailable.WithCause(fmt.Errorf("find parent folder: %w", err))
-	}
-	if parent == nil {
-		return apperror.ErrNotFound
-	}
-	place, err := items.FindPlace(ctx, tenantID, parentID)
-	if err != nil {
-		return apperror.ErrUnavailable.WithCause(fmt.Errorf("find place of parent folder: %w", err))
-	}
-	if place.Level+1 > model.MaxItemLevel {
-		return apperror.ErrTreeTooDeep
-	}
-	return nil
 }

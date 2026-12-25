@@ -255,6 +255,44 @@ func (c *MockItemStoreCreateFolderCall) DoAndReturn(f func(context.Context, mode
 	return c
 }
 
+// DeleteItem mocks base method.
+func (m *MockItemStore) DeleteItem(ctx context.Context, tenantID, itemID string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "DeleteItem", ctx, tenantID, itemID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+// DeleteItem indicates an expected call of DeleteItem.
+func (mr *MockItemStoreMockRecorder) DeleteItem(ctx, tenantID, itemID any) *MockItemStoreDeleteItemCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "DeleteItem", reflect.TypeOf((*MockItemStore)(nil).DeleteItem), ctx, tenantID, itemID)
+	return &MockItemStoreDeleteItemCall{Call: call}
+}
+
+// MockItemStoreDeleteItemCall wrap *gomock.Call
+type MockItemStoreDeleteItemCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockItemStoreDeleteItemCall) Return(arg0 error) *MockItemStoreDeleteItemCall {
+	c.Call = c.Call.Return(arg0)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockItemStoreDeleteItemCall) Do(f func(context.Context, string, string) error) *MockItemStoreDeleteItemCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockItemStoreDeleteItemCall) DoAndReturn(f func(context.Context, string, string) error) *MockItemStoreDeleteItemCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // FindItem mocks base method.
 func (m *MockItemStore) FindItem(ctx context.Context, key model.ItemKey) (*model.Item, error) {
 	m.ctrl.T.Helper()
@@ -333,6 +371,45 @@ func (c *MockItemStoreFindPlaceCall) DoAndReturn(f func(context.Context, string,
 	return c
 }
 
+// IsInside mocks base method.
+func (m *MockItemStore) IsInside(ctx context.Context, tenantID, itemID, folderID string) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "IsInside", ctx, tenantID, itemID, folderID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// IsInside indicates an expected call of IsInside.
+func (mr *MockItemStoreMockRecorder) IsInside(ctx, tenantID, itemID, folderID any) *MockItemStoreIsInsideCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "IsInside", reflect.TypeOf((*MockItemStore)(nil).IsInside), ctx, tenantID, itemID, folderID)
+	return &MockItemStoreIsInsideCall{Call: call}
+}
+
+// MockItemStoreIsInsideCall wrap *gomock.Call
+type MockItemStoreIsInsideCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockItemStoreIsInsideCall) Return(arg0 bool, arg1 error) *MockItemStoreIsInsideCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockItemStoreIsInsideCall) Do(f func(context.Context, string, string, string) (bool, error)) *MockItemStoreIsInsideCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockItemStoreIsInsideCall) DoAndReturn(f func(context.Context, string, string, string) (bool, error)) *MockItemStoreIsInsideCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // ListAncestors mocks base method.
 func (m *MockItemStore) ListAncestors(ctx context.Context, tenantID, itemID string) ([]model.Item, error) {
 	m.ctrl.T.Helper()
@@ -407,6 +484,45 @@ func (c *MockItemStoreListItemsCall) Do(f func(context.Context, model.ListItemsP
 
 // DoAndReturn rewrite *gomock.Call.DoAndReturn
 func (c *MockItemStoreListItemsCall) DoAndReturn(f func(context.Context, model.ListItemsParams) ([]model.Item, error)) *MockItemStoreListItemsCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
+// MoveItem mocks base method.
+func (m *MockItemStore) MoveItem(ctx context.Context, params model.MoveItemParams) (*model.Item, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "MoveItem", ctx, params)
+	ret0, _ := ret[0].(*model.Item)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// MoveItem indicates an expected call of MoveItem.
+func (mr *MockItemStoreMockRecorder) MoveItem(ctx, params any) *MockItemStoreMoveItemCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "MoveItem", reflect.TypeOf((*MockItemStore)(nil).MoveItem), ctx, params)
+	return &MockItemStoreMoveItemCall{Call: call}
+}
+
+// MockItemStoreMoveItemCall wrap *gomock.Call
+type MockItemStoreMoveItemCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockItemStoreMoveItemCall) Return(arg0 *model.Item, arg1 error) *MockItemStoreMoveItemCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockItemStoreMoveItemCall) Do(f func(context.Context, model.MoveItemParams) (*model.Item, error)) *MockItemStoreMoveItemCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockItemStoreMoveItemCall) DoAndReturn(f func(context.Context, model.MoveItemParams) (*model.Item, error)) *MockItemStoreMoveItemCall {
 	c.Call = c.Call.DoAndReturn(f)
 	return c
 }

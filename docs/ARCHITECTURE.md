@@ -1,6 +1,6 @@
 # Knowledge Hub — System Architecture
 
-First system overview. It describes the **target**; today only the `api` gRPC service with sign-in, the platform admin's management of tenants, memberships, users (their status included) and platform admins, the `gateway` REST edge (`POST /v1/auth/login`, `/v1/platform/...` and `/v1/tenants...`, of which `api` serves only `GET /v1/tenants`; no SSE or CORS yet), the platform admin web app (sign-in, sign-out, the tenant, user and platform admin pages), the tenant web app (sign-in, sign-out, the tenant choice), the `api` database schema (`api/db-schema.md`), the local OpenFGA with the whole access model (the admin RPCs check its platform part; nothing checks the rest yet) and its operator commands (`fga-setup`, `fga-load`), and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
+First system overview. It describes the **target**; today only the `api` gRPC service with sign-in, the platform admin's management of tenants, memberships, users (their status included) and platform admins, the `gateway` REST edge (`POST /v1/auth/login`, `/v1/platform/...` and `/v1/tenants...`, of which `api` serves `GET /v1/tenants` and the folder routes; no SSE or CORS yet), the platform admin web app (sign-in, sign-out, the tenant, user and platform admin pages), the tenant web app (sign-in, sign-out, the tenant choice), the `api` database schema (`api/db-schema.md`), the local OpenFGA with the whole access model (the admin RPCs check its platform part, the folder RPCs its folders) and its operator commands (`fga-setup`, `fga-load`), and the local Postgres, S3 bucket and SQS queues exist. Features are in `features-list.md`, permissions in `permissions-list.md` (the source of truth for who may do what), contract rules in `service-contracts.md`, and service code layout in `harness/layer-structure.md`.
 
 Contents: [Decisions](#1-decisions) · [Components](#2-components) · [API and streaming](#3-api-and-streaming) · [Identity](#4-identity) · [Authorization](#5-authorization-openfga) · [Data model](#6-data-model) · [File upload](#7-file-upload-and-s3) · [Indexing](#8-indexing-for-ai-when-where-how) · [The agent](#9-the-agent) · [Retrieval and chat](#10-retrieval-and-chat) · [Events](#11-events-sqs) · [Environments](#12-environments) · [Limits and risks](#13-limits-assumptions-and-risks) · [Open questions](#14-open-questions)
 
@@ -87,7 +87,7 @@ flowchart LR
 
 Permission keys from `permissions-list.md` are OpenFGA relations. Code checks permissions, never roles, and denies on any error.
 
-The whole model is built (`src/services/go/api/openfga/model.fga`), but tuples exist only for the `platform` and `tenant` types until folders, documents and roles are. The main rules, showing only the `view` keys:
+The whole model is built (`src/services/go/api/openfga/model.fga`), and tuples exist for the `platform`, `tenant`, `folder` and `document` types; those of roles come with the custom roles. The main rules, showing only the `view` keys:
 
 ```text
 type role
@@ -113,7 +113,7 @@ type folder                            # document is alike
 - A custom role's access level is one tuple: `role:<id>#assignee` is `content_viewer` or `content_editor` of its tenant. It is stored nowhere else.
 - The author of a comment is not stored either. `api` names them in the check (`comment_author`, a contextual tuple), so OpenFGA still decides.
 
-**Order of checks inside a tenant** (the tenant authorizer of `api`). Token, user status, tenant status, permission key. A refused caller then gets `403` when they hold the `view` key of the object, else `404`. An unknown caller is `401`, a suspended, deleted or unknown tenant `404`, and a store that cannot answer `503`. A folder or document is looked up in its tenant before its key is checked (from T3 of `specs/documents-management`). Listing one's own tenants checks only the token and the user status.
+**Order of checks inside a tenant** (the tenant authorizer of `api`). Token, user status, tenant status, permission key. A refused caller then gets `403` when they hold the `view` key of the object, else `404`. An unknown caller is `401`, a suspended, deleted or unknown tenant `404`, and a store that cannot answer `503`. A folder or document is looked up in its tenant before its key is checked. Listing one's own tenants checks only the token and the user status.
 
 - There is no sharing. The only direct grant on a folder or document is its creator's `owner`; owning a folder covers everything inside it.
 - Ownership counts only while the user is still a tenant member, so removing a member denies the next request even before their old tuples are cleaned up (P8). Every other permission needs the same `member` and `active` conditions.
@@ -121,7 +121,7 @@ type folder                            # document is alike
 - The hidden tenant root has **no** OpenFGA object. It grants nothing. A top-level folder is linked to its tenant only.
 - Checks use `HIGHER_CONSISTENCY`. There is no permission cache in any service (P8).
 
-**Writes across Postgres and OpenFGA** (built for tenant, membership and platform admin changes, through one write helper). `api` calls OpenFGA inside the database transaction, before the commit:
+**Writes across Postgres and OpenFGA** (built for tenant, membership, platform admin and folder changes, through one write helper). `api` calls OpenFGA inside the database transaction, before the commit:
 
 1. Start the transaction, lock the rows being changed and save the change.
 2. Send all its tuple writes and deletes in one OpenFGA `Write` call, with a short timeout. If it fails, roll back and return the error.
@@ -135,7 +135,7 @@ There is no queue and no retry job. The accepted risk: OpenFGA can keep a change
 
 **Filtering lists and search (P10).** OpenFGA `ListObjects` returns a bounded result (by count or deadline, depending on server settings), so it is not used to build search filters. Instead:
 
-1. **Narrow** in SQL. A user whose role gives tenant-wide view gets the whole tenant. Others get the items they created (`created_by`, never the root), expanded through the closure table.
+1. **Narrow** in SQL. A user whose role gives tenant-wide view gets the whole tenant. Others get the items they created (`created_by`, never the root): everything inside a folder has the owner of the folder. Until custom roles are built (T7 of `specs/documents-management`) every list is narrowed this way.
 2. **Decide** with OpenFGA `BatchCheck` on the candidates (50 per call by default).
 
 SQL only narrows; step 2 removes anything the user may no longer see.
@@ -204,7 +204,7 @@ WHERE p.tenant_id = :tenant AND s.tenant_id = :tenant
   AND p.descendant_id = :new_parent AND s.ancestor_id = :node;
 ```
 
-Rules: reject a move into the item's own subtree; take a per-tenant advisory lock for create and move so concurrent changes cannot corrupt the paths; limit depth to 32. Deleting a folder sets `deleted_at` on the whole subtree.
+Rules: reject a move into the item's own subtree; lock the tenant row for create, move and delete, and read what the change depends on again under it, so concurrent changes cannot corrupt the paths or leave a live item in a deleted folder; limit depth to 32 (the root is level 0, a top-level folder level 1). Deleting a folder sets `deleted_at` on the whole subtree and keeps its paths and tuples.
 
 **Listing a folder** (folders first, then by name; keyset paging):
 

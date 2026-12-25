@@ -51,3 +51,21 @@ type FolderRenamer struct {
 	FolderID string `validate:"required,uuid_rfc4122"`
 	Name     string `validate:"required,max=255,excludesall=\x00"`
 }
+
+// FolderMover is the input of usecase.FolderMover.MoveFolder.
+type FolderMover struct {
+	// Token of the caller; empty when none was sent.
+	Token    string
+	TenantID string `validate:"required,uuid_rfc4122"`
+	FolderID string `validate:"required,uuid_rfc4122"`
+	// DestinationID is empty for the top level.
+	DestinationID string `validate:"omitempty,uuid_rfc4122"`
+}
+
+// FolderDeleter is the input of usecase.FolderDeleter.DeleteFolder.
+type FolderDeleter struct {
+	// Token of the caller; empty when none was sent.
+	Token    string
+	TenantID string `validate:"required,uuid_rfc4122"`
+	FolderID string `validate:"required,uuid_rfc4122"`
+}

@@ -22,6 +22,8 @@ MOCK_SOURCES := \
 	internal/usecase/folder_viewer.go \
 	internal/usecase/folder_creator.go \
 	internal/usecase/folder_renamer.go \
+	internal/usecase/folder_mover.go \
+	internal/usecase/folder_deleter.go \
 	internal/usecase/helper/access_write_guard.go \
 	internal/domain/gateway/token_verifier.go \
 	internal/domain/gateway/access_checker.go \

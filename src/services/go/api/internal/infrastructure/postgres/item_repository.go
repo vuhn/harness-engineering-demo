@@ -115,11 +115,16 @@ func (r *ItemRepository) RenameItem(ctx context.Context, key model.ItemKey, name
 }
 
 // FindPlace implements gateway.ItemStore. The hidden root is above every item,
-// so the longest path up is the level.
+// so the longest path up is the level; it is no folder, so a top-level item has
+// no parent.
 func (r *ItemRepository) FindPlace(ctx context.Context, tenantID, itemID string) (*model.ItemPlace, error) {
 	var place model.ItemPlace
-	err := r.db.QueryRow(ctx, "SELECT max(depth) FROM document_item_paths WHERE tenant_id = $1 AND descendant_id = $2",
-		tenantID, itemID).Scan(&place.Level)
+	err := r.db.QueryRow(ctx, "SELECT "+
+		"(SELECT max(depth) FROM document_item_paths WHERE tenant_id = $1 AND descendant_id = $2), "+
+		"(SELECT max(depth) FROM document_item_paths WHERE tenant_id = $1 AND ancestor_id = $2), "+
+		"COALESCE((SELECT i.id::text FROM document_item_paths p JOIN document_items i ON i.tenant_id = p.tenant_id AND i.id = p.ancestor_id "+
+		"WHERE p.tenant_id = $1 AND p.descendant_id = $2 AND p.depth = 1 AND i.kind = 'folder'), '')",
+		tenantID, itemID).Scan(&place.Level, &place.Height, &place.ParentID)
 	if err != nil {
 		return nil, err
 	}
@@ -150,6 +155,46 @@ func (r *ItemRepository) CreateFolder(ctx context.Context, params model.CreateFo
 		return nil, err
 	}
 	return folder, nil
+}
+
+// IsInside implements gateway.ItemStore. The path of depth 0 is the item itself.
+func (r *ItemRepository) IsInside(ctx context.Context, tenantID, itemID, folderID string) (bool, error) {
+	var inside bool
+	err := r.db.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM document_item_paths "+
+		"WHERE tenant_id = $1 AND ancestor_id = $2 AND descendant_id = $3)", tenantID, folderID, itemID).Scan(&inside)
+	return inside, err
+}
+
+// MoveItem implements gateway.ItemStore. Its statements belong to one unit of
+// work: they cut the subtree from what was above it, then attach it.
+func (r *ItemRepository) MoveItem(ctx context.Context, params model.MoveItemParams) (*model.Item, error) {
+	destinationID, err := r.folderOrRoot(ctx, params.TenantID, params.DestinationID)
+	if err != nil {
+		return nil, err
+	}
+	const subtree = "(SELECT descendant_id FROM document_item_paths WHERE tenant_id = $1 AND ancestor_id = $2)"
+	if _, err := r.db.Exec(ctx, "DELETE FROM document_item_paths WHERE tenant_id = $1 "+
+		"AND descendant_id IN "+subtree+" AND ancestor_id NOT IN "+subtree, params.TenantID, params.ItemID); err != nil {
+		return nil, err
+	}
+	if _, err := r.db.Exec(ctx, "INSERT INTO document_item_paths (tenant_id, ancestor_id, descendant_id, depth) "+
+		"SELECT s.tenant_id, a.ancestor_id, s.descendant_id, a.depth + s.depth + 1 "+
+		"FROM document_item_paths a CROSS JOIN document_item_paths s "+
+		"WHERE a.tenant_id = $1 AND s.tenant_id = $1 AND a.descendant_id = $3 AND s.ancestor_id = $2",
+		params.TenantID, params.ItemID, destinationID); err != nil {
+		return nil, err
+	}
+	return r.one(ctx, "WITH i AS (UPDATE document_items SET updated_at = now() "+
+		"WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL RETURNING *) "+
+		"SELECT "+itemColumns+" FROM i JOIN users u ON u.id = i.created_by", params.TenantID, params.ItemID)
+}
+
+// DeleteItem implements gateway.ItemStore.
+func (r *ItemRepository) DeleteItem(ctx context.Context, tenantID, itemID string) error {
+	_, err := r.db.Exec(ctx, "UPDATE document_items i SET deleted_at = now() FROM document_item_paths p "+
+		"WHERE p.tenant_id = $1 AND p.ancestor_id = $2 AND i.tenant_id = p.tenant_id AND i.id = p.descendant_id "+
+		"AND i.deleted_at IS NULL", tenantID, itemID)
+	return err
 }
 
 // one returns the item the query finds, or nil.

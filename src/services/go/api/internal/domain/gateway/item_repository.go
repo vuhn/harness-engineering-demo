@@ -31,4 +31,11 @@ type ItemStore interface {
 	FindPlace(ctx context.Context, tenantID, itemID string) (*model.ItemPlace, error)
 	// CreateFolder adds the folder below its parent and returns it.
 	CreateFolder(ctx context.Context, params model.CreateFolderParams) (*model.Item, error)
+	// IsInside reports whether the item is the folder or anywhere below it.
+	IsInside(ctx context.Context, tenantID, itemID, folderID string) (bool, error)
+	// MoveItem changes the parent of the item, which must not be above the
+	// destination, and returns it. No such item is nil with no error.
+	MoveItem(ctx context.Context, params model.MoveItemParams) (*model.Item, error)
+	// DeleteItem deletes the item and everything below it. They stay stored.
+	DeleteItem(ctx context.Context, tenantID, itemID string) error
 }

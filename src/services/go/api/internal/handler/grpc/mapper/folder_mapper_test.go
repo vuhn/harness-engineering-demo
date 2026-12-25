@@ -221,3 +221,63 @@ func TestToRenameFolderResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestToFolderMoverInput(t *testing.T) {
+	type inputCase struct {
+		token string
+		req   *apiv1.MoveFolderRequest
+		want  input.FolderMover
+	}
+	tests := map[string]inputCase{
+		"every field": {token: "t", req: &apiv1.MoveFolderRequest{TenantId: "AB", FolderId: "CD", DestinationFolderId: "EF"},
+			want: input.FolderMover{Token: "t", TenantID: "ab", FolderID: "cd", DestinationID: "ef"}},
+		"nil request": {},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToFolderMoverInput(tc.token, tc.req); got != tc.want {
+				t.Errorf("input = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToFolderDeleterInput(t *testing.T) {
+	type inputCase struct {
+		token string
+		req   *apiv1.DeleteFolderRequest
+		want  input.FolderDeleter
+	}
+	tests := map[string]inputCase{
+		"every field": {token: "t", req: &apiv1.DeleteFolderRequest{TenantId: "AB", FolderId: "CD"},
+			want: input.FolderDeleter{Token: "t", TenantID: "ab", FolderID: "cd"}},
+		"nil request": {},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToFolderDeleterInput(tc.token, tc.req); got != tc.want {
+				t.Errorf("input = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestToMoveFolderResponse(t *testing.T) {
+	type responseCase struct {
+		out  *output.FolderMover
+		want *apiv1.MoveFolderResponse
+	}
+	tests := map[string]responseCase{
+		"every field": {out: &output.FolderMover{Folder: outputFolder}, want: &apiv1.MoveFolderResponse{Folder: protoFolder}},
+		"nothing above, nothing allowed": {out: &output.FolderMover{Folder: output.Folder{ID: "f1"}},
+			want: &apiv1.MoveFolderResponse{Folder: &apiv1.Folder{Id: "f1", Owner: &apiv1.UserRef{},
+				CreatedAt: timestamppb.New(time.Time{}), UpdatedAt: timestamppb.New(time.Time{})}}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			if got := mapper.ToMoveFolderResponse(tc.out); !proto.Equal(got, tc.want) {
+				t.Errorf("response = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

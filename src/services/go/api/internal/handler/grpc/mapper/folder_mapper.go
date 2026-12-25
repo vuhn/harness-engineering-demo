@@ -62,6 +62,22 @@ func ToRenameFolderResponse(out *output.FolderRenamer) *apiv1.RenameFolderRespon
 	return &apiv1.RenameFolderResponse{Folder: toFolder(out.Folder)}
 }
 
+// ToFolderMoverInput maps the request and the caller's token to the usecase input.
+func ToFolderMoverInput(token string, req *apiv1.MoveFolderRequest) input.FolderMover {
+	return input.FolderMover{Token: token, TenantID: canonicalID(req.GetTenantId()), FolderID: canonicalID(req.GetFolderId()),
+		DestinationID: canonicalID(req.GetDestinationFolderId())}
+}
+
+// ToMoveFolderResponse maps the usecase output to the response.
+func ToMoveFolderResponse(out *output.FolderMover) *apiv1.MoveFolderResponse {
+	return &apiv1.MoveFolderResponse{Folder: toFolder(out.Folder)}
+}
+
+// ToFolderDeleterInput maps the request and the caller's token to the usecase input.
+func ToFolderDeleterInput(token string, req *apiv1.DeleteFolderRequest) input.FolderDeleter {
+	return input.FolderDeleter{Token: token, TenantID: canonicalID(req.GetTenantId()), FolderID: canonicalID(req.GetFolderId())}
+}
+
 func toItems(items []output.Item) []*apiv1.Item {
 	var res []*apiv1.Item
 	for _, i := range items {

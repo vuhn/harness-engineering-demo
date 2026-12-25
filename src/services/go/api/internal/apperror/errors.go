@@ -15,6 +15,9 @@ var (
 	ErrNotFound = New(KindNotFound, "not_found").WithMessage("not found")
 	// ErrUserDeactivated means the operation names a user who may not be given access.
 	ErrUserDeactivated = New(KindFailedPrecondition, "user_deactivated").WithMessage("user is deactivated")
+	// ErrInvalidMove means a folder would end up inside itself.
+	ErrInvalidMove = New(KindFailedPrecondition, "invalid_move").
+			WithMessage("a folder cannot be moved into itself or a folder inside it")
 	// ErrTreeTooDeep means the change would put an item below the deepest level.
 	ErrTreeTooDeep = New(KindFailedPrecondition, "tree_too_deep").WithMessage("folders can be nested at most 32 levels deep")
 	// ErrAlreadyExists means a record of that name or key is already there.

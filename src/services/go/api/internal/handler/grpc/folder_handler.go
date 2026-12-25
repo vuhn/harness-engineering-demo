@@ -16,6 +16,8 @@ type FolderUseCases struct {
 	Viewer         usecase.FolderViewer
 	Creator        usecase.FolderCreator
 	Renamer        usecase.FolderRenamer
+	Mover          usecase.FolderMover
+	Deleter        usecase.FolderDeleter
 }
 
 // FolderHandler serves apiv1.FolderService.
@@ -93,4 +95,29 @@ func (h *FolderHandler) RenameFolder(ctx context.Context, req *apiv1.RenameFolde
 		return nil, err
 	}
 	return mapper.ToRenameFolderResponse(out), nil
+}
+
+// MoveFolder implements apiv1.FolderServiceServer.
+func (h *FolderHandler) MoveFolder(ctx context.Context, req *apiv1.MoveFolderRequest) (*apiv1.MoveFolderResponse, error) {
+	in := mapper.ToFolderMoverInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	out, err := h.usecases.Mover.MoveFolder(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	return mapper.ToMoveFolderResponse(out), nil
+}
+
+// DeleteFolder implements apiv1.FolderServiceServer.
+func (h *FolderHandler) DeleteFolder(ctx context.Context, req *apiv1.DeleteFolderRequest) (*apiv1.DeleteFolderResponse, error) {
+	in := mapper.ToFolderDeleterInput(helper.BearerToken(ctx), req)
+	if err := h.validator.Validate(ctx, in); err != nil {
+		return nil, err
+	}
+	if err := h.usecases.Deleter.DeleteFolder(ctx, in); err != nil {
+		return nil, err
+	}
+	return &apiv1.DeleteFolderResponse{}, nil
 }

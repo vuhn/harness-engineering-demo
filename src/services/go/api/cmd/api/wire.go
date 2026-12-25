@@ -143,6 +143,8 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	folderViewer := service.NewFolderViewerService(insideTenant, folderDescriber)
 	folderCreator := service.NewFolderCreatorService(insideTenant, accessWrites, activities, folderDescriber)
 	folderRenamer := service.NewFolderRenamerService(insideTenant, data.items, activities, folderDescriber)
+	folderMover := service.NewFolderMoverService(insideTenant, accessWrites, activities, folderDescriber)
+	folderDeleter := service.NewFolderDeleterService(insideTenant, accessWrites, activities)
 
 	permissions := servicehelper.NewPermissionAuthorizer(tokens, data.users, data.access)
 	tenantLister := adminservice.NewTenantListerService(permissions, data.tenants)
@@ -183,6 +185,7 @@ func newServer(cfg config, data stores, logger *slog.Logger) (*grpc.Server, erro
 	apiv1.RegisterTenantServiceServer(srv, grpchandler.NewTenantHandler(myTenantLister, validator))
 	apiv1.RegisterFolderServiceServer(srv, grpchandler.NewFolderHandler(grpchandler.FolderUseCases{
 		TopLister: topFolderLister, ChildrenLister: folderChildrenLister, Viewer: folderViewer, Creator: folderCreator, Renamer: folderRenamer,
+		Mover: folderMover, Deleter: folderDeleter,
 	}, validator))
 	adminv1.RegisterTenantServiceServer(srv, adminhandler.NewTenantHandler(adminhandler.TenantUseCases{
 		Lister: tenantLister, Viewer: tenantViewer, Creator: tenantCreator, Members: memberLister, Deleter: tenantDeleter, Reactivator: tenantReactivator, Suspender: tenantSuspender, AssistantSetter: tenantAssistant, Renamer: tenantRenamer,

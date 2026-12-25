@@ -95,7 +95,12 @@ const MaxItemLevel = 32
 
 // ItemPlace is where an item is in the tree of its tenant.
 type ItemPlace struct {
-	Level int
+	// ParentID is the folder it is in; empty at the top level.
+	ParentID string
+	Level    int
+	// Height is how many levels are below it, deleted items included: they move
+	// with it.
+	Height int
 }
 
 // CreateFolderParams is a folder to add.
@@ -105,4 +110,12 @@ type CreateFolderParams struct {
 	ParentID string
 	Name     string
 	OwnerID  string
+}
+
+// MoveItemParams puts an item with everything inside into another folder.
+type MoveItemParams struct {
+	TenantID string
+	ItemID   string
+	// DestinationID is empty for the top level.
+	DestinationID string
 }

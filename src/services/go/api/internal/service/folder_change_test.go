@@ -239,3 +239,207 @@ func TestFolderRenamer(t *testing.T) {
 		})
 	}
 }
+
+func TestFolderMover(t *testing.T) {
+	type moveCase struct {
+		destinationID string
+		setup         func(m *folderMocks)
+		wantSent      *model.AccessChange
+		want          *output.FolderMover
+		wantErr       error
+	}
+	boom := errors.New("boom")
+	moved := folderNamed("f1", "Moved")
+	described := &output.Folder{ID: "f1"}
+	parent := func(id string) model.AccessTuple {
+		return model.AccessTuple{Subject: folderObject(id), Relation: model.RelationParent, Object: folderObject("f1")}
+	}
+	params := func(destinationID string) model.MoveItemParams {
+		return model.MoveItemParams{TenantID: "t1", ItemID: "f1", DestinationID: destinationID}
+	}
+	// up to the lock: both ends allowed, both folders read again
+	intoF2 := func(m *folderMocks, place model.ItemPlace) {
+		m.allowOn("f1", "tenant.folder.move")
+		m.allowOn("f2", "tenant.folder.create")
+		m.write(nil)
+		m.items.EXPECT().FindItem(gomock.Any(), keyOf("f1")).Return(found("f1"), nil)
+		m.items.EXPECT().FindItem(gomock.Any(), keyOf("f2")).Return(found("f2"), nil)
+		m.items.EXPECT().FindPlace(gomock.Any(), "t1", "f1").Return(&place, nil)
+	}
+	tests := map[string]moveCase{
+		"from one folder into another, just fitting": {destinationID: "f2", want: &output.FolderMover{Folder: *described},
+			wantSent: &model.AccessChange{Writes: []model.AccessTuple{parent("f2")}, Deletes: []model.AccessTuple{parent("f0")}}, setup: func(m *folderMocks) {
+				gomock.InOrder(
+					m.allowOn("f1", "tenant.folder.move"),
+					m.allowOn("f2", "tenant.folder.create"),
+					m.write(nil),
+					m.items.EXPECT().FindItem(gomock.Any(), keyOf("f1")).Return(found("f1"), nil),
+					m.items.EXPECT().FindItem(gomock.Any(), keyOf("f2")).Return(found("f2"), nil),
+					m.items.EXPECT().FindPlace(gomock.Any(), "t1", "f1").Return(&model.ItemPlace{ParentID: "f0", Level: 2, Height: 3}, nil),
+					m.items.EXPECT().IsInside(gomock.Any(), "t1", "f2", "f1").Return(false, nil),
+					m.items.EXPECT().FindPlace(gomock.Any(), "t1", "f2").Return(&model.ItemPlace{Level: 28}, nil),
+					m.items.EXPECT().MoveItem(gomock.Any(), params("f2")).Return(&moved, nil),
+					m.activities.EXPECT().Record(gomock.Any(), activity("folder.move", "f1")),
+					m.describer.EXPECT().DescribeFolder(gomock.Any(), "u1", moved).Return(described, nil),
+				)
+			}},
+		"to the top level": {want: &output.FolderMover{Folder: *described},
+			wantSent: &model.AccessChange{Deletes: []model.AccessTuple{parent("f0")}}, setup: func(m *folderMocks) {
+				gomock.InOrder(
+					m.allowOn("f1", "tenant.folder.move"),
+					m.authorizer.EXPECT().AuthorizeTenant(gomock.Any(), "tok", "t1", model.Permission("tenant.folder.create")).Return("u1", nil),
+					m.write(nil),
+					m.items.EXPECT().FindItem(gomock.Any(), keyOf("f1")).Return(found("f1"), nil),
+					m.items.EXPECT().FindPlace(gomock.Any(), "t1", "f1").Return(&model.ItemPlace{ParentID: "f0", Level: 2}, nil),
+					m.items.EXPECT().MoveItem(gomock.Any(), params("")).Return(&moved, nil),
+					m.activities.EXPECT().Record(gomock.Any(), activity("folder.move", "f1")),
+					m.describer.EXPECT().DescribeFolder(gomock.Any(), "u1", moved).Return(described, nil),
+				)
+			}},
+		"from the top level": {destinationID: "f2", want: &output.FolderMover{Folder: *described},
+			wantSent: &model.AccessChange{Writes: []model.AccessTuple{parent("f2")}}, setup: func(m *folderMocks) {
+				intoF2(m, model.ItemPlace{Level: 1})
+				m.items.EXPECT().IsInside(gomock.Any(), "t1", "f2", "f1").Return(false, nil)
+				m.items.EXPECT().FindPlace(gomock.Any(), "t1", "f2").Return(&model.ItemPlace{Level: 1}, nil)
+				m.items.EXPECT().MoveItem(gomock.Any(), params("f2")).Return(&moved, nil)
+				m.activities.EXPECT().Record(gomock.Any(), activity("folder.move", "f1"))
+				m.describer.EXPECT().DescribeFolder(gomock.Any(), "u1", moved).Return(described, nil)
+			}},
+		"to where it is: nothing changes, no event": {destinationID: "f2", want: &output.FolderMover{Folder: *described}, setup: func(m *folderMocks) {
+			intoF2(m, model.ItemPlace{ParentID: "f2", Level: 2})
+			m.items.EXPECT().IsInside(gomock.Any(), "t1", "f2", "f1").Return(false, nil)
+			m.items.EXPECT().FindPlace(gomock.Any(), "t1", "f2").Return(&model.ItemPlace{Level: 1}, nil)
+			m.describer.EXPECT().DescribeFolder(gomock.Any(), "u1", folderNamed("f1", "Old")).Return(described, nil)
+		}},
+		"into itself or its own subtree": {destinationID: "f2", wantErr: apperror.ErrInvalidMove, setup: func(m *folderMocks) {
+			intoF2(m, model.ItemPlace{Level: 1})
+			m.items.EXPECT().IsInside(gomock.Any(), "t1", "f2", "f1").Return(true, nil)
+		}},
+		"one level too deep, by what it carries": {destinationID: "f2", wantErr: apperror.ErrTreeTooDeep, setup: func(m *folderMocks) {
+			intoF2(m, model.ItemPlace{Level: 1, Height: 3})
+			m.items.EXPECT().IsInside(gomock.Any(), "t1", "f2", "f1").Return(false, nil)
+			m.items.EXPECT().FindPlace(gomock.Any(), "t1", "f2").Return(&model.ItemPlace{Level: 29}, nil)
+		}},
+		"refused on the folder": {destinationID: "f2", wantErr: apperror.ErrPermissionDenied, setup: func(m *folderMocks) {
+			m.authorizer.EXPECT().AuthorizeItem(gomock.Any(), "tok", keyOf("f1"), model.Permission("tenant.folder.move")).Return(nil, apperror.ErrPermissionDenied)
+		}},
+		"refused on the destination": {destinationID: "f2", wantErr: apperror.ErrNotFound, setup: func(m *folderMocks) {
+			m.allowOn("f1", "tenant.folder.move")
+			m.authorizer.EXPECT().AuthorizeItem(gomock.Any(), "tok", keyOf("f2"), model.Permission("tenant.folder.create")).Return(nil, apperror.ErrNotFound)
+		}},
+		"refused at the top level": {wantErr: apperror.ErrPermissionDenied, setup: func(m *folderMocks) {
+			m.allowOn("f1", "tenant.folder.move")
+			m.authorizer.EXPECT().AuthorizeTenant(gomock.Any(), "tok", "t1", model.Permission("tenant.folder.create")).Return("", apperror.ErrPermissionDenied)
+		}},
+		"the folder was deleted meanwhile": {destinationID: "f2", wantErr: apperror.ErrNotFound, setup: func(m *folderMocks) {
+			m.allowOn("f1", "tenant.folder.move")
+			m.allowOn("f2", "tenant.folder.create")
+			m.write(nil)
+			m.items.EXPECT().FindItem(gomock.Any(), keyOf("f1")).Return(nil, nil)
+		}},
+		"the destination was deleted meanwhile": {destinationID: "f2", wantErr: apperror.ErrNotFound, setup: func(m *folderMocks) {
+			m.allowOn("f1", "tenant.folder.move")
+			m.allowOn("f2", "tenant.folder.create")
+			m.write(nil)
+			m.items.EXPECT().FindItem(gomock.Any(), keyOf("f1")).Return(found("f1"), nil)
+			m.items.EXPECT().FindItem(gomock.Any(), keyOf("f2")).Return(nil, nil)
+		}},
+		"its place cannot be read": {destinationID: "f2", wantErr: apperror.ErrUnavailable, setup: func(m *folderMocks) {
+			m.allowOn("f1", "tenant.folder.move")
+			m.allowOn("f2", "tenant.folder.create")
+			m.write(nil)
+			m.items.EXPECT().FindItem(gomock.Any(), keyOf("f1")).Return(found("f1"), nil)
+			m.items.EXPECT().FindItem(gomock.Any(), keyOf("f2")).Return(found("f2"), nil)
+			m.items.EXPECT().FindPlace(gomock.Any(), "t1", "f1").Return(nil, boom)
+		}},
+		"whether it is inside cannot be read": {destinationID: "f2", wantErr: apperror.ErrUnavailable, setup: func(m *folderMocks) {
+			intoF2(m, model.ItemPlace{Level: 1})
+			m.items.EXPECT().IsInside(gomock.Any(), "t1", "f2", "f1").Return(false, boom)
+		}},
+		"the move cannot be stored": {wantErr: apperror.ErrUnavailable, setup: func(m *folderMocks) {
+			m.allowOn("f1", "tenant.folder.move")
+			m.authorizer.EXPECT().AuthorizeTenant(gomock.Any(), "tok", "t1", gomock.Any()).Return("u1", nil)
+			m.write(nil)
+			m.items.EXPECT().FindItem(gomock.Any(), keyOf("f1")).Return(found("f1"), nil)
+			m.items.EXPECT().FindPlace(gomock.Any(), "t1", "f1").Return(&model.ItemPlace{ParentID: "f0", Level: 2}, nil)
+			m.items.EXPECT().MoveItem(gomock.Any(), params("")).Return(nil, boom)
+		}},
+		"not kept: no event": {wantErr: apperror.ErrUnavailable,
+			wantSent: &model.AccessChange{Deletes: []model.AccessTuple{parent("f0")}}, setup: func(m *folderMocks) {
+				m.allowOn("f1", "tenant.folder.move")
+				m.authorizer.EXPECT().AuthorizeTenant(gomock.Any(), "tok", "t1", gomock.Any()).Return("u1", nil)
+				m.write(apperror.ErrUnavailable)
+				m.items.EXPECT().FindItem(gomock.Any(), keyOf("f1")).Return(found("f1"), nil)
+				m.items.EXPECT().FindPlace(gomock.Any(), "t1", "f1").Return(&model.ItemPlace{ParentID: "f0", Level: 2}, nil)
+				m.items.EXPECT().MoveItem(gomock.Any(), params("")).Return(&moved, nil)
+			}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			m := newFolderMocks(gomock.NewController(t))
+			tc.setup(m)
+
+			got, err := service.NewFolderMoverService(m.authorizer, m.guard, m.activities, m.describer).MoveFolder(context.Background(),
+				input.FolderMover{Token: "tok", TenantID: "t1", FolderID: "f1", DestinationID: tc.destinationID})
+
+			if diff := cmp.Diff(tc.want, got); diff != "" || !errors.Is(err, tc.wantErr) {
+				t.Errorf("MoveFolder (-want +got):\n%s\nerror = %v, want %v", diff, err, tc.wantErr)
+			}
+			if diff := cmp.Diff(tc.wantSent, m.sent); diff != "" {
+				t.Errorf("tuples (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestFolderDeleter(t *testing.T) {
+	type deleteCase struct {
+		setup   func(m *folderMocks)
+		wantErr error
+	}
+	boom := errors.New("boom")
+	tests := map[string]deleteCase{
+		"deleted": {setup: func(m *folderMocks) {
+			gomock.InOrder(
+				m.allowOn("f1", "tenant.folder.delete"),
+				m.write(nil),
+				m.items.EXPECT().FindItem(gomock.Any(), keyOf("f1")).Return(found("f1"), nil),
+				m.items.EXPECT().DeleteItem(gomock.Any(), "t1", "f1").Return(nil),
+				m.activities.EXPECT().Record(gomock.Any(), activity("folder.delete", "f1")),
+			)
+		}},
+		"refused": {wantErr: apperror.ErrPermissionDenied, setup: func(m *folderMocks) {
+			m.authorizer.EXPECT().AuthorizeItem(gomock.Any(), "tok", keyOf("f1"), gomock.Any()).Return(nil, apperror.ErrPermissionDenied)
+		}},
+		"deleted meanwhile: no second event": {wantErr: apperror.ErrNotFound, setup: func(m *folderMocks) {
+			m.allowOn("f1", "tenant.folder.delete")
+			m.write(nil)
+			m.items.EXPECT().FindItem(gomock.Any(), keyOf("f1")).Return(nil, nil)
+		}},
+		"the store is down": {wantErr: apperror.ErrUnavailable, setup: func(m *folderMocks) {
+			m.allowOn("f1", "tenant.folder.delete")
+			m.write(nil)
+			m.items.EXPECT().FindItem(gomock.Any(), keyOf("f1")).Return(found("f1"), nil)
+			m.items.EXPECT().DeleteItem(gomock.Any(), "t1", "f1").Return(boom)
+		}},
+		"not kept: no event": {wantErr: apperror.ErrUnavailable, setup: func(m *folderMocks) {
+			m.allowOn("f1", "tenant.folder.delete")
+			m.write(apperror.ErrUnavailable)
+			m.items.EXPECT().FindItem(gomock.Any(), keyOf("f1")).Return(found("f1"), nil)
+			m.items.EXPECT().DeleteItem(gomock.Any(), "t1", "f1").Return(nil)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			m := newFolderMocks(gomock.NewController(t))
+			tc.setup(m)
+
+			err := service.NewFolderDeleterService(m.authorizer, m.guard, m.activities).DeleteFolder(context.Background(),
+				input.FolderDeleter{Token: "tok", TenantID: "t1", FolderID: "f1"})
+
+			if !errors.Is(err, tc.wantErr) || m.sent != nil {
+				t.Errorf("DeleteFolder = %v, want %v, and no tuple: %v", err, tc.wantErr, m.sent)
+			}
+		})
+	}
+}

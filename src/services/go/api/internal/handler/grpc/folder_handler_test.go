@@ -243,6 +243,90 @@ func TestRenameFolder(t *testing.T) {
 	}
 }
 
+func TestMoveFolder(t *testing.T) {
+	type callMocks struct {
+		validator *validatormocks.MockValidator
+		usecase   *usecasemocks.MockFolderMover
+	}
+	type callCase struct {
+		setup   func(m callMocks)
+		want    *apiv1.MoveFolderResponse
+		wantErr error
+	}
+	in := input.FolderMover{Token: "tok", TenantID: "t1", FolderID: "f1", DestinationID: "f2"}
+	tests := map[string]callCase{
+		"ok": {want: &apiv1.MoveFolderResponse{Folder: sentFolder}, setup: func(m callMocks) {
+			gomock.InOrder(
+				m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+				m.usecase.EXPECT().MoveFolder(gomock.Any(), in).Return(&output.FolderMover{Folder: describedFolder}, nil),
+			)
+		}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m callMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrNotFound, setup: func(m callMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.usecase.EXPECT().MoveFolder(gomock.Any(), in).Return(nil, apperror.ErrNotFound)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			m := callMocks{validator: validatormocks.NewMockValidator(ctrl), usecase: usecasemocks.NewMockFolderMover(ctrl)}
+			tc.setup(m)
+
+			res, err := grpchandler.NewFolderHandler(grpchandler.FolderUseCases{Mover: m.usecase}, m.validator).
+				MoveFolder(bearer(), &apiv1.MoveFolderRequest{TenantId: "t1", FolderId: "f1", DestinationFolderId: "f2"})
+
+			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
+				t.Errorf("MoveFolder = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestDeleteFolder(t *testing.T) {
+	type callMocks struct {
+		validator *validatormocks.MockValidator
+		usecase   *usecasemocks.MockFolderDeleter
+	}
+	type callCase struct {
+		setup   func(m callMocks)
+		want    *apiv1.DeleteFolderResponse
+		wantErr error
+	}
+	in := input.FolderDeleter{Token: "tok", TenantID: "t1", FolderID: "f1"}
+	tests := map[string]callCase{
+		"ok": {want: &apiv1.DeleteFolderResponse{}, setup: func(m callMocks) {
+			gomock.InOrder(
+				m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil),
+				m.usecase.EXPECT().DeleteFolder(gomock.Any(), in).Return(nil),
+			)
+		}},
+		"invalid input does not reach the usecase": {wantErr: apperror.ErrInvalidInput, setup: func(m callMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(apperror.ErrInvalidInput)
+		}},
+		"the usecase's error is returned as it is": {wantErr: apperror.ErrNotFound, setup: func(m callMocks) {
+			m.validator.EXPECT().Validate(gomock.Any(), in).Return(nil)
+			m.usecase.EXPECT().DeleteFolder(gomock.Any(), in).Return(apperror.ErrNotFound)
+		}},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			ctrl := gomock.NewController(t)
+			m := callMocks{validator: validatormocks.NewMockValidator(ctrl), usecase: usecasemocks.NewMockFolderDeleter(ctrl)}
+			tc.setup(m)
+
+			res, err := grpchandler.NewFolderHandler(grpchandler.FolderUseCases{Deleter: m.usecase}, m.validator).
+				DeleteFolder(bearer(), &apiv1.DeleteFolderRequest{TenantId: "t1", FolderId: "f1"})
+
+			if !errors.Is(err, tc.wantErr) || !proto.Equal(res, tc.want) {
+				t.Errorf("DeleteFolder = %v, %v, want %v, %v", res, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
 // The rules declared on the inputs, as the validator the server injects reads them.
 func TestFolderInputRules(t *testing.T) {
 	type ruleCase struct {
@@ -280,6 +364,14 @@ func TestFolderInputRules(t *testing.T) {
 		"rename, no name":         {in: input.FolderRenamer{TenantID: id, FolderID: id}, wantErr: invalid},
 		"rename, name 256":        {in: input.FolderRenamer{TenantID: id, FolderID: id, Name: strings.Repeat("a", 256)}, wantErr: invalid},
 		"rename, name NUL":        {in: input.FolderRenamer{TenantID: id, FolderID: id, Name: "a\x00"}, wantErr: invalid},
+		"move to the top":         {in: input.FolderMover{TenantID: id, FolderID: id}},
+		"move into a folder":      {in: input.FolderMover{TenantID: id, FolderID: id, DestinationID: id}},
+		"move, no tenant":         {in: input.FolderMover{FolderID: id}, wantErr: invalid},
+		"move, no folder":         {in: input.FolderMover{TenantID: id}, wantErr: invalid},
+		"move, bad destination":   {in: input.FolderMover{TenantID: id, FolderID: id, DestinationID: "x"}, wantErr: invalid},
+		"delete":                  {in: input.FolderDeleter{TenantID: id, FolderID: id}},
+		"delete, no tenant":       {in: input.FolderDeleter{FolderID: id}, wantErr: invalid},
+		"delete, not an id":       {in: input.FolderDeleter{TenantID: id, FolderID: "x"}, wantErr: invalid},
 		"a folder, not an id":     {in: input.FolderViewer{TenantID: id, FolderID: "x"}, wantErr: invalid},
 	}
 	for name, tc := range tests {
