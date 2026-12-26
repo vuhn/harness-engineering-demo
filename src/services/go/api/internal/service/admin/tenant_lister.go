@@ -75,14 +75,3 @@ func (s *TenantListerService) ListTenants(ctx context.Context, in input.TenantLi
 	}
 	return out, nil
 }
-
-func toTenant(t model.Tenant, counts model.MemberCounts) output.Tenant {
-	return output.Tenant{
-		ID:               t.ID,
-		Name:             t.Name,
-		Status:           string(t.Status),
-		TenantAdminCount: counts.Admins,
-		MemberCount:      counts.Members,
-		CreatedAt:        t.CreatedAt,
-	}
-}

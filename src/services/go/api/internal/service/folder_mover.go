@@ -42,7 +42,7 @@ func (s *FolderMoverService) MoveFolder(ctx context.Context, in input.FolderMove
 	}
 	folder, moved := &found.Item, false
 	err = s.guard.Write(ctx, treeLocks(in.TenantID), func(ctx context.Context, repos gateway.Repositories) (*model.AccessChange, error) {
-		oldParentID, err := movable(ctx, repos.Items, in)
+		oldParentID, err := s.movable(ctx, repos.Items, in)
 		if err != nil {
 			return nil, err
 		}
@@ -59,7 +59,7 @@ func (s *FolderMoverService) MoveFolder(ctx context.Context, in input.FolderMove
 			return nil, apperror.ErrNotFound
 		}
 		moved = true
-		return newParent(in.FolderID, oldParentID, in.DestinationID), nil
+		return s.newParent(in.FolderID, oldParentID, in.DestinationID), nil
 	})
 	if err != nil {
 		return nil, err
@@ -77,7 +77,7 @@ func (s *FolderMoverService) MoveFolder(ctx context.Context, in input.FolderMove
 
 // movable returns the folder's parent when it may go to the destination, as the
 // tree is under the lock.
-func movable(ctx context.Context, items gateway.ItemStore, in input.FolderMover) (string, error) {
+func (s *FolderMoverService) movable(ctx context.Context, items gateway.ItemStore, in input.FolderMover) (string, error) {
 	if err := requireLive(ctx, items, in.TenantID, in.FolderID); err != nil {
 		return "", err
 	}
@@ -106,7 +106,7 @@ func movable(ctx context.Context, items gateway.ItemStore, in input.FolderMover)
 
 // newParent replaces the link to the folder it was in. The top level is no
 // object, so it has no link.
-func newParent(folderID, oldParentID, parentID string) *model.AccessChange {
+func (s *FolderMoverService) newParent(folderID, oldParentID, parentID string) *model.AccessChange {
 	folder := helper.ItemObject(model.ItemFolder, folderID)
 	var change model.AccessChange
 	if parentID != "" {

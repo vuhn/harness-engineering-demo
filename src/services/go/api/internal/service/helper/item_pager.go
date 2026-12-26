@@ -58,18 +58,18 @@ func (p *VisibleItemPager) ListVisible(ctx context.Context, params model.ListVis
 		}
 		shown = append(shown, visible...)
 		if len(shown) > size {
-			return pageOf(shown[:size]), nil
+			return p.pageOf(shown[:size]), nil
 		}
 		if len(candidates) < candidateBatch {
 			return &model.ItemPage{Items: shown}, nil
 		}
-		after = cursorOf(candidates[len(candidates)-1])
+		after = p.cursorOf(candidates[len(candidates)-1])
 	}
 	if len(shown) < size {
 		return nil, apperror.ErrUnavailable.WithCause(
 			fmt.Errorf("list visible items: %d read, only %d visible", maxCandidates, len(shown)))
 	}
-	return pageOf(shown), nil
+	return p.pageOf(shown), nil
 }
 
 // visible keeps the items the caller may view.
@@ -95,10 +95,10 @@ func (p *VisibleItemPager) visible(ctx context.Context, callerID string, items [
 }
 
 // pageOf is a page with a next one.
-func pageOf(items []model.Item) *model.ItemPage {
-	return &model.ItemPage{Items: items, NextPageToken: EncodeItemPageToken(cursorOf(items[len(items)-1]))}
+func (p *VisibleItemPager) pageOf(items []model.Item) *model.ItemPage {
+	return &model.ItemPage{Items: items, NextPageToken: EncodeItemPageToken(p.cursorOf(items[len(items)-1]))}
 }
 
-func cursorOf(i model.Item) model.ItemCursor {
+func (p *VisibleItemPager) cursorOf(i model.Item) model.ItemCursor {
 	return model.ItemCursor{Kind: i.Kind, Name: i.Name, ID: i.ID}
 }

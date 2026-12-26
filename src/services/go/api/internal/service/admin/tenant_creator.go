@@ -60,19 +60,3 @@ func (s *TenantCreatorService) CreateTenant(ctx context.Context, in input.Tenant
 		TargetID: tenant.ID, TenantID: tenant.ID})
 	return &output.TenantCreator{Tenant: toTenant(*tenant, model.MemberCounts{Admins: 1, Members: 1})}, nil
 }
-
-// requireActiveUser refuses a user who is unknown or deactivated: neither is
-// given access.
-func requireActiveUser(ctx context.Context, users gateway.UserRepository, userID string) error {
-	user, err := users.FindUserByID(ctx, userID)
-	if err != nil {
-		return apperror.ErrUnavailable.WithCause(fmt.Errorf("find user: %w", err))
-	}
-	if user == nil {
-		return apperror.ErrNotFound.WithMessage("user not found")
-	}
-	if user.Status != model.UserActive {
-		return apperror.ErrUserDeactivated
-	}
-	return nil
-}
