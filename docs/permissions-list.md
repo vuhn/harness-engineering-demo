@@ -1,6 +1,6 @@
 # Knowledge Hub — Permissions List
 
-This is the permission source: what actions exist and who may do them. Features are in `features-list.md`. Change this file first when permissions change. So far code implements public sign-in, "Own tenants" and every `platform.*` key, with their rules; no `tenant.*` key is checked by an entry point yet.
+This is the permission source: what actions exist and who may do them. Features are in `features-list.md`. Change this file first when permissions change. So far code implements public sign-in, "Own tenants" and every `platform.*` key, with their rules, and inside a tenant the folders (`tenant.profile.view`, every `tenant.folder.*` key, and `tenant.document.view` in a list). No entry point checks another `tenant.*` key yet.
 
 ## Key format
 
@@ -35,7 +35,7 @@ There is no sharing. Tenants also define custom roles (A2). A custom role grants
 - If the caller may not view an object, the answer is "not found". If they may view it but not do the action, the answer is `403`. A `platform.*` check is on `platform` and runs before the target is looked up, so a caller who fails it gets `403` whether or not the target exists.
 - Listing top-level folders, searching documents and suggesting tags need `tenant.profile.view` on the tenant, and the `view` key of each item returned (for a tag, of a document that has it).
 
-Operator commands (database migrations, seed data, `fga-setup` / `fga-load`, which set up OpenFGA and add the `platform` and `tenant` tuples the database implies, and `demo-load`, not built yet, which adds the demo files and the access levels of the demo roles) are outside this permission model: whoever holds the database password, for the OpenFGA commands its API key, and for `demo-load` also the S3 credentials, may run them.
+Operator commands (database migrations, seed data, `fga-setup` / `fga-load`, which set up OpenFGA and add the `platform`, `tenant`, `folder` and `document` tuples the database implies, and `demo-load`, not built yet, which adds the demo files and the access levels of the demo roles) are outside this permission model: whoever holds the database password, for the OpenFGA commands its API key, and for `demo-load` also the S3 credentials, may run them.
 
 ## Skeleton exceptions
 

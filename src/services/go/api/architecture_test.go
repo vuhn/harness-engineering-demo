@@ -289,6 +289,122 @@ func TestBareErrorRule(t *testing.T) {
 	}
 }
 
+// misplacedHelpers returns the functions of one service package that break
+// layer-structure.md rule 15: a helper of one service is a private method of it,
+// and a helper of several is in a file that holds no service.
+func misplacedHelpers(files map[string]*ast.File) []string {
+	services := map[string]bool{} // the files with a method
+	for path, f := range files {
+		for _, decl := range f.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv != nil {
+				services[path] = true
+			}
+		}
+	}
+	var found []string
+	for path, f := range files {
+		for _, decl := range f.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Recv != nil || fn.Name.IsExported() {
+				continue
+			}
+			var users []string
+			for other, o := range files {
+				uses := 0
+				ast.Inspect(o, func(n ast.Node) bool {
+					if name, ok := n.(*ast.Ident); ok && name.Name == fn.Name.Name && name != fn.Name {
+						uses++
+					}
+					return true
+				})
+				if uses > 0 {
+					users = append(users, other)
+				}
+			}
+			switch {
+			case services[path]:
+				found = append(found, path+": "+fn.Name.Name+" is in the file of a service: make it a private method, or move it to a file of its own when several services use it")
+			case len(users) == 1 && services[users[0]]:
+				found = append(found, path+": "+fn.Name.Name+" is used only by "+users[0]+": make it a private method there")
+			}
+		}
+	}
+	slices.Sort(found)
+	return found
+}
+
+func TestServiceHelpersAreInTheirPlace(t *testing.T) {
+	packages := map[string]map[string]*ast.File{}
+	err := filepath.WalkDir("internal/service", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		f, perr := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+		if perr != nil {
+			return perr
+		}
+		dir := filepath.Dir(path)
+		if packages[dir] == nil {
+			packages[dir] = map[string]*ast.File{}
+		}
+		packages[dir][path] = f
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(packages) == 0 {
+		t.Error("internal/service has no source files: the check would pass vacuously")
+	}
+	for _, files := range packages {
+		for _, msg := range misplacedHelpers(files) {
+			t.Error(msg)
+		}
+	}
+}
+
+func TestMisplacedHelperRule(t *testing.T) {
+	type helperCase struct {
+		creator string
+		mover   string
+		shared  string
+		found   int
+	}
+	const (
+		creator = "type C struct{}\nfunc (c *C) Create() { check() }\n"
+		mover   = "type M struct{}\nfunc (m *M) Move() { check() }\n"
+		idle    = "type M struct{}\nfunc (m *M) Move() {}\n"
+		check   = "func check() {}\n"
+	)
+	tests := map[string]helperCase{
+		"a private method":                      {creator: "type C struct{}\nfunc (c *C) Create() { c.check() }\nfunc (c *C) check() {}\n", mover: idle},
+		"shared, in a file of its own":          {creator: creator, mover: mover, shared: check},
+		"a helper of a shared function":         {creator: creator, mover: mover, shared: check + "func other() { check() }\n"},
+		"a constructor":                         {creator: "type C struct{}\nfunc NewC() *C { return &C{} }\nfunc (c *C) Create() {}\n", mover: idle},
+		"of one service, a package function":    {creator: creator + check, mover: idle, found: 1},
+		"shared, in the file of one of them":    {creator: creator + check, mover: mover, found: 1},
+		"in a file of its own, for one service": {creator: creator, mover: idle, shared: check, found: 1},
+	}
+	for name, tc := range tests {
+		t.Run(name, func(t *testing.T) {
+			files := map[string]*ast.File{}
+			for path, source := range map[string]string{"creator.go": tc.creator, "mover.go": tc.mover, "shared.go": tc.shared} {
+				f, err := parser.ParseFile(token.NewFileSet(), path, "package x\n"+source, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				files[path] = f
+			}
+			if got := misplacedHelpers(files); len(got) != tc.found {
+				t.Errorf("found %q, want %d", got, tc.found)
+			}
+		})
+	}
+}
+
 // callerRule limits which files may use names that tell who the caller is
 // without checking a permission (docs/permissions-list.md "Own tenants"). It sees
 // names only: an operation that calls no authorizer at all is for the reviewer.

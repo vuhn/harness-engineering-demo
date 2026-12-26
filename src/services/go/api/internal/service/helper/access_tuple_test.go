@@ -30,12 +30,28 @@ func TestAccessTuples(t *testing.T) {
 		}
 	}
 
+	item := func(i model.ItemAccess) func() ([]model.AccessTuple, error) {
+		return func() ([]model.AccessTuple, error) { return helper.ItemTuples(i), nil }
+	}
+	folder, document := model.Object{Type: model.ObjectFolder, ID: "f1"}, model.Object{Type: model.ObjectDocument, ID: "d1"}
+
 	type tupleCase struct {
 		tuples  func() ([]model.AccessTuple, error)
 		want    []model.AccessTuple
 		wantErr bool
 	}
 	tests := map[string]tupleCase{
+		"a top-level folder has no parent": {
+			tuples: item(model.ItemAccess{TenantID: "acme", ID: "f1", Kind: model.ItemFolder, OwnerID: "u1"}),
+			want: []model.AccessTuple{{Subject: acme, Relation: model.RelationTenant, Object: folder},
+				{UserID: "u1", Relation: model.RelationOwner, Object: folder}},
+		},
+		"a document in a folder": {
+			tuples: item(model.ItemAccess{TenantID: "acme", ID: "d1", Kind: model.ItemDocument, ParentID: "f1", OwnerID: "u1"}),
+			want: []model.AccessTuple{{Subject: acme, Relation: model.RelationTenant, Object: document},
+				{Subject: folder, Relation: model.RelationParent, Object: document},
+				{UserID: "u1", Relation: model.RelationOwner, Object: document}},
+		},
 		"platform admin": {
 			tuples: func() ([]model.AccessTuple, error) {
 				return []model.AccessTuple{helper.PlatformAdminTuple("u1")}, nil

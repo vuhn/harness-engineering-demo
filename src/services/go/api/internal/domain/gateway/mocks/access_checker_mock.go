@@ -36,6 +36,45 @@ func (m *MockAccessChecker) EXPECT() *MockAccessCheckerMockRecorder {
 	return m.recorder
 }
 
+// BatchCheck mocks base method.
+func (m *MockAccessChecker) BatchCheck(ctx context.Context, userID string, checks []model.AccessCheck) ([]bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "BatchCheck", ctx, userID, checks)
+	ret0, _ := ret[0].([]bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// BatchCheck indicates an expected call of BatchCheck.
+func (mr *MockAccessCheckerMockRecorder) BatchCheck(ctx, userID, checks any) *MockAccessCheckerBatchCheckCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "BatchCheck", reflect.TypeOf((*MockAccessChecker)(nil).BatchCheck), ctx, userID, checks)
+	return &MockAccessCheckerBatchCheckCall{Call: call}
+}
+
+// MockAccessCheckerBatchCheckCall wrap *gomock.Call
+type MockAccessCheckerBatchCheckCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockAccessCheckerBatchCheckCall) Return(arg0 []bool, arg1 error) *MockAccessCheckerBatchCheckCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockAccessCheckerBatchCheckCall) Do(f func(context.Context, string, []model.AccessCheck) ([]bool, error)) *MockAccessCheckerBatchCheckCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockAccessCheckerBatchCheckCall) DoAndReturn(f func(context.Context, string, []model.AccessCheck) ([]bool, error)) *MockAccessCheckerBatchCheckCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // Check mocks base method.
 func (m *MockAccessChecker) Check(ctx context.Context, userID string, permission model.Permission, object model.Object) (bool, error) {
 	m.ctrl.T.Helper()

@@ -76,15 +76,18 @@ func (w *AccessWriter) write(ctx context.Context, request client.ClientWriteRequ
 }
 
 // format returns the OpenFGA names of the tuple's subject and object. A tuple
-// that names no user is refused: it must never become every user.
+// that names no subject, or two, is refused: it must never become every user.
 func format(t model.AccessTuple) (user, object string, err error) {
+	linked := t.Subject != model.Object{}
 	switch {
-	case t.EveryUser && t.UserID == "":
+	case t.EveryUser && t.UserID == "" && !linked:
 		user = "user:*"
-	case !t.EveryUser && t.UserID != "" && t.UserID != "*":
+	case !t.EveryUser && t.UserID != "" && t.UserID != "*" && !linked:
 		user = "user:" + t.UserID
+	case !t.EveryUser && t.UserID == "" && t.Subject.Type != "" && t.Subject.ID != "" && t.Subject.ID != "*":
+		user = string(t.Subject.Type) + ":" + t.Subject.ID
 	default:
-		return "", "", errors.New("openfga: a tuple names one user or every user")
+		return "", "", errors.New("openfga: a tuple names one user, every user or one object")
 	}
 	return user, string(t.Object.Type) + ":" + t.Object.ID, nil
 }

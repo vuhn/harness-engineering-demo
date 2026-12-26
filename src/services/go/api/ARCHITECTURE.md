@@ -1,6 +1,6 @@
 # api service architecture
 
-Go gRPC service. It follows `docs/harness/layer-structure.md` (module `github.com/vuhn/harness-engineering-demo/api`). It serves `AuthService.SignIn`, `TenantService.ListMyTenants` and the platform admin's services. Contract: `docs/service-contracts.md`; schemas: `proto/core/v1` and `proto/admin/v1`; stubs: `proto/go` (shared, generated, never copied here).
+Go gRPC service. It follows `docs/harness/layer-structure.md` (module `github.com/vuhn/harness-engineering-demo/api`). It serves `AuthService.SignIn`, `TenantService.ListMyTenants`, `FolderService` and the platform admin's services. Contract: `docs/service-contracts.md`; schemas: `proto/core/v1` and `proto/admin/v1`; stubs: `proto/go` (shared, generated, never copied here).
 
 A request runs `handler/grpc -> usecase (interface) -> service -> gateway (interface) -> infrastructure`.
 
@@ -8,11 +8,11 @@ Every folder named in this document is under `internal/`, except `cmd/`, `migrat
 
 | Layer | Folder | Files |
 | --- | --- | --- |
-| model | `domain/model` | `user.go`, `sign_in.go`, `permission.go`, `tenant.go`, `membership.go`, `access.go`, `activity.go`, `lock.go` |
+| model | `domain/model` | `user.go`, `sign_in.go`, `permission.go`, `tenant.go`, `membership.go`, `access.go`, `activity.go`, `lock.go`, `item.go` (folders and documents) |
 | errors | `internal/apperror` | `app_error.go` (`AppError` and its gRPC status), `errors.go` (the errors and their codes) |
 | gateway | `domain/gateway` | one interface per collaborator |
-| usecase | `usecase`, `usecase/admin` | one interface per operation, with `input/`, `output/`; `helper/authorizer.go`, `helper/tenant_authorizer.go`, `helper/caller_identifier.go`, `helper/access_write_guard.go` |
-| service | `service`, `service/admin` | one file per operation; `helper/` (authorizer, tenant authorizer, caller identifier, access write guard, access tuples, page token) |
+| usecase | `usecase`, `usecase/admin` | one interface per operation, with `input/`, `output/`; `helper/authorizer.go`, `helper/tenant_authorizer.go`, `helper/caller_identifier.go`, `helper/access_write_guard.go`, `helper/item_pager.go`, `helper/folder_describer.go` |
+| service | `service`, `service/admin` | one file per operation; `helper/` (authorizer, tenant authorizer, caller identifier, access write guard, access tuples, page token, item pager, folder describer) |
 | infrastructure | `infrastructure/<technology>` | `postgres`, `openfga`, `argon2`, `jwt`, `memory`, `slog` (activity log) |
 | handler | `handler/grpc`, `handler/grpc/admin` | one handler per service, with `mapper/`; `helper/` (validator, client address, bearer token) |
 | middleware | `handler/interceptor` | `error_interceptor.go`, `logging_interceptor.go` |
@@ -31,13 +31,25 @@ Every platform operation behind an RPC calls `usecase/helper.Authorizer` first: 
 
 ### The tenant authorizer
 
-Every operation inside a tenant calls `usecase/helper.TenantAuthorizer` first: `service/helper.TenantPermissionAuthorizer` identifies the caller (token and user status, as above), reads the tenant's status (`TenantRepository.FindTenant`, on every request) and checks the key on the tenant. It differs from the authorizer above in its refusals: a tenant that is unknown, deleted or suspended is `404` before OpenFGA is asked, and a refused caller gets `403` only when they hold `tenant.profile.view` there, else `404`. A store failure is `503`. No RPC uses it yet; folders and documents (with keys checked on the item) come with `specs/documents-management` T3.
+Every operation inside a tenant calls `usecase/helper.TenantAuthorizer` first: `service/helper.TenantPermissionAuthorizer` identifies the caller (token and user status, as above), reads the tenant's status (`TenantRepository.FindTenant`, on every request) and checks the key on the tenant (`AuthorizeTenant`). For a folder or document (`AuthorizeItem`) it first looks the item up in that tenant (`ItemRepository.FindItem`): an ID that is unknown, deleted, of another tenant or of the other kind is `404` without asking OpenFGA. The key is then checked on the item, and the operation gets the item with the caller's ID. It differs from the authorizer above in its refusals: a tenant that is unknown, deleted or suspended is `404` before OpenFGA is asked, and a refused caller gets `403` only when they hold the `view` key of the tenant or item, else `404`. A store failure is `503`.
 
 ### Own tenants
 
 `handler/grpc.TenantHandler -> usecase.MyTenantLister -> service.MyTenantListerService -> CallerIdentifier, gateway.TenantRepository -> infrastructure/postgres`.
 
 It lists the active tenants of the caller, whose ID comes from the token, and checks no permission (`docs/permissions-list.md` "Own tenants"). `CallerIdentifier` is therefore a separate interface: `architecture_test.go` fails when anything but this operation and the tenant authorizer uses it.
+
+### Folders
+
+`handler/grpc.FolderHandler -> usecase` (one interface per operation) `-> service -> TenantAuthorizer, ItemPager, FolderDescriber -> infrastructure/postgres, openfga`.
+
+**Lists** (`ItemPager`). The top level needs `tenant.profile.view`, a folder's content `tenant.folder.view` on the folder. SQL then narrows to the caller's own items (`created_by`), and OpenFGA decides on each one: `BatchCheck`, 50 per call, 3 s, `HIGHER_CONSISTENCY`. One check that cannot be answered fails the request (`503`). A page is filled by reading on, its token names the last item shown, and after 500 items without a full page the answer is `503`.
+
+**One folder** (`FolderDescriber`): its owner, the folders above that the caller may view (never the hidden root), and what they may do with it, from one `BatchCheck`. The actions are for showing buttons; every request is checked again.
+
+**Changes.** Create goes through `AccessWriteGuard`: it locks `access` (shared) and the tenant row, reads again under them that the parent is live and above level 32, inserts the item and its paths, and sends the tuples (`tenant`, `parent`, `owner`) before the commit. Move does the same and refuses a cycle (`invalid_move`) and a subtree that would pass level 32 (`tree_too_deep`, deleted items inside included, because their paths move too); it replaces the `parent` tuple, and moving a folder to where it is changes nothing and records nothing. Delete sets `deleted_at` on the subtree under the same lock and removes no tuple: a deleted item is never looked up. Rename is one `UPDATE` of the live row: no lock, no tuple. The answer is the folder as `GetFolder` gives it, read after the commit, so when OpenFGA fails exactly there the caller gets `503` for a change that was kept.
+
+A document is stored with the kind `file`; `infrastructure/postgres` turns it into `document`, the name everywhere else.
 
 ### Platform admin operations
 

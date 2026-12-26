@@ -74,3 +74,14 @@ func countedTenant(ctx context.Context, tenants gateway.TenantRepository, tenant
 	c := counts[tenant.ID]
 	return &tenant, &c, nil
 }
+
+func toTenant(t model.Tenant, counts model.MemberCounts) output.Tenant {
+	return output.Tenant{
+		ID:               t.ID,
+		Name:             t.Name,
+		Status:           string(t.Status),
+		TenantAdminCount: counts.Admins,
+		MemberCount:      counts.Members,
+		CreatedAt:        t.CreatedAt,
+	}
+}

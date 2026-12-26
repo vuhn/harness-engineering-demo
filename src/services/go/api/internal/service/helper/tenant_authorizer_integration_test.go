@@ -17,8 +17,8 @@ import (
 	"github.com/vuhn/harness-engineering-demo/api/internal/service/helper"
 )
 
-// The authorizer over a real Postgres and OpenFGA. No RPC uses it yet, so this
-// stands in for an end-to-end test.
+// The authorizer over a real Postgres and OpenFGA, for a key on the tenant. Keys
+// on items are covered end to end by tests/integration.
 func TestIntegrationTenantAuthorizer(t *testing.T) {
 	const (
 		user      = "00000001-0000-4000-8000-00000000000"
@@ -112,7 +112,7 @@ func TestIntegrationTenantAuthorizer(t *testing.T) {
 				t.Fatal(err)
 			}
 			callers := helper.NewTokenCallerIdentifier(jwt.NewTokenVerifier([]byte(secret), "test", time.Now), postgres.NewUserRepository(pool))
-			authorizer := helper.NewTenantPermissionAuthorizer(callers, postgres.NewTenantRepository(pool), tc.access)
+			authorizer := helper.NewTenantPermissionAuthorizer(callers, postgres.NewTenantRepository(pool), postgres.NewItemRepository(pool), tc.access)
 
 			id, err := authorizer.AuthorizeTenant(ctx, issued.Value, tc.tenant, tc.permission)
 

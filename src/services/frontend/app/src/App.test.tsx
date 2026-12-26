@@ -25,7 +25,8 @@ const answer = (...answers: [status: number, body: object][]) => {
   vi.stubGlobal('fetch', fetchMock)
   return fetchMock
 }
-const page = (tenants: object[], next = ''): [number, object] => [200, { tenants, next_page_token: next }]
+// items: the open tenant then lists its folders, which are not the subject here
+const page = (tenants: object[], next = ''): [number, object] => [200, { tenants, items: [], next_page_token: next }]
 
 const Address = () => <output aria-label="address">{useLocation().pathname}</output>
 const address = () => screen.getByLabelText('address').textContent

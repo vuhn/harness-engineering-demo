@@ -14,11 +14,21 @@ MOCK_SOURCES := \
 	internal/usecase/helper/authorizer.go \
 	internal/usecase/helper/caller_identifier.go \
 	internal/usecase/helper/tenant_authorizer.go \
+	internal/usecase/helper/item_pager.go \
+	internal/usecase/helper/folder_describer.go \
 	internal/usecase/my_tenant_lister.go \
+	internal/usecase/top_folder_lister.go \
+	internal/usecase/folder_children_lister.go \
+	internal/usecase/folder_viewer.go \
+	internal/usecase/folder_creator.go \
+	internal/usecase/folder_renamer.go \
+	internal/usecase/folder_mover.go \
+	internal/usecase/folder_deleter.go \
 	internal/usecase/helper/access_write_guard.go \
 	internal/domain/gateway/token_verifier.go \
 	internal/domain/gateway/access_checker.go \
 	internal/domain/gateway/tenant_repository.go \
+	internal/domain/gateway/item_repository.go \
 	internal/domain/gateway/membership_repository.go \
 	internal/domain/gateway/platform_admin_repository.go \
 	internal/usecase/admin/user_deactivator.go \

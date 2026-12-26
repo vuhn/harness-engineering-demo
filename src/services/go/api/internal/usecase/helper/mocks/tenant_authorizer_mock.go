@@ -36,6 +36,45 @@ func (m *MockTenantAuthorizer) EXPECT() *MockTenantAuthorizerMockRecorder {
 	return m.recorder
 }
 
+// AuthorizeItem mocks base method.
+func (m *MockTenantAuthorizer) AuthorizeItem(ctx context.Context, token string, key model.ItemKey, permission model.Permission) (*model.AuthorizedItem, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "AuthorizeItem", ctx, token, key, permission)
+	ret0, _ := ret[0].(*model.AuthorizedItem)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// AuthorizeItem indicates an expected call of AuthorizeItem.
+func (mr *MockTenantAuthorizerMockRecorder) AuthorizeItem(ctx, token, key, permission any) *MockTenantAuthorizerAuthorizeItemCall {
+	mr.mock.ctrl.T.Helper()
+	call := mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AuthorizeItem", reflect.TypeOf((*MockTenantAuthorizer)(nil).AuthorizeItem), ctx, token, key, permission)
+	return &MockTenantAuthorizerAuthorizeItemCall{Call: call}
+}
+
+// MockTenantAuthorizerAuthorizeItemCall wrap *gomock.Call
+type MockTenantAuthorizerAuthorizeItemCall struct {
+	*gomock.Call
+}
+
+// Return rewrite *gomock.Call.Return
+func (c *MockTenantAuthorizerAuthorizeItemCall) Return(arg0 *model.AuthorizedItem, arg1 error) *MockTenantAuthorizerAuthorizeItemCall {
+	c.Call = c.Call.Return(arg0, arg1)
+	return c
+}
+
+// Do rewrite *gomock.Call.Do
+func (c *MockTenantAuthorizerAuthorizeItemCall) Do(f func(context.Context, string, model.ItemKey, model.Permission) (*model.AuthorizedItem, error)) *MockTenantAuthorizerAuthorizeItemCall {
+	c.Call = c.Call.Do(f)
+	return c
+}
+
+// DoAndReturn rewrite *gomock.Call.DoAndReturn
+func (c *MockTenantAuthorizerAuthorizeItemCall) DoAndReturn(f func(context.Context, string, model.ItemKey, model.Permission) (*model.AuthorizedItem, error)) *MockTenantAuthorizerAuthorizeItemCall {
+	c.Call = c.Call.DoAndReturn(f)
+	return c
+}
+
 // AuthorizeTenant mocks base method.
 func (m *MockTenantAuthorizer) AuthorizeTenant(ctx context.Context, token, tenantID string, permission model.Permission) (string, error) {
 	m.ctrl.T.Helper()

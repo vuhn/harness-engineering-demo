@@ -22,7 +22,8 @@ var sharedPostgres *postgresContainer
 
 // fixtureTables is every table a fixture file can fill, parents first. The
 // file of a table is testdata/fixtures/<dataset>/<table>.yaml: a list of rows.
-var fixtureTables = []string{"users", "platform_admins", "tenants", "tenant_features", "tenant_roles", "tenant_memberships"}
+var fixtureTables = []string{"users", "platform_admins", "tenants", "tenant_features", "tenant_roles", "tenant_memberships",
+	"document_items", "document_item_paths"}
 
 // newDatabase is a new database in the Postgres container, with the migrations
 // applied and the fixtures of the datasets loaded. A table's file in a later

@@ -35,7 +35,7 @@ func (s *AccessLoaderService) LoadAccess(ctx context.Context, _ input.AccessLoad
 	locks := model.Locks{Access: model.AccessLockExclusive}
 	err := s.work.Do(ctx, locks, func(ctx context.Context, repos gateway.Repositories) error {
 		for _, load := range []func(context.Context, gateway.AccessRecordRepository, *output.AccessLoader) error{
-			s.loadPlatformAdmins, s.loadTenants, s.loadMemberships,
+			s.loadPlatformAdmins, s.loadTenants, s.loadMemberships, s.loadItems,
 		} {
 			if err := load(ctx, repos.AccessRecords, &out); err != nil {
 				return err
@@ -119,6 +119,28 @@ func (s *AccessLoaderService) loadMemberships(ctx context.Context, records gatew
 		}
 		last := memberships[len(memberships)-1]
 		after = model.MembershipKey{TenantID: last.TenantID, UserID: last.UserID}
+	}
+}
+
+func (s *AccessLoaderService) loadItems(ctx context.Context, records gateway.AccessRecordRepository, out *output.AccessLoader) error {
+	for after := (model.ItemKey{}); ; {
+		items, err := records.ListItemAccess(ctx, after, s.pageSize)
+		if err != nil {
+			return apperror.ErrUnavailable.WithCause(fmt.Errorf("load access: list items: %w", err))
+		}
+		var tuples []model.AccessTuple
+		for _, i := range items {
+			tuples = append(tuples, helper.ItemTuples(i)...)
+		}
+		out.Items += len(items)
+		if err := s.send(ctx, tuples, out); err != nil {
+			return err
+		}
+		if len(items) < s.pageSize {
+			return nil
+		}
+		last := items[len(items)-1]
+		after = model.ItemKey{TenantID: last.TenantID, ID: last.ID}
 	}
 }
 

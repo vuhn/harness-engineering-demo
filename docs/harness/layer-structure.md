@@ -58,6 +58,8 @@ A service with a database keeps its schema in `migrations/` and its demo data in
 
 14. **Errors are passed up by `infrastructure/` and handled in `service/`.** An adapter returns a dependency's error as it is: it does not wrap, classify or log it. A read of one record that finds none returns `nil, nil` (a list returns an empty list), and the service decides what that means, such as not found. The service turns a failure into an application error where it gets it, with a cause that names the step (`apperror.ErrUnavailable.WithCause(fmt.Errorf("find user: %w", err))`); an error that is already an application error (from the authorizer, the write guard or another function of the service) is returned as it is. `service/` and `handler/` never return a bare `fmt.Errorf` or `errors.New`, nor a dependency's error as it is. The service does not log it: the error interceptor logs it once, with where it was added (see "Application errors"). A delivery without the interceptor, such as an operator command, prints the error it gets. An adapter still returns one for its own refusal (a limit reached, a locked record that is missing), because no dependency error stands behind it.
 
+15. **A helper has one clear owner.** A function that only one service uses is a private method of that service, also when it does not need the receiver. A function that several services of a package use is in a file of its own that holds no service, named for what it holds (`folder.go`), never in the file of one of them. When a second service starts to use a private method, move it out; when only one is left, move it back. A rule that needs its own dependencies, or that several packages share, is a helper interface (rule 9). In Go a check enforces this for unexported functions in `service/` (`architecture_test.go`).
+
 ## Integration tests
 
 A test that needs a real dependency and goes through a command (`cmd/`) lives in `tests/integration/`, never in the command's folder.
@@ -108,7 +110,8 @@ The separation is structural and grants nothing: every admin operation still cal
 | A concept the services pass around | `domain/model` |
 | A new error a caller has to tell apart | `internal/apperror`, and its code in the service contract |
 | A business operation | A usecase interface, a service file of the same name, wiring in the composition root |
-| A rule shared by several operations | An interface in `usecase/helper` implemented in `service/helper` |
+| A rule shared by several operations | An interface in `usecase/helper` implemented in `service/helper`; a small function that only the services of one package share: a file of its own in that package (rule 15) |
+| A step of one service | A private method of that service, in its file (rule 15) |
 | Input validation (required, length, range, format) | Rules on the usecase input type; checked in the handler by the injected validator (`handler/<transport>/helper/validator_helper`). A rule that needs stored data (uniqueness, a state) is a service rule. |
 | A new endpoint, RPC or consumer | A method of the domain's handler (decode, one usecase, encode through `mapper/`), plus its registration |
 | Converting a DTO | `mapper/` in the handler, or in the infrastructure client for a response it reads |

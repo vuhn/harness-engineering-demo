@@ -5,5 +5,7 @@ type AccessLoader struct {
 	PlatformAdmins int
 	Tenants        int
 	Memberships    int
-	Tuples         int
+	// Items are the folders and documents.
+	Items  int
+	Tuples int
 }

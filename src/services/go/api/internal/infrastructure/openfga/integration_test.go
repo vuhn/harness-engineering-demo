@@ -165,3 +165,43 @@ func TestIntegrationAccessChecker(t *testing.T) {
 	}
 	check("admin", false)
 }
+
+// More checks than one call holds, answered in their order.
+func TestIntegrationBatchCheck(t *testing.T) {
+	dsl, err := os.ReadFile("../../../openfga/model.fga")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := openfga.NewClient(openfgatest.NewStore(t, string(dsl)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	acme := model.Object{Type: model.ObjectTenant, ID: "acme"}
+	change := model.AccessChange{Writes: []model.AccessTuple{
+		{EveryUser: true, Relation: model.RelationActive, Object: acme},
+		{UserID: "ann", Relation: model.RelationMember, Object: acme},
+	}}
+	var checks []model.AccessCheck
+	for i := range 120 {
+		folder := model.Object{Type: model.ObjectFolder, ID: fmt.Sprintf("f%d", i)}
+		change.Writes = append(change.Writes, model.AccessTuple{Subject: acme, Relation: model.RelationTenant, Object: folder})
+		if i%3 == 0 {
+			change.Writes = append(change.Writes, model.AccessTuple{UserID: "ann", Relation: model.RelationOwner, Object: folder})
+		}
+		checks = append(checks, model.AccessCheck{Permission: model.PermissionTenantFolderView, Object: folder})
+	}
+	if err := openfga.NewAccessWriter(c).Apply(context.Background(), change); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := openfga.NewAccessChecker(c).BatchCheck(context.Background(), "ann", checks)
+
+	if err != nil || len(got) != len(checks) {
+		t.Fatalf("BatchCheck = %d answers, %v", len(got), err)
+	}
+	for i, allowed := range got {
+		if allowed != (i%3 == 0) {
+			t.Errorf("folder %d: allowed = %v", i, allowed)
+		}
+	}
+}

@@ -60,6 +60,8 @@ An error of `api` carries one `google.rpc.ErrorInfo` detail: `reason` is the err
 | `user_deactivated` | `FAILED_PRECONDITION` | The user named is deactivated and may not be given access. |
 | `last_tenant_admin` | `ABORTED` | The change would leave the tenant without an active `tenant_admin`. |
 | `last_platform_admin` | `ABORTED` | The change would leave no active platform admin. |
+| `invalid_move` | `FAILED_PRECONDITION` | A folder cannot move into itself or its own subtree. |
+| `tree_too_deep` | `FAILED_PRECONDITION` | A new, uploaded or moved item would be below level 32. |
 | `too_many_attempts` | `RESOURCE_EXHAUSTED` | Too many sign-in attempts. |
 | `unavailable` | `UNAVAILABLE` | A dependency is unavailable. |
 | `internal_error` | `INTERNAL` | Anything else. |
@@ -68,8 +70,6 @@ Agreed, but not returned until the documents-management task named builds them:
 
 | Code | Status | Meaning | Task |
 | --- | --- | --- | --- |
-| `invalid_move` | `FAILED_PRECONDITION` | A folder cannot move into itself or its own subtree. | T3 |
-| `tree_too_deep` | `FAILED_PRECONDITION` | A new, uploaded or moved item would be below level 32. | T3 |
 | `file_rejected` | `INVALID_ARGUMENT` | The file is missing, empty, too large or not an allowed type. | T4 |
 | `own_role` | `ABORTED` | A tenant admin may not change their own role. | T7 |
 | `role_in_use` | `ABORTED` | A member still holds the role. | T7 |
