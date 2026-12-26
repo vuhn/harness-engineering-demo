@@ -26,6 +26,7 @@ Read `docs/harness/layer-structure.md` first. Skip a step that does not apply. F
 - `handler/<transport>/`: one `<domain>_handler.py` per domain (thin methods: decode, call ONE use case, encode through `mapper/`), plus delivery plumbing in `helper/<kind>_helper.py`. Business rules (scores, defaults, summaries) are computed in services, never here.
 - `mapper/`: one `<model>_mapper.py` per domain model, converting both ways. No generated message module (`*_pb2` and the like) is imported outside `mapper/`.
 - The package root holds only the composition root and the entry point. Nothing imports the composition root; a handler declares its own use-case bundle and the composition root builds it.
+- A helper that one service uses is a private method of its class (`_movable`), not a module function. One that several services use is in a module of its own that holds no service, never in the module of one operation (layer-structure.md rule 15).
 - No catch-all modules (`utils`, `helpers`, `results`, a growing `__init__`).
 
 ## Rules that bite
